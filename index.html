@@ -200,6 +200,17 @@ td.cel.fut { color: var(--text-faint); }
 ul.como { margin: 8px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 13px; line-height: 1.7; }
 .filtros select#fGrupo, .filtros select#fVend { text-transform: none; max-width: 260px; }
 
+/* ---------- rankings ---------- */
+.podio { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 6px 0 18px; }
+.degrau { width: 160px; text-align: center; }
+.podio-nome { font-weight: 800; font-size: 14px; }
+.podio-pct { color: var(--text-secondary); font-size: 13px; margin: 2px 0 6px; }
+.podio-bloco { border-radius: 10px 10px 0 0; color: var(--accent-ink); font-weight: 800; font-size: 20px; display: grid; place-items: center; }
+.degrau.d1 .podio-bloco { height: 90px; background: var(--c-total); }
+.degrau.d2 .podio-bloco { height: 64px; background: #9a7b63; }
+.degrau.d3 .podio-bloco { height: 48px; background: #c8b6a6; color: var(--text-primary); }
+td.mini-lista { font-size: 12.5px; color: var(--text-secondary); max-width: 520px; }
+
 </style>
 </head>
 <body>
@@ -590,7 +601,7 @@ var CALC = (function () {
       var nomeV = v.nome.replace(/\{EMP\}/g, it.emp), grupoV = v.grupo;
       divisoes.forEach(function (d) { if (S(nomeV) === d.de && l.tipo === d.tipo) { nomeV = d.nome; grupoV = d.grupo; } });
       o.vend = nomeV; o.grupo = grupoV; o.ym = it.data.slice(0, 7); o.dia = +it.data.slice(8, 10);
-      o.linha = l.linha; o.tipo = l.tipo; o.cliK = it.codCli || it.cli;
+      o.linha = l.linha; o.tipo = l.tipo; o.cliK = S(it.cli) || it.codCli; // a loja é a mesma nas duas empresas (o código muda entre JMJ e JSM)
       o.consumidor = CONSUMIDOR.test(S(it.cli));
       return o;
     });
@@ -1132,7 +1143,44 @@ var CALC = (function () {
     };
   }
 
-  return { montar: montar, visao: visao, semanasDoMes: semanasDoMes, visaoGeral: visaoGeral, produtos: produtos, carteira: carteira, remuneracao: remuneracao, corridinha: corridinha,
+  /* =====================================================================
+     RANKINGS (como no painel da consultoria; o 3º ranking funciona aqui porque temos os clientes)
+     ===================================================================== */
+  function rankings(M, ym, f) {
+    var escopo = noEscopo(f), ls = linhasMes(M, ym, f).filter(escopo), dias = diasNoMes(ym);
+    /* 1º atingimento: só quem tem meta */
+    var ating = ls.filter(function (l) { return l.meta; }).map(function (l) { return { nome: l.vend, grupo: l.grupo, venda: l.venda, meta: l.meta, pct: l.venda / l.meta * 100 }; })
+      .sort(function (a, b) { return b.pct - a.pct; });
+    /* 2º crescimento entre blocos de dias (5 blocos iguais do mês) */
+    var idx = function (d) { return Math.min(4, Math.max(0, Math.floor((d - 1) / (dias / 5)))); };
+    var semTodas = [0, 0, 0, 0, 0];
+    linhasMes(M, ym, f).forEach(function (l) { Object.keys(l.dias).forEach(function (k) { semTodas[idx(+k)] += l.dias[k]; }); });
+    var nSem = 0; semTodas.forEach(function (v, i) { if (v > 0) nSem = i + 1; });
+    var blocos = [0, 1, 2, 3, 4].slice(0, nSem).map(function (i) { var de = Math.floor(i * dias / 5) + 1, ate = i === 4 ? dias : Math.floor((i + 1) * dias / 5); return { de: de, ate: ate }; });
+    var cresc = ls.filter(function (l) { return l.venda > 0; }).map(function (l) {
+      var s = [0, 0, 0, 0, 0]; Object.keys(l.dias).forEach(function (k) { s[idx(+k)] += l.dias[k]; });
+      s = s.slice(0, nSem);
+      var var_ = s.map(function (v, i) { if (i === 0) return null; var a = s[i - 1]; if (!a && v > 0) return { novo: true }; if (!a) return null; return { p: (v - a) / a * 100 }; });
+      var maior = null, novo = false;
+      var_.forEach(function (x) { if (!x) return; if (x.novo) novo = true; else if (maior == null || Math.abs(x.p) > Math.abs(maior)) maior = x.p; });
+      return { nome: l.vend, semanas: s, variacao: var_, maior: maior, novo: novo };
+    }).sort(function (a, b) { if (a.novo !== b.novo) return a.novo ? -1 : 1; return Math.abs(b.maior || 0) - Math.abs(a.maior || 0); });
+    /* 3º novos clientes: primeira compra registrada na base dentro deste mês, por vendedor */
+    var prim = primeiraCompra(M), histOk = M.meses[0] && M.meses[0] < mesAnterior(ym, 2);
+    var porV = {}, nomesCli = {};
+    M.itens.forEach(function (i) {
+      if (i.ym !== ym || i.consumidor || (f.emp !== 'todas' && i.emp !== f.emp) || prim[i.cliK] !== ym) return;
+      if (!(f.grupo === 'todos' || i.grupo === f.grupo) || !(f.vend === 'todos' || i.vend === f.vend)) return;
+      var v = porV[i.vend] || (porV[i.vend] = { nome: i.vend, grupo: i.grupo, clientes: {}, valor: 0 });
+      v.clientes[i.cliK] = (v.clientes[i.cliK] || 0) + i[f.campo || 'valor']; v.valor += i[f.campo || 'valor']; nomesCli[i.cliK] = i.cli;
+    });
+    var novos = Object.keys(porV).map(function (k) { var v = porV[k]; return { nome: v.nome, grupo: v.grupo, n: Object.keys(v.clientes).length, valor: v.valor,
+      lista: Object.keys(v.clientes).map(function (c) { return { nome: nomesCli[c], valor: v.clientes[c] }; }).sort(function (a, b) { return b.valor - a.valor; }) }; })
+      .sort(function (a, b) { return b.n - a.n || b.valor - a.valor; });
+    return { ating: ating, cresc: cresc, blocos: blocos, novos: novos, histOk: histOk };
+  }
+
+  return { montar: montar, visao: visao, rankings: rankings, semanasDoMes: semanasDoMes, visaoGeral: visaoGeral, produtos: produtos, carteira: carteira, remuneracao: remuneracao, corridinha: corridinha,
     situacao: situacao, nomeMes: nomeMes, curtoMes: curtoMes, mesAnterior: mesAnterior, NOME_EMP: NOME_EMP, GRUPOS: GRUPOS };
 })();
 
@@ -1272,7 +1320,7 @@ var CALC = (function () {
   }
 
   /* ================= estrutura ================= */
-  var ABAS = [['geral', 'Visão geral'], ['produtos', 'Produtos'], ['carteira', 'Carteira de clientes'], ['remuneracao', 'Remuneração'], ['corridinha', 'Corridinha'], ['dados', 'Dados e metas']];
+  var ABAS = [['geral', 'Visão geral'], ['rankings', 'Rankings'], ['produtos', 'Produtos'], ['carteira', 'Carteira de clientes'], ['remuneracao', 'Remuneração'], ['corridinha', 'Corridinha'], ['dados', 'Dados e metas']];
   function desenhar() {
     var M = estado.M;
     if (!M || !M.meses.length) { telaArquivos(); return; }
@@ -1293,7 +1341,7 @@ var CALC = (function () {
       '<div class="seg" role="group" aria-label="Valor">' + [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']].map(function (e) {
         return '<button data-campo="' + e[0] + '" class="' + ((fixo ? 'valor' : estado.campo) === e[0] ? 'on' : '') + '"' + (fixo ? ' disabled' : '') + '>' + e[1] + '</button>';
       }).join('') + '</div>' +
-      (estado.aba === 'geral' ? filtrosGrupoVend() : '') +
+      (estado.aba === 'geral' || estado.aba === 'rankings' ? filtrosGrupoVend() : '') +
       (fixo ? '<span class="nota" style="margin:0">Remuneração e campanha usam sempre o total das duas empresas, sem imposto.</span>' : '') +
       '</div>' +
       '<nav class="abas">' + ABAS.map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
@@ -1308,7 +1356,7 @@ var CALC = (function () {
     var bs = $('#btSair'); if (bs) bs.onclick = function () { sessionStorage.removeItem('painel_senha'); localStorage.removeItem('painel_senha'); telaLogin(); };
     graficos.forEach(function (g) { g.destroy(); }); graficos = [];
     var alvo = $('#conteudo');
-    ({ geral: vGeral, produtos: vProdutos, carteira: vCarteira, remuneracao: vRemuneracao, corridinha: vCorridinha, dados: vDados })[estado.aba](alvo);
+    ({ geral: vGeral, rankings: vRankings, produtos: vProdutos, carteira: vCarteira, remuneracao: vRemuneracao, corridinha: vCorridinha, dados: vDados })[estado.aba](alvo);
     alvo.insertAdjacentHTML('beforeend', '<div class="rodape">' + esc(CFG.rodape || 'Painel Comercial · dados do Questor') + '</div>');
   }
 
@@ -1398,46 +1446,7 @@ var CALC = (function () {
     var h = '<div class="grade">';
     if (M.avisos.length) h += '<div class="c12">' + avisos(M.avisos) + '</div>';
 
-    /* ---- cabeçalho ---- */
-    var pctMeta = S.meta ? S.realizadoComMeta / S.meta * 100 : null;
-    var marcaHoje = S.meta && v.metaAte ? v.metaAte / S.meta * 100 : null, marcaAnt = S.meta && v.antMesmo != null ? v.antMesmo / S.meta * 100 : null;
-    var gapAte = v.metaAte != null ? S.realizado - v.metaAte : null;
-    var corBarra = pctMeta == null ? 'var(--c-total)' : (gapAte >= 0 ? 'var(--good)' : (v.antMesmo != null && S.realizado >= v.antMesmo ? 'var(--warning)' : 'var(--critical)'));
-    h += '<section class="card c12 heroi"><div class="heroi-top"><div><div class="rot">Faturamento de ' + mesNome + ' · ' + nomeCampo + '</div><div class="heroi-val num">' + R(S.realizado) + '</div></div>' +
-      (pctMeta != null ? '<div class="heroi-pct"><b class="num">' + P(pctMeta) + '</b> da meta do mês' + (v.aberto ? '' : ' · mês fechado') + '</div>' : '<div class="heroi-pct">sem meta cadastrada</div>') + '</div>';
-    if (S.meta) {
-      h += '<div class="barra-meta" role="img" aria-label="' + P(pctMeta) + ' da meta"><b style="width:' + Math.min(100, pctMeta) + '%;background:' + corBarra + '"></b>' +
-        (v.aberto && marcaHoje != null ? '<i class="marca-hoje" style="left:' + Math.min(100, marcaHoje) + '%"><span>▼ meta até ' + dd + '</span></i>' : '') +
-        (marcaAnt != null ? '<i class="marca-ant" style="left:' + Math.min(100, marcaAnt) + '%"><span>▲ ' + mAnt + ' até ' + v.corteAnt + '</span></i>' : '') + '</div>' +
-        '<div class="heroi-linha"><span>Meta do mês <b class="num">' + R(S.meta) + '</b></span><span>Falta <b class="num">' + R(Math.max(0, v.faltaMeta)) + '</b></span></div>';
-      if (v.aberto && gapAte != null) h += '<div class="aviso-gap ' + (gapAte >= 0 ? 'ok' : 'neg') + '">' + (gapAte >= 0 ? '+' + R(gapAte) + ' acima' : '−' + R(-gapAte) + ' abaixo') + ' da meta até ' + dd + ' (' + R(v.metaAte) + ')</div>';
-      h += '<div class="legenda" style="margin:8px 0 12px"><span><i class="dot" style="background:var(--good)"></i>bateu a meta até a data</span><span><i class="dot" style="background:var(--warning)"></i>abaixo da meta, acima de ' + mAnt + ' no mesmo período</span><span><i class="dot" style="background:var(--critical)"></i>abaixo dos dois</span></div>';
-    }
-    h += '<div class="mini3">' +
-      mini(mAnt + ' até ' + v.corteAnt, v.antMesmo != null ? R(v.antMesmo) : '—', v.antMesmo ? delta(S.realizado, v.antMesmo) + ' no mesmo período' : '') +
-      mini(mAnt + ' inteiro', v.antInteiro != null ? R(v.antInteiro) : '—', v.antInteiro ? P(S.realizado / v.antInteiro * 100) + ' já feito' : '') +
-      mini('Acumulado no ano', R(v.acumAno), 'jan a ' + CALC.curtoMes(ym)) + '</div>';
-    if (v.aberto && S.meta && v.fech && v.fech.futuros && v.fech.faltam > 0) h += '<p class="nota">Para bater a meta: ' + R(v.fech.porDia) + ' por dia útil nos ' + v.fech.futuros + ' dias úteis que restam. Dados até ' + dd + '.</p>';
-    h += '</section>';
-
-    /* ---- fechamento do mês ---- */
-    var F = v.fech;
-    if (F) {
-      var prox = F.prox, rel = prox && prox.media ? prox.vender / prox.media : null;
-      var relTxt = rel == null ? '' : rel >= 1.25 ? 'bem acima do normal' : rel >= 1.05 ? 'acima do normal' : rel >= 0.95 ? 'no normal' : 'abaixo do normal';
-      var maxDia = Math.max.apply(null, F.semana.map(function (s) { return s.media; }).concat([1]));
-      h += card('c12', 'Fechamento do mês', (S.meta ? 'Faltam <b>' + R(F.faltam) + '</b> para a meta de ' + compactoBRL(S.meta) + ', em <b>' + F.futuros + ' dias úteis</b>. ' : '') + 'Projeção feita com o jeito que cada dia da semana costuma vender (' + mAnt + ' + ' + CALC.curtoMes(ym) + ').',
-        '<div class="kpis kp4">' +
-        (prox ? kpi('Próximo dia útil · ' + DIA_SEM[prox.dow] + ' ' + ('0' + prox.dia).slice(-2) + '/' + ym.slice(5), S.meta ? R(prox.vender) : '—', 'a média das ' + DIA_PL[prox.dow] + ' é ' + R(prox.media) + (relTxt && S.meta ? ' · <b>' + relTxt + '</b>' : ''), true) : kpi('Próximo dia útil', '—', 'não há mais dias úteis', true)) +
-        kpi('Precisa vender por dia', S.meta ? R(F.porDia) : '—', 'nos ' + F.futuros + ' dias úteis que restam') +
-        kpi('Fecha em (provável)', compactoBRL(F.provavel), (S.meta ? P(F.provavel / S.meta * 100) + ' da meta · ' : '') + 'entre ' + compactoBRL(F.p25) + ' e ' + compactoBRL(F.p75)) +
-        kpi('Chance de bater a meta', F.chance == null ? '—' : P(F.chance * 100), 'em 3.000 simulações com dias reais') + '</div>' +
-        (S.meta ? '<div class="barra-meta fina" style="margin-top:16px"><b style="width:' + Math.min(100, F.provavel / S.meta * 100) + '%;background:var(--c-proj)"></b><i class="marca-hoje" style="left:100%"><span>meta ' + R(S.meta) + '</span></i></div>' : '') +
-        '<h3 class="sub">Quanto cada dia da semana costuma vender</h3><table class="dias-sem">' + F.semana.map(function (s) {
-          return '<tr><td>' + DIA_SEM[s.dow].slice(0, 3) + '</td><td style="width:70%">' + meter(s.media / maxDia * 100, '') + '</td><td class="r num">' + compactoBRL(s.media) + '</td><td class="r mini">' + s.n + ' dias</td></tr>';
-        }).join('') + '</table>' +
-        '<p class="nota">Feriados deste mês: ' + (v.feriados.length ? v.feriados.join(', ') : 'nenhum') + ' · ' + v.duTotal + ' dias úteis no mês, ' + v.duPassados + ' decorridos até ontem. Para mudar, edite a chave <b>feriados</b> na aba Config da planilha.</p>');
-    }
+    h += htmlCabecalho(v);
 
     /* ---- canais ---- */
     var C = v.canais, tot = S.realizado || 1;
@@ -1511,6 +1520,54 @@ var CALC = (function () {
     el.innerHTML = h;
     desenharGeral(v);
   }
+  /* cabeçalho (faturamento x meta + fechamento do mês): usado na Visão geral e nos Rankings */
+  function htmlCabecalho(v) {
+    var M = estado.M, ym = v.ym, S = v.S, mesNome = CALC.nomeMes(ym), mAnt = CALC.curtoMes(v.ant), dd = ('0' + v.corte).slice(-2) + '/' + ym.slice(5);
+    var nomeCampo = estado.campo === 'valor' ? 'sem imposto' : 'com imposto';
+    var h = '';
+    /* ---- cabeçalho ---- */
+    var pctMeta = S.meta ? S.realizadoComMeta / S.meta * 100 : null;
+    var marcaHoje = S.meta && v.metaAte ? v.metaAte / S.meta * 100 : null, marcaAnt = S.meta && v.antMesmo != null ? v.antMesmo / S.meta * 100 : null;
+    var gapAte = v.metaAte != null ? S.realizado - v.metaAte : null;
+    var corBarra = pctMeta == null ? 'var(--c-total)' : (gapAte >= 0 ? 'var(--good)' : (v.antMesmo != null && S.realizado >= v.antMesmo ? 'var(--warning)' : 'var(--critical)'));
+    h += '<section class="card c12 heroi"><div class="heroi-top"><div><div class="rot">Faturamento de ' + mesNome + ' · ' + nomeCampo + '</div><div class="heroi-val num">' + R(S.realizado) + '</div></div>' +
+      (pctMeta != null ? '<div class="heroi-pct"><b class="num">' + P(pctMeta) + '</b> da meta do mês' + (v.aberto ? '' : ' · mês fechado') + '</div>' : '<div class="heroi-pct">sem meta cadastrada</div>') + '</div>';
+    if (S.meta) {
+      h += '<div class="barra-meta" role="img" aria-label="' + P(pctMeta) + ' da meta"><b style="width:' + Math.min(100, pctMeta) + '%;background:' + corBarra + '"></b>' +
+        (v.aberto && marcaHoje != null ? '<i class="marca-hoje" style="left:' + Math.min(100, marcaHoje) + '%"><span>▼ meta até ' + dd + '</span></i>' : '') +
+        (marcaAnt != null ? '<i class="marca-ant" style="left:' + Math.min(100, marcaAnt) + '%"><span>▲ ' + mAnt + ' até ' + v.corteAnt + '</span></i>' : '') + '</div>' +
+        '<div class="heroi-linha"><span>Meta do mês <b class="num">' + R(S.meta) + '</b></span><span>Falta <b class="num">' + R(Math.max(0, v.faltaMeta)) + '</b></span></div>';
+      if (v.aberto && gapAte != null) h += '<div class="aviso-gap ' + (gapAte >= 0 ? 'ok' : 'neg') + '">' + (gapAte >= 0 ? '+' + R(gapAte) + ' acima' : '−' + R(-gapAte) + ' abaixo') + ' da meta até ' + dd + ' (' + R(v.metaAte) + ')</div>';
+      h += '<div class="legenda" style="margin:8px 0 12px"><span><i class="dot" style="background:var(--good)"></i>bateu a meta até a data</span><span><i class="dot" style="background:var(--warning)"></i>abaixo da meta, acima de ' + mAnt + ' no mesmo período</span><span><i class="dot" style="background:var(--critical)"></i>abaixo dos dois</span></div>';
+    }
+    h += '<div class="mini3">' +
+      mini(mAnt + ' até ' + v.corteAnt, v.antMesmo != null ? R(v.antMesmo) : '—', v.antMesmo ? delta(S.realizado, v.antMesmo) + ' no mesmo período' : '') +
+      mini(mAnt + ' inteiro', v.antInteiro != null ? R(v.antInteiro) : '—', v.antInteiro ? P(S.realizado / v.antInteiro * 100) + ' já feito' : '') +
+      mini('Acumulado no ano', R(v.acumAno), 'jan a ' + CALC.curtoMes(ym)) + '</div>';
+    if (v.aberto && S.meta && v.fech && v.fech.futuros && v.fech.faltam > 0) h += '<p class="nota">Para bater a meta: ' + R(v.fech.porDia) + ' por dia útil nos ' + v.fech.futuros + ' dias úteis que restam. Dados até ' + dd + '.</p>';
+    h += '</section>';
+
+    /* ---- fechamento do mês ---- */
+    var F = v.fech;
+    if (F) {
+      var prox = F.prox, rel = prox && prox.media ? prox.vender / prox.media : null;
+      var relTxt = rel == null ? '' : rel >= 1.25 ? 'bem acima do normal' : rel >= 1.05 ? 'acima do normal' : rel >= 0.95 ? 'no normal' : 'abaixo do normal';
+      var maxDia = Math.max.apply(null, F.semana.map(function (s) { return s.media; }).concat([1]));
+      h += card('c12', 'Fechamento do mês', (S.meta ? 'Faltam <b>' + R(F.faltam) + '</b> para a meta de ' + compactoBRL(S.meta) + ', em <b>' + F.futuros + ' dias úteis</b>. ' : '') + 'Projeção feita com o jeito que cada dia da semana costuma vender (' + mAnt + ' + ' + CALC.curtoMes(ym) + ').',
+        '<div class="kpis kp4">' +
+        (prox ? kpi('Próximo dia útil · ' + DIA_SEM[prox.dow] + ' ' + ('0' + prox.dia).slice(-2) + '/' + ym.slice(5), S.meta ? R(prox.vender) : '—', 'a média das ' + DIA_PL[prox.dow] + ' é ' + R(prox.media) + (relTxt && S.meta ? ' · <b>' + relTxt + '</b>' : ''), true) : kpi('Próximo dia útil', '—', 'não há mais dias úteis', true)) +
+        kpi('Precisa vender por dia', S.meta ? R(F.porDia) : '—', 'nos ' + F.futuros + ' dias úteis que restam') +
+        kpi('Fecha em (provável)', compactoBRL(F.provavel), (S.meta ? P(F.provavel / S.meta * 100) + ' da meta · ' : '') + 'entre ' + compactoBRL(F.p25) + ' e ' + compactoBRL(F.p75)) +
+        kpi('Chance de bater a meta', F.chance == null ? '—' : P(F.chance * 100), 'em 3.000 simulações com dias reais') + '</div>' +
+        (S.meta ? '<div class="barra-meta fina" style="margin-top:16px"><b style="width:' + Math.min(100, F.provavel / S.meta * 100) + '%;background:var(--c-proj)"></b><i class="marca-hoje" style="left:100%"><span>meta ' + R(S.meta) + '</span></i></div>' : '') +
+        '<h3 class="sub">Quanto cada dia da semana costuma vender</h3><table class="dias-sem">' + F.semana.map(function (s) {
+          return '<tr><td>' + DIA_SEM[s.dow].slice(0, 3) + '</td><td style="width:70%">' + meter(s.media / maxDia * 100, '') + '</td><td class="r num">' + compactoBRL(s.media) + '</td><td class="r mini">' + s.n + ' dias</td></tr>';
+        }).join('') + '</table>' +
+        '<p class="nota">Feriados deste mês: ' + (v.feriados.length ? v.feriados.join(', ') : 'nenhum') + ' · ' + v.duTotal + ' dias úteis no mês, ' + v.duPassados + ' decorridos até ontem. Para mudar, edite a chave <b>feriados</b> na aba Config da planilha.</p>');
+    }
+
+    return h;
+  }
   function mini(rot, val, det) { return '<div class="mini-kpi"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
   function corAno(i, n) { var c = ['#c8b6a6', '#9a7b63', cssVar('--c-total')]; return c[c.length - n + i] || c[i]; }
 
@@ -1571,6 +1628,40 @@ var CALC = (function () {
   var linha100 = { id: 'linha100', afterDraw: function (ch) { var y = ch.scales.y.getPixelForValue(100), ctx = ch.ctx; ctx.save(); ctx.strokeStyle = cssVar('--text-secondary'); ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ch.chartArea.left, y); ctx.lineTo(ch.chartArea.right, y); ctx.stroke(); ctx.restore(); } };
   var rotulosRosca = { id: 'rotulosRosca', afterDatasetsDraw: function (ch) { var ctx = ch.ctx, ds = ch.data.datasets[0], t = ds.data.reduce(function (a, b) { return a + b; }, 0); ctx.save(); ctx.font = '700 12px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ch.getDatasetMeta(0).data.forEach(function (a, i) { var p = t ? ds.data[i] / t * 100 : 0; if (p < 4) return; var pos = a.tooltipPosition(); ctx.fillStyle = '#fff'; ctx.fillText(P(p), pos.x, pos.y); }); ctx.restore(); } };
+
+
+  /* ================= RANKINGS ================= */
+  var MEDALHA = ['🥇', '🥈', '🥉'];
+  function vRankings(el) {
+    var f = { emp: estado.emp, grupo: estado.grupo, vend: estado.vend, campo: estado.campo };
+    var v = CALC.visao(estado.M, estado.ym, f), r = CALC.rankings(estado.M, estado.ym, f);
+    var h = '<div class="grade">' + htmlCabecalho(v);
+    /* 1º */
+    var top = r.ating.slice(0, 3), ordem = [1, 0, 2];
+    h += card('c12', '1º Ranking · Atingimento da meta', 'Só entram vendedores com meta cadastrada no mês. Do maior para o menor atingimento.',
+      !r.ating.length ? vazio('Nenhum vendedor com meta neste mês e filtro.') :
+      '<div class="podio">' + ordem.filter(function (i) { return top[i]; }).map(function (i) { var x = top[i];
+        return '<div class="degrau d' + (i + 1) + '"><div class="podio-nome">' + MEDALHA[i] + ' ' + esc(x.nome) + '</div><div class="podio-pct num">' + P(x.pct) + '</div><div class="podio-bloco">' + (i + 1) + 'º</div></div>'; }).join('') + '</div>' +
+      '<div class="tab-wrap"><table><thead><tr><th>#</th><th>Vendedor</th><th class="r">Realizado</th><th class="r">Meta</th><th style="width:30%">Atingimento</th><th class="r">%</th></tr></thead><tbody>' +
+      r.ating.map(function (x, i) { return '<tr><td class="num">' + (i + 1) + '</td><td class="nome">' + esc(x.nome) + '<span class="mini">' + esc(NOME_GRUPO[x.grupo] || x.grupo) + '</span></td><td class="r num">' + R(x.venda) + '</td><td class="r num">' + R(x.meta) + '</td><td>' + meter(x.pct, x.pct >= 100 ? 'good' : x.pct >= 80 ? 'warning' : 'critical') + '</td><td class="r num" style="font-weight:800">' + P(x.pct) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>');
+    /* 2º */
+    var cel = function (x) { return !x ? '' : x.novo ? '<span class="delta-pos">novo</span>' : '<span class="' + (x.p >= 0 ? 'delta-pos' : 'delta-neg') + '">' + (x.p >= 0 ? '▲' : '▼') + P(Math.abs(x.p)) + '</span>'; };
+    h += card('c12', '2º Ranking · Crescimento de faturamento, semana x semana', 'Blocos de dias deste mês (' + r.blocos.map(function (b, i) { return 'S' + (i + 1) + ' = ' + b.de + '–' + b.ate; }).join(', ') + '). Ordenado por quem teve a maior oscilação entre dois blocos seguidos: sinal de inconsistência, para o bem ou para o mal.',
+      !r.cresc.length ? vazio('Sem vendas neste filtro.') :
+      '<div class="tab-wrap"><table><thead><tr><th>#</th><th>Vendedor</th>' + r.blocos.map(function (b, i) { return '<th class="r">Sem ' + (i + 1) + '</th>'; }).join('') + '<th class="r">Maior oscilação</th></tr></thead><tbody>' +
+      r.cresc.map(function (x, i) { return '<tr><td class="num">' + (i + 1) + '</td><td class="nome">' + esc(x.nome) + '</td>' + x.semanas.map(function (s, k) { return '<td class="r num">' + R(s) + (k ? ' <span class="mini" style="display:inline">' + cel(x.variacao[k]) + '</span>' : '') + '</td>'; }).join('') +
+        '<td class="r num" style="font-weight:800">' + (x.novo ? '<span class="delta-pos">novo</span>' : x.maior == null ? '—' : '<span class="' + (x.maior >= 0 ? 'delta-pos' : 'delta-neg') + '">' + P(Math.abs(x.maior)) + '</span>') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>');
+    /* 3º */
+    h += card('c12', '3º Ranking · Novos clientes (lojas)', 'Clientes cuja primeira compra registrada na base (desde ' + CALC.curtoMes(estado.M.meses[0]) + ') caiu neste mês, por vendedor. Consumidor final não entra.',
+      !r.histOk ? vazio('Precisa de pelo menos 3 meses de base para saber quem é cliente novo.') : !r.novos.length ? vazio('Nenhum cliente novo neste mês e filtro.') :
+      '<div class="tab-wrap"><table><thead><tr><th>#</th><th>Vendedor</th><th class="r">Clientes novos</th><th class="r">Faturamento com eles</th><th>Quem são</th></tr></thead><tbody>' +
+      r.novos.map(function (x, i) { return '<tr><td class="num">' + (MEDALHA[i] || (i + 1)) + '</td><td class="nome">' + esc(x.nome) + '</td><td class="r num" style="font-weight:800">' + x.n + '</td><td class="r num">' + R(x.valor) + '</td><td class="mini-lista">' + x.lista.map(function (c) { return esc(c.nome) + ' <span class="mini" style="display:inline">(' + compactoBRL(c.valor) + ')</span>'; }).join(' · ') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>');
+    h += '</div>';
+    el.innerHTML = h;
+  }
 
   /* ================= PRODUTOS ================= */
   function vProdutos(el) {
