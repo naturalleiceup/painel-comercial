@@ -447,6 +447,21 @@ body.exportando .graf canvas { image-rendering: auto; }
 .resumo-dia .barra-meta.grande, .hero-inicio .barra-meta.grande { margin-bottom: 30px; }
 .resumo-dia .barra-meta.grande > span, .hero-inicio .barra-meta.grande > span { top: 30px; right: 0; line-height: 18px; }
 
+/* campanhas */
+.camp-lista { display: flex; gap: 8px; flex-wrap: wrap; }
+.camp-chip { border: 1px solid var(--line); border-radius: 99px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: var(--text-secondary); background: var(--surface-1); }
+.camp-chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.camp-placar { display: flex; gap: 18px; }
+.camp-placar div { text-align: center; } .camp-placar b { display: block; font-size: 26px; } .camp-placar span { font-size: 12px; color: var(--text-secondary); }
+.pista { position: relative; height: 190px; margin: 10px 0; background: linear-gradient(90deg, var(--surface-2), var(--surface-2)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pista .marco { position: absolute; top: 2px; font-size: 11px; color: var(--text-faint); transform: translateX(-50%); border-left: 1px dashed var(--line); height: 100%; padding-left: 3px; }
+.pista .ritmo-hoje { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-g2); }
+.pista .corredor { position: absolute; transform: translateX(-100%); white-space: nowrap; font-size: 12px; background: var(--surface-1); border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; }
+.camp-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; } .camp-duo h3 { font-size: 14px; margin: 6px 0; }
+@media (max-width: 760px) { .camp-duo { grid-template-columns: 1fr; } }
+.chance-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; margin: 6px 0 8px; gap: 2px; }
+.camp-regras { padding: 14px 18px; } .camp-regras summary { cursor: pointer; } .camp-regras ul { margin: 10px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+
 </style>
 </head>
 <body>
@@ -653,20 +668,21 @@ var BASE = (function () {
   /* Cadastro inicial de vendedores (aba "Vendedores" da planilha).
      VENDEDOR NO QUESTOR, NOME NO PAINEL, GRUPO, % COMISSÃO INDIVIDUAL, OBSERVAÇÃO */
   var VENDEDORES_PADRAO = [
-    ['ALLYSON CESAR NUNES DE OLIVEIRA - JSM', 'Allyson', 'Vendedores da casa', '', ''],
-    ['MARIA GENESIA DE ALMEIDA SILVA - JSM', 'Genésia', 'Vendedores da casa', '', ''],
-    ['LAUDEMIR DE SOUSA DELMINO', 'Laudemir', 'Vendedores da casa', '', ''],
-    ['REBECA BARBOSA TRINDADE', 'Rebeca', 'Vendedores da casa', '', ''],
-    ['RODRIGO ALBUQUERQUE CAMPOS', 'Rodrigo', 'Vendedores da casa', '', 'supervisor; sorvete vira Rodrigo · Gelatos (Config: dividir_vendedor)'],
-    ['RAIMUNDO FERNANDES SOARES JUNIOR', 'Raimundo Jr', 'Representantes', '', 'preencher % individual'],
-    ['PAULO SERGIO DA COSTA DO NASCIMENTO', 'Paulo Sérgio', 'Representantes', '', 'preencher % individual'],
-    ['FERNANDA PEREIRA FERNANDES JMJ', 'Fernanda', 'Vendedores da casa', '', 'conferir grupo'],
-    ['FERNANDA PEREIRA FERNANDES JSM', 'Fernanda', 'Vendedores da casa', '', 'conferir grupo'],
-    ['JACKSON MAIA LIMA', 'Jackson', 'Vendedores da casa', '', 'conferir grupo'],
-    ['IFOOD', 'iFood {EMP}', 'Outros canais', '', ''],
-    ['99 FOOD', '99Food {EMP}', 'Outros canais', '', ''],
-    ['JMJ RE TORRES INDUSTRIA DE ALIMENTOS LTDA', 'Venda direta {EMP}', 'Outros canais', '', 'venda direta / distribuidores (empresa da nota)'],
-    ['JSM RE TORRES INDUSTRIA E COMERCIO DE ALIMENTOS LTDA', 'Venda direta {EMP}', 'Outros canais', '', 'venda direta / distribuidores (empresa da nota)'],
+    ['ALLYSON CESAR NUNES DE OLIVEIRA - JSM', 'ALLYSON', 'Vendedores da casa', '', ''],
+    ['MARIA GENESIA DE ALMEIDA SILVA - JSM', 'GENESIA', 'Vendedores da casa', '', ''],
+    ['LAUDEMIR DE SOUSA DELMINO', 'LAUDEMIR', 'Vendedores da casa', '', ''],
+    ['REBECA BARBOSA TRINDADE', 'REBECA', 'Vendedores da casa', '', ''],
+    ['GLEICIANE SOUSA DA SILVA', 'REBECA', 'Vendedores da casa', '', 'a carteira da Gleiciane passou para a Rebeca (igual ao painel da consultoria)'],
+    ['RODRIGO ALBUQUERQUE CAMPOS', 'RODRIGO', 'Vendedores da casa', '', 'supervisor; sorvete vira RODRIGO · GELATOS (Config: dividir_vendedor)'],
+    ['RAIMUNDO FERNANDES SOARES JUNIOR', 'RAIMUNDO JR', 'Representantes', '', 'preencher % individual'],
+    ['PAULO SERGIO DA COSTA DO NASCIMENTO', 'PAULO SERGIO', 'Representantes', '', 'preencher % individual'],
+    ['FERNANDA PEREIRA FERNANDES JMJ', 'FERNANDA', 'Outros canais', '', ''],
+    ['FERNANDA PEREIRA FERNANDES JSM', 'FERNANDA', 'Outros canais', '', ''],
+    ['JACKSON MAIA LIMA', 'JACKSON', 'Outros canais', '', ''],
+    ['IFOOD', 'IFOOD {EMP}', 'Outros canais', '', ''],
+    ['99 FOOD', '99 FOOD', 'Outros canais', '', ''],
+    ['JMJ RE TORRES INDUSTRIA DE ALIMENTOS LTDA', '{EMP} (VENDA DIRETA / DISTRIBUIDORES)', 'Outros canais', '', 'venda direta / distribuidores (empresa da nota)'],
+    ['JSM RE TORRES INDUSTRIA E COMERCIO DE ALIMENTOS LTDA', '{EMP} (VENDA DIRETA / DISTRIBUIDORES)', 'Outros canais', '', 'venda direta / distribuidores (empresa da nota)'],
   ];
 
   /* Regras (aba "Config"). CHAVE, VALOR, PARA QUE SERVE */
@@ -674,9 +690,9 @@ var BASE = (function () {
     ['empresa_nome', 'Naturalle · Selecto', 'Nome que aparece no topo do painel'],
     ['faixas_vendedor', '0=0,5; 80,01=1; 90=1,2; 100=1,5', 'Vendedores da casa: a partir de X% da meta = Y% de comissão sobre o faturamento sem imposto (vale para a venda do mês toda)'],
     ['supervisor', 'Rodrigo', 'Nome do supervisor no painel. Vazio = não calcula'],
-    ['supervisor_linhas', 'Rodrigo; Rodrigo · Gelatos', 'Linhas de venda do supervisor (picolé e sorvete dele): ficam fora da régua dos vendedores'],
-    ['dividir_vendedor', 'Rodrigo: sorvete = Rodrigo · Gelatos / Representantes', 'Divide um vendedor pelo tipo de produto: NOME: tipo = Nome novo / Grupo'],
-    ['canal_outros', 'Fernanda; Jackson', 'Vendedores que entram no canal "Outros" da aba Representatividade (separe com ;)'],
+    ['supervisor_linhas', 'RODRIGO; RODRIGO · GELATOS', 'Linhas de venda do supervisor (picolé e sorvete dele): ficam fora da régua dos vendedores'],
+    ['dividir_vendedor', 'RODRIGO: sorvete = RODRIGO · GELATOS / Representantes', 'Divide um vendedor pelo tipo de produto: NOME: tipo = Nome novo / Grupo'],
+    ['canal_outros', 'FERNANDA; JACKSON', 'Vendedores que entram no canal "Outros" da aba Representatividade (separe com ;)'],
     ['supervisor_base', 'picole', 'Atingimento da equipe para a faixa do supervisor: picole  ou  picole+sorvete'],
     ['faixas_supervisor', '0=3/0,2/0,2; 85=4/1,05/1; 100=4,5/1,45/1,45', 'Supervisor: a partir de X% da equipe = % sorvete / % picolé / % representantes'],
     ['feriados', '01/01; 21/04; 01/05; 07/09; 12/10; 02/11; 15/11; 20/11; 25/12; 31/12', 'Feriados que não contam como dia útil (dd/mm vale todo ano; dd/mm/aaaa só naquele ano). Sexta-feira Santa entra sozinha'],
@@ -686,7 +702,8 @@ var BASE = (function () {
     ['corridinha_participantes', 'Allyson; Genésia; Laudemir; Raimundo Jr; Rebeca; Rodrigo', 'Quem participa (nomes do painel)'],
     ['corridinha_porta', '95', '% da meta do mês para entrar no sorteio (na porta = 5 cupons, +1 por ponto)'],
     ['corridinha_positivacao', '65=2; 70=3; 75=4; 80=5', 'Positivação da carteira: a partir de X% = Y cupons'],
-    ['corridinha_premio', 'Dezembro: uma TV', 'Prêmio (texto livre)'],
+    ['corridinha_feriados', '08/12; 25/12', 'Feriados que não contam nos dias úteis da campanha (quinzenas e ritmo)'],
+    ['corridinha_premio', '11/2026=Prêmio de novembro (a diretoria anuncia); 12/2026=Uma TV', 'Prêmio de cada mês: MM/AAAA=prêmio; separe com ;'],
     ['linhas_produto', 'PICOLE NATURALLE=Picolé Naturalle/picole; PICOLE SELECTO=Picolé Selecto/picole; PICOLE=Picolé (outros)/picole; GELATO=Gelato/sorvete; SORBET=Sorbet/sorvete; SORVETE=Sorvete pote/sorvete; TAXA=Taxas/outros', 'Linha do produto pelo começo do nome: COMEÇO=Linha/tipo (tipo: picole, sorvete ou outros)'],
   ];
 
@@ -816,10 +833,10 @@ var CALC = (function () {
       var k = S(q);
       if (vend[k]) return vend[k];
       var v;
-      if (!k) v = { nome: 'Sem vendedor', grupo: 'Outros canais', pct: null };
-      else if (/IFOOD/.test(k)) v = { nome: 'iFood', grupo: 'Outros canais', pct: null };
-      else if (/99 ?FOOD/.test(k)) v = { nome: '99Food', grupo: 'Outros canais', pct: null };
-      else if (/^(JMJ|J M J|JSM)\b/.test(k) || /RE TORRES/.test(k)) v = { nome: 'Venda direta', grupo: 'Outros canais', pct: null };
+      if (!k) v = { nome: 'SEM VENDEDOR', grupo: 'Outros canais', pct: null };
+      else if (/IFOOD/.test(k)) v = { nome: 'IFOOD {EMP}', grupo: 'Outros canais', pct: null };
+      else if (/99 ?FOOD/.test(k)) v = { nome: '99 FOOD', grupo: 'Outros canais', pct: null };
+      else if (/^(JMJ|J M J|JSM)\b/.test(k) || /RE TORRES/.test(k)) v = { nome: '{EMP} (VENDA DIRETA / DISTRIBUIDORES)', grupo: 'Outros canais', pct: null };
       else {
         var auto = primeiroNome(q), igual = null;
         Object.keys(vend).forEach(function (kk) { if (S(vend[kk].nome) === S(auto)) igual = vend[kk]; });
@@ -883,10 +900,12 @@ var CALC = (function () {
       var k = (+r[0]) + '-' + ('0' + (+r[1])).slice(-2) + '|' + S(r[2]);
       metas[k] = (metas[k] || 0) + valorMeta;
     });
-    var corrNovos = {};
+    var corrNovos = {}, corrMetas = {};
     (cad.corridinha || []).forEach(function (r) {
-      if (!r || !+r[0] || !+r[1] || !r[2] || String(r[3] == null ? '' : r[3]).trim() === '') return;
-      corrNovos[(+r[0]) + '-' + ('0' + (+r[1])).slice(-2) + '|' + S(r[2])] = +numBR(r[3]);
+      if (!r || !+r[0] || !+r[1] || !r[2]) return;
+      var k = (+r[0]) + '-' + ('0' + (+r[1])).slice(-2) + '|' + S(r[2]);
+      if (String(r[3] == null ? '' : r[3]).trim() !== '') corrNovos[k] = +numBR(r[3]);
+      if (String(r[4] == null ? '' : r[4]).trim() !== '' && numBR(r[4]) > 0) corrMetas[k] = Math.round(numBR(r[4]) * 100);
     });
 
     var fer = new Set(), ferAnual = new Set();
@@ -904,7 +923,7 @@ var CALC = (function () {
     divisoes.forEach(function (d) { if (!nomesVend[d.nome]) nomesVend[d.nome] = { nome: d.nome, grupo: d.grupo, pct: null }; });
 
     var M = {
-      itens: itens, meses: meses, cfg: cfg, metas: metas, corrNovos: corrNovos, avisos: avisos, ultimoDia: ultimoDia,
+      itens: itens, meses: meses, cfg: cfg, metas: metas, corrNovos: corrNovos, corrMetas: corrMetas, divisoes: divisoes, avisos: avisos, ultimoDia: ultimoDia,
       fer: fer, ferAnual: ferAnual, sextaSanta: {}, vendPorNome: nomesVend,
       faixasVend: faixas(cfg.faixas_vendedor, false), faixasSup: faixas(cfg.faixas_supervisor, true),
       faixasPos: faixas(cfg.corridinha_positivacao, false),
@@ -926,7 +945,7 @@ var CALC = (function () {
     var p = S(q).replace(/\s*-?\s*(JSM|JMJ)$/, '').split(' ');
     var comum = /^(MARIA|JOSE|JOAO|ANA|ANTONIO|ANTONIA|FRANCISCO|FRANCISCA|LUIZ|LUIS|CARLOS)$/.test(p[0]) && p[1] && !/^(DE|DA|DO|DOS|DAS)$/.test(p[1]);
     var n = comum ? p[1] : p[0];
-    return n.charAt(0) + n.slice(1).toLowerCase();
+    return n;
   }
 
   /* ---------- calendário ---------- */
@@ -1136,11 +1155,11 @@ var CALC = (function () {
       var info = M.vendPorNome[n]; if (porV[n] || info.grupo === 'Outros canais' || !metaVend(M, ym, n)) return;
       porV[n] = { nome: n, grupo: info.grupo, real: 0, picole: 0, sorvete: 0, outros: 0 };
     });
-    var casa = [], reps = [], sups = [];
+    var casa = [], reps = [], sups = [], repsSup = [];
     Object.keys(porV).forEach(function (n) {
       var v = porV[n], meta = metaVend(M, ym, n), info = M.vendPorNome[n] || {};
       if (v.grupo === 'Outros canais') return;
-      if (ehSup(n)) { sups.push({ nome: n, real: v.real, meta: meta, sorvete: v.sorvete > v.real / 2 }); return; }
+      if (ehSup(n)) { sups.push({ nome: n, real: v.real, meta: meta, sorvete: v.sorvete > v.real / 2 }); if (v.grupo === 'Representantes') repsSup.push({ nome: n, real: v.real, meta: meta, pct: meta ? v.real / meta * 100 : null, taxa: null, comissao: null, supLinha: true }); return; }
       if (v.grupo === 'Vendedores da casa') {
         var pct = meta ? v.real / meta * 100 : null, f = pct == null ? null : faixaDe(M.faixasVend, pct);
         casa.push({ nome: n, real: v.real, picole: v.picole, sorvete: v.sorvete, meta: meta, pct: pct, taxa: f ? f.v : null, comissao: f ? Math.round(v.real * f.v / 100) : null,
@@ -1172,10 +1191,16 @@ var CALC = (function () {
         { nome: 'Vendedores da casa', base: V(casa), pct: tx[1] || 0 },
         { nome: 'Representantes', base: V(reps), pct: tx[2] || 0 },
       ].map(function (c) { c.valor = Math.round(c.base * c.pct / 100); return c; });
-      sup = { nome: nomeSup, soPicole: !comSorvete, realEq: realEq, metaEq: metaEq, pct: pctEq, faixa: tx, comp: comp,
+      var leitura = function (com) {
+        var bs = casa.concat(picSup, reps).concat(com ? sorv : []), me = Mm(bs), re = Vm(bs), pe = me ? re / me * 100 : null;
+        var fx = faixaDe(M.faixasSup, pe == null ? 0 : pe) || M.faixasSup[0], t2 = fx ? fx.v : [0, 0, 0];
+        var tot = Math.round(V(sorv) * (t2[0] || 0) / 100) + Math.round((V(picSup) + V(casa)) * (t2[1] || 0) / 100) + Math.round(V(reps) * (t2[2] || 0) / 100);
+        return { real: re, meta: me, pct: pe, de: fx ? fx.de : 0, comissao: tot };
+      };
+      sup = { nome: nomeSup, soPicole: !comSorvete, realEq: realEq, metaEq: metaEq, pct: pctEq, faixa: tx, comp: comp, faixaDe: f ? f.de : 0, alt: { pic: leitura(false), com: leitura(true) },
         comissao: comp.reduce(function (t, c) { return t + c.valor; }, 0), proxFaixa: pctEq == null ? null : proxima(M.faixasSup, pctEq, metaEq, realEq) };
     }
-    return { sit: sit, casa: casa, reps: reps, sup: sup };
+    return { sit: sit, casa: casa, reps: reps, sup: sup, repsSup: repsSup };
   }
   function proxima(faixasL, pct, meta, real) {
     for (var i = 0; i < faixasL.length; i++) if (faixasL[i].de > pct + 1e-9) return { de: faixasL[i].de, taxa: faixasL[i].v, falta: Math.max(0, Math.ceil(meta * faixasL[i].de / 100 - real)) };
@@ -1189,7 +1214,12 @@ var CALC = (function () {
     var participantes = lista(M.cfg.corridinha_participantes);
     var porta = numBR(M.cfg.corridinha_porta) || 95;
     var sit = situacao(M, ym), dn = sit.dias;
-    var duQ1 = uteis(M, ym, 1, 15), duQ2 = uteis(M, ym, 16, dn);
+    /* dias úteis da campanha: seg a sex menos os feriados da campanha (Config corridinha_feriados; padrão 08/12 e 25/12, como no painel da consultoria) */
+    var ferC = {}; String(M.cfg.corridinha_feriados == null ? '08/12; 25/12' : M.cfg.corridinha_feriados).split(';').forEach(function (x) { var m = /(\d{1,2})\/(\d{1,2})/.exec(x); if (m) ferC[('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2)] = 1; });
+    var uteisC = function (a, b) { var n = 0; for (var d = a; d <= b; d++) { var w = dow(ym, d); if (w > 0 && w < 6 && !ferC[ym.slice(5) + '-' + ('0' + d).slice(-2)]) n++; } return n; };
+    var duQ1 = uteisC(1, 15), duQ2 = uteisC(16, dn), duTotC = duQ1 + duQ2;
+    var hjC = hojeLocal(), corteRitmo = sit.aberto ? Math.min(dn, Math.max(M.ultimoDia[ym] || 0, hjC.ym === ym ? hjC.dia - 1 : 0)) : dn;
+    var duFeitosC = uteisC(1, corteRitmo), duRestaC = Math.max(0, duTotC - duFeitosC);
     var L = filtrar(M, ym, 'todas').filter(function (i) { return (!ini || i.data >= ini) && (!fim || i.data <= fim); });
     var cv = carteiraVend(M, ym), prim = primeiraCompra(M);
     var histOk = M.meses[0] && M.meses[0] < mesAnterior(ym, 2);
@@ -1197,27 +1227,32 @@ var CALC = (function () {
       var dele = function (v) { return S(v) === S(nome) || S(v).indexOf(S(nome) + ' ·') === 0; };
       var meus = L.filter(function (i) { return dele(i.vend); });
       var meta = 0; Object.keys(M.vendPorNome).forEach(function (n) { if (dele(n)) meta += metaVend(M, ym, n); });
+      if (M.corrMetas[ym + '|' + S(nome)]) meta = M.corrMetas[ym + '|' + S(nome)];
       var real = soma(meus, 'valor'), pct = meta ? real / meta * 100 : null;
       var q1 = soma(meus.filter(function (i) { return i.dia <= 15; }), 'valor'), q2 = real - q1;
-      var mq1 = sit.du ? meta * duQ1 / sit.du : 0, mq2 = meta - mq1;
+      var mq1 = duTotC ? meta * duQ1 / duTotC : 0, mq2 = meta - mq1;
       var cMeta = pct != null && pct >= porta ? Math.floor(pct + 1e-9) - porta + 5 : 0;
       var chaveManual = ym + '|' + S(nome), novosAuto = null;
       if (histOk) { var s = new Set(); meus.forEach(function (i) { if (!i.consumidor && prim[i.cliK] === ym) s.add(i.cliK); }); novosAuto = s.size; }
-      var novos = chaveManual in M.corrNovos ? M.corrNovos[chaveManual] : novosAuto;
+      var novos = chaveManual in M.corrNovos ? M.corrNovos[chaveManual] : (M.cfg.corridinha_novos_auto && /^s/i.test(M.cfg.corridinha_novos_auto) ? novosAuto : 0);
       var cart = new Set(), at = new Set(), pos = 0;
       Object.keys(cv.cart).forEach(function (v) { if (dele(v)) cv.cart[v].forEach(function (k) { cart.add(k); }); });
       Object.keys(cv.atual).forEach(function (v) { if (dele(v)) cv.atual[v].forEach(function (k) { at.add(k); }); });
       cart.forEach(function (k) { if (at.has(k)) pos++; });
       var pctPos = cart.size ? pos / cart.size * 100 : null, fp = pctPos == null ? null : faixaDe(M.faixasPos, pctPos);
+      var proxPos = null; if (pctPos != null) M.faixasPos.forEach(function (fx) { if (!proxPos && fx.de > pctPos + 1e-9) proxPos = { de: fx.de, cupons: fx.v, faltam: Math.max(1, Math.ceil(fx.de / 100 * cart.size - 1e-9) - pos) }; });
       var cPos = fp ? fp.v : 0;
       var turbo = meta > 0 && q1 >= mq1 && q2 >= mq2 && !sit.aberto;
       var turboQ1 = meta > 0 && q1 >= mq1;
       var base = cMeta + (novos || 0) + cPos;
       return { nome: nome, real: real, meta: meta, pct: pct, apto: pct != null && pct >= porta, faltaPorta: meta ? Math.max(0, Math.ceil(meta * porta / 100 - real)) : null,
         cMeta: cMeta, novos: novos, novosManual: chaveManual in M.corrNovos, cPos: cPos, carteira: cart.size, positivados: pos, pctPos: pctPos,
-        q1: q1, q2: q2, mq1: mq1, mq2: mq2, turbo: turbo, turboQ1: turboQ1, total: turbo ? base * 2 : base };
+        q1: q1, q2: q2, mq1: mq1, mq2: mq2, turbo: turbo, turboQ1: turboQ1, total: turbo ? base * 2 : base, proxPos: proxPos,
+        ritmo: meta && duFeitosC ? real / duFeitosC * duTotC / meta * 100 : null, porDia: meta && duRestaC ? Math.max(0, Math.ceil(meta * porta / 100 - real)) / duRestaC : null };
     }).sort(function (a, b) { return (b.pct || 0) - (a.pct || 0); });
-    return { vigente: vigente, nome: M.cfg.corridinha_nome, premio: M.cfg.corridinha_premio, ini: ini, fim: fim, porta: porta, linhas: linhas,
+    var premio = String(M.cfg.corridinha_premio || ''), pm = null;
+    if (/\d{1,2}\/\d{4}\s*=/.test(premio)) { premio.split(';').forEach(function (p) { var m = /^\s*(\d{1,2})\/(\d{4})\s*=\s*(.+)$/.exec(p); if (m && m[2] + '-' + ('0' + m[1]).slice(-2) === ym) pm = m[3].trim(); }); premio = pm || ''; }
+    return { vigente: vigente, nome: M.cfg.corridinha_nome, premio: premio, ini: ini, fim: fim, porta: porta, linhas: linhas, duQ1: duQ1, duQ2: duQ2, duTot: duTotC, duFeitos: duFeitosC, duResta: duRestaC, corte: corteRitmo,
       sit: sit, cartCompleta: cv.completa, histOk: histOk, faixasPos: M.faixasPos };
   }
 
@@ -1250,7 +1285,19 @@ var CALC = (function () {
         l.meta = m;
       });
     }
+    proporcional(M, L);
     return Object.keys(L).map(function (k) { return L[k]; });
+  }
+  /* vendedor dividido (ex.: RODRIGO e RODRIGO · GELATOS): o total de cada linha vem dos itens; o dia a dia é o do
+     vendedor inteiro × a participação da linha no mês, como no painel da consultoria */
+  function proporcional(M, L) {
+    (M.divisoes || []).forEach(function (d) {
+      var orig = null; Object.keys(L).forEach(function (k) { if (S(k) === d.de) orig = L[k]; });
+      var parte = L[d.nome]; if (!orig || !parte) return;
+      var tot = orig.venda + parte.venda; if (!tot) return;
+      var dias = {}; [orig, parte].forEach(function (l) { Object.keys(l.dias).forEach(function (k) { dias[k] = (dias[k] || 0) + l.dias[k]; }); });
+      [orig, parte].forEach(function (l) { var f = l.venda / tot; l.dias = {}; Object.keys(dias).forEach(function (k) { l.dias[k] = dias[k] * f; }); });
+    });
   }
   function noEscopo(f) { return function (l) { return (f.grupo === 'todos' || l.grupo === f.grupo) && (f.vend === 'todos' || l.vend === f.vend); }; }
   function somaL(a, fn) { var s = 0; a.forEach(function (x) { s += fn ? fn(x) : x.venda; }); return s; }
@@ -1379,15 +1426,16 @@ var CALC = (function () {
     var ranking = ls.filter(function (l) { return l.venda > 0 || l.meta; }).map(function (l) { return { nome: l.vend, grupo: l.grupo, venda: l.venda, meta: l.meta, pct: l.meta ? l.venda / l.meta * 100 : null }; })
       .sort(function (a, b) { return b.venda - a.venda; });
     var diasUteis = []; for (var d4 = 1; d4 <= dias; d4++) if (ehUtil(M, ym, d4)) diasUteis.push(d4);
+    var hjG = hojeLocal(), corteGrade = aberto && hjG.ym === ym ? Math.min(corte, hjG.dia - 1) : corte;
     var diario2 = ls.filter(function (l) { return l.meta && l.grupo !== G3; }).map(function (l) {
       var md = l.meta / duTotal, zeros = 0;
       var cel = diasUteis.map(function (d) {
-        if (d > corte) return null;
+        if (d > corteGrade) return null;
         var v = l.dias[d] || 0; if (!v) zeros++;
         return v === 0 ? 0 : v >= md ? 2 : 1;
       });
-      return { nome: l.vend, cel: cel, zeros: zeros, metaDia: md };
-    }).sort(function (a, b) { return b.zeros - a.zeros; });
+      return { nome: l.vend, cel: cel, zeros: zeros, metaDia: md, venda: l.venda };
+    }).sort(function (a, b) { return b.zeros - a.zeros || b.venda - a.venda; });
 
     /* evolução mensal dos anos na base (até 3) */
     var anos = Array.from(new Set(M.meses.map(function (m) { return m.slice(0, 4); }))).sort().slice(-3);
@@ -1425,8 +1473,8 @@ var CALC = (function () {
       var var_ = s.map(function (v, i) { if (i === 0) return null; var a = s[i - 1]; if (!a && v > 0) return { novo: true }; if (!a) return null; return { p: (v - a) / a * 100 }; });
       var maior = null, novo = false;
       var_.forEach(function (x) { if (!x) return; if (x.novo) novo = true; else if (maior == null || Math.abs(x.p) > Math.abs(maior)) maior = x.p; });
-      return { nome: l.vend, semanas: s, variacao: var_, maior: maior, novo: novo };
-    }).sort(function (a, b) { if (a.novo !== b.novo) return a.novo ? -1 : 1; return Math.abs(b.maior || 0) - Math.abs(a.maior || 0); });
+      return { nome: l.vend, semanas: s, variacao: var_, maior: maior, novo: novo, venda: l.venda };
+    }).sort(function (a, b) { if (a.novo !== b.novo) return a.novo ? -1 : 1; if (a.novo) return b.venda - a.venda; return Math.abs(b.maior || 0) - Math.abs(a.maior || 0) || b.venda - a.venda; });
     /* 3º novos clientes: primeira compra registrada na base dentro deste mês, por vendedor */
     var prim = primeiraCompra(M), histOk = M.meses[0] && M.meses[0] < mesAnterior(ym, 2);
     var porV = {}, nomesCli = {};
@@ -1765,6 +1813,11 @@ var CALC = (function () {
       x.mes += i.valor; if (i.dia >= sem.de) x.semana += i.valor;
     });
     Object.keys(M.vendPorNome).forEach(function (n) { if (!V[n] && M.vendPorNome[n].grupo !== G3 && metaVend(M, ym, n)) V[n] = { nome: n, semana: 0, mes: 0 }; });
+    (M.divisoes || []).forEach(function (d) {
+      var o = null; Object.keys(V).forEach(function (k) { if (S(k) === d.de) o = V[k]; });
+      var pa = V[d.nome]; if (!o || !pa || !(o.mes + pa.mes)) return;
+      var sem = o.semana + pa.semana, fo = o.mes / (o.mes + pa.mes); o.semana = sem * fo; pa.semana = sem * (1 - fo);
+    });
     var linhas = Object.keys(V).map(function (k) { var x = V[k]; x.meta = metaVend(M, ym, k); x.pct = x.meta ? x.mes / x.meta * 100 : null; return x; })
       .sort(function (a, b) { return (b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct) || b.mes - a.mes; });
     var cm = linhas.filter(function (l) { return l.meta; }), s = function (l, k) { return l.reduce(function (t, x) { return t + x[k]; }, 0); };
@@ -1827,6 +1880,12 @@ var CALC = (function () {
   var P = function (p, casas) { return p == null ? '—' : (p).toLocaleString('pt-BR', { maximumFractionDigits: casas == null ? 0 : casas, minimumFractionDigits: casas || 0 }) + '%'; };
   var cssVar = function (n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); };
   function compactoBRL(c) {
+    var v = (c || 0) / 100;
+    if (Math.abs(v) >= 1e6) return 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
+    if (Math.abs(v) >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mil';
+    return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+  }
+  function compactoEixo(c) { /* rótulos dos eixos dos gráficos, sem casa decimal */
     var v = (c || 0) / 100;
     if (Math.abs(v) >= 1e6) return 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
     if (Math.abs(v) >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
@@ -2060,7 +2119,7 @@ var CALC = (function () {
       },
       scales: {
         x: { grid: { display: false }, border: { color: grid }, ticks: { maxRotation: 0, autoSkipPadding: 10 } },
-        y: { grid: { color: grid }, border: { display: false }, ticks: { callback: function (v) { return compactoBRL(v); }, maxTicksLimit: 6 }, beginAtZero: true },
+        y: { grid: { color: grid }, border: { display: false }, ticks: { callback: function (v) { return compactoEixo(v); }, maxTicksLimit: 6 }, beginAtZero: true },
       },
     };
   }
@@ -2073,7 +2132,7 @@ var CALC = (function () {
   }
 
   /* ================= VISÃO GERAL ================= */
-  var NOME_GRUPO = { 'Vendedores da casa': 'Grupo 1 · Vendedores da casa', 'Representantes': 'Grupo 2 · Representantes / Food Service', 'Outros canais': 'Outros canais' };
+  var NOME_GRUPO = { 'Vendedores da casa': 'Grupo 1 — Vendedores da Casa', 'Representantes': 'Grupo 2 — Representantes / Food Service', 'Outros canais': 'Outros Canais' };
   var DIA_SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   var DIA_PL = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
   function corStatus(pct) { return pct == null ? cssVar('--meter-bg') : pct >= 100 ? cssVar('--good') : pct >= 80 ? cssVar('--warning') : cssVar('--critical'); }
@@ -2238,7 +2297,7 @@ var CALC = (function () {
     /* ranking */
     if (v.ranking.length) {
       var orr = baseChart(); orr.indexAxis = 'y';
-      orr.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { callback: function (x) { return compactoBRL(x); }, maxTicksLimit: 6 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false } } };
+      orr.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { callback: function (x) { return compactoEixo(x); }, maxTicksLimit: 6 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false } } };
       orr.interaction = { mode: 'nearest', axis: 'y', intersect: false };
       orr.plugins.tooltip.callbacks = { label: function (c) { var x = v.ranking[c.dataIndex]; return ' ' + R(x.venda) + (x.meta ? ' · ' + P(x.pct) + ' da meta de ' + R(x.meta) : ' · sem meta'); } };
       orr.layout = { padding: { right: 110 } };
@@ -2282,11 +2341,11 @@ var CALC = (function () {
       '<div class="podio">' + ordem.filter(function (i) { return top[i]; }).map(function (i) { var x = top[i];
         return '<div class="degrau d' + (i + 1) + '"><div class="podio-nome">' + MEDALHA[i] + ' ' + esc(x.nome) + '</div><div class="podio-pct num">' + P(x.pct) + '</div><div class="podio-bloco">' + (i + 1) + 'º</div></div>'; }).join('') + '</div>' +
       '<div class="tab-wrap"><table><thead><tr><th>#</th><th>Vendedor</th><th class="r">Realizado</th><th class="r">Meta</th><th style="width:30%">Atingimento</th><th class="r">%</th></tr></thead><tbody>' +
-      r.ating.map(function (x, i) { return '<tr><td class="num">' + (i + 1) + '</td><td class="nome">' + esc(x.nome) + '<span class="mini">' + esc(NOME_GRUPO[x.grupo] || x.grupo) + '</span></td><td class="r num">' + R(x.venda) + '</td><td class="r num">' + R(x.meta) + '</td><td>' + meter(x.pct, x.pct >= 100 ? 'good' : x.pct >= 80 ? 'warning' : 'critical') + '</td><td class="r num" style="font-weight:800">' + P(x.pct) + '</td></tr>'; }).join('') +
+      r.ating.map(function (x, i) { return '<tr><td class="num">' + (i + 1) + '</td><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R(x.venda) + '</td><td class="r num">' + R(x.meta) + '</td><td>' + meter(x.pct, x.pct >= 100 ? 'good' : x.pct >= 80 ? 'warning' : 'critical') + '</td><td class="r num" style="font-weight:800">' + P(x.pct) + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
     /* 2º */
     var cel = function (x) { return !x ? '' : x.novo ? '<span class="delta-pos">novo</span>' : '<span class="' + (x.p >= 0 ? 'delta-pos' : 'delta-neg') + '">' + (x.p >= 0 ? '▲' : '▼') + P(Math.abs(x.p)) + '</span>'; };
-    h += card('c12', '2º Ranking · Crescimento de faturamento, semana x semana', 'Blocos de dias deste mês (' + r.blocos.map(function (b, i) { return 'S' + (i + 1) + ' = ' + b.de + '–' + b.ate; }).join(', ') + '). Ordenado por quem teve a maior oscilação entre dois blocos seguidos: sinal de inconsistência, para o bem ou para o mal.',
+    h += card('c12', '2º Ranking · Crescimento de faturamento, semana x semana', 'Semana 1 a ' + r.blocos.length + ' deste mês (' + r.blocos.map(function (b, i) { return 'S' + (i + 1) + ' = dias ' + b.de + ' a ' + b.ate; }).join(', ') + ') · ordenado por quem tem a maior oscilação entre duas semanas seguidas (sinal de inconsistência, bom ou ruim).',
       !r.cresc.length ? vazio('Sem vendas neste filtro.') :
       '<div class="tab-wrap"><table><thead><tr><th>#</th><th>Vendedor</th>' + r.blocos.map(function (b, i) { return '<th class="r">Sem ' + (i + 1) + '</th>'; }).join('') + '<th class="r">Maior oscilação</th></tr></thead><tbody>' +
       r.cresc.map(function (x, i) { return '<tr><td class="num">' + (i + 1) + '</td><td class="nome">' + esc(x.nome) + '</td>' + x.semanas.map(function (s, k) { return '<td class="r num">' + R(s) + (k ? ' <span class="mini" style="display:inline">' + cel(x.variacao[k]) + '</span>' : '') + '</td>'; }).join('') +
@@ -2362,7 +2421,7 @@ var CALC = (function () {
     ligarProd(el);
     /* linhas */
     var oL = baseChart(); oL.indexAxis = 'y'; oL.plugins.legend.display = false;
-    oL.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { callback: function (x) { return Q ? N(x) : compactoBRL(x); }, maxTicksLimit: 5 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false } } };
+    oL.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { callback: function (x) { return Q ? N(x) : compactoEixo(x); }, maxTicksLimit: 5 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false } } };
     oL.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + fmtM(c.parsed.x); } };
     novoGrafico('gLinhas', { type: 'bar', data: { labels: p.linhas.map(function (l) { return l.linha; }), datasets: [
       { label: per, data: p.linhas.map(function (l) { return l.atu; }), backgroundColor: cssVar('--c-total'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 14, borderColor: cssVar('--surface-1'), borderWidth: 1 },
@@ -2590,31 +2649,40 @@ var CALC = (function () {
 
   /* ================= REMUNERAÇÃO ================= */
   function vRemuneracao(el) {
-    var M = estado.M, r = (estado.remunServ && estado.remunServ[estado.ym]) || CALC.remuneracao(M, estado.ym), sit = r.sit;
-    var tot = r.casa.reduce(function (s, x) { return s + (x.comissao || 0); }, 0) + r.reps.reduce(function (s, x) { return s + (x.comissao || 0); }, 0) + (r.sup && r.sup.comissao ? r.sup.comissao : 0);
-    var h = '<div class="grade"><div class="kpis">';
-    h += kpi(sit.aberto ? 'Comissões até agora' : 'Comissões do mês', R2(tot), sit.aberto ? 'mês em andamento: a faixa ainda pode mudar' : 'mês fechado', true);
-    h += kpi('Régua dos vendedores da casa', '<span style="font-size:16px">' + M.faixasVend.map(function (f, i, arr) { return (i === 0 && arr[1] ? 'abaixo de ' + P(Math.floor(arr[1].de)) : 'a partir de ' + P(f.de, f.de % 1 ? 2 : 0)) + ' → ' + P(f.v, 1); }).join('<br>') + '</span>', 'a faixa vale para toda a venda do mês, sem imposto');
-    h += '</div>';
-    if (!ehVendedor() || r.casa.length) h += card('c12', 'Vendedores da casa', 'Faturamento sem imposto × % da faixa de atingimento da meta individual',
-      !r.casa.length ? vazio('Nenhum vendedor da casa com venda ou meta neste mês.') :
-        '<div class="tab-wrap"><table><thead><tr><th>Vendedor</th><th class="r">Faturamento</th><th class="r">Meta</th><th class="r">Atingimento</th><th class="r">Faixa</th><th class="r">Comissão</th><th>Próxima faixa</th></tr></thead><tbody>' +
-        r.casa.map(function (x) {
-          return '<tr><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R2(x.real) + '</td><td class="r num">' + (x.meta ? R(x.meta) : '<span class="st neutral">sem meta</span>') + '</td><td class="r num">' + P(x.pct, 1) + '</td><td class="r num">' + (x.taxa != null ? P(x.taxa, 1) : '—') + '</td><td class="r num" style="font-weight:800">' + (x.comissao != null ? R2(x.comissao) : '—') + '</td><td>' +
-            (x.proxFaixa ? 'faltam <b class="num">' + R(x.proxFaixa.falta) + '</b> para ' + P(x.proxFaixa.taxa, 1) : (x.taxa != null ? '<span class="st good"><i>✓</i>faixa máxima</span>' : '')) + '</td></tr>';
-        }).join('') + '</tbody></table></div>');
-    if (!ehVendedor() || r.reps.length) h += card('c6', 'Representantes', 'Fora da régua: comissão = faturamento × % individual (coluna "% comissão individual" da aba Vendedores)',
-      !r.reps.length ? vazio('Nenhum representante com venda neste mês.') :
-        '<div class="tab-wrap"><table><thead><tr><th>Representante</th><th class="r">Faturamento</th><th class="r">%</th><th class="r">Comissão</th></tr></thead><tbody>' +
-        r.reps.map(function (x) { return '<tr><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R2(x.real) + '</td><td class="r num">' + (x.taxa != null ? P(x.taxa, 2) : '<span class="st neutral">sem % cadastrado</span>') + '</td><td class="r num" style="font-weight:800">' + (x.comissao != null ? R2(x.comissao) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>');
-    var s = r.sup;
-    if (!ehVendedor() || s) h += card('c6', 'Supervisor', 'Faixa pelo atingimento da equipe (' + (s && s.soPicole ? 'só picolé: casa + o picolé dele + representantes' : 'picolé + sorvete') + '), contando as linhas com meta. Outros canais ficam fora.',
-      !s ? vazio('Informe o nome do supervisor na aba Config da planilha (chave "supervisor") para calcular.') :
-        '<dl style="display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:0;font-size:14px">' +
-        '<dt>Supervisor</dt><dd class="nome" style="margin:0;text-align:right;font-weight:800">' + esc(s.nome) + '</dd>' +
-        '<dt>Atingimento da equipe</dt><dd class="num" style="margin:0;text-align:right">' + P(s.pct, 1) + ' (' + R(s.realEq) + ' de ' + R(s.metaEq) + ')</dd>' +
-        s.comp.map(function (c) { return '<dt>' + esc(c.nome) + ' · ' + R(c.base) + ' × ' + P(c.pct, 2) + '</dt><dd class="num" style="margin:0;text-align:right">' + R2(c.valor) + '</dd>'; }).join('') +
-        '<dt style="font-weight:800;color:var(--text-primary)">Comissão</dt><dd class="num" style="margin:0;text-align:right;font-weight:800">' + (s.comissao != null ? R2(s.comissao) : '—') + '</dd></dl>');
+    var M = estado.M, r = (estado.remunServ && estado.remunServ[estado.ym]) || CALC.remuneracao(M, estado.ym), sit = r.sit, s = r.sup;
+    var mesC = CALC.curtoMes(estado.ym);
+    var totV = r.casa.reduce(function (t, x) { return t + (x.comissao || 0); }, 0) + r.reps.reduce(function (t, x) { return t + (x.comissao || 0); }, 0), totS = s && s.comissao ? s.comissao : 0;
+    var baseFat = r.casa.concat(r.reps).reduce(function (t, x) { return t + x.real; }, 0) + (s ? s.comp.reduce(function (t, c) { return /Sorvete|Picolé vendido/.test(c.nome) ? t + c.base : t; }, 0) : 0);
+    var faixasTxt = M.faixasVend.map(function (f, i, arr) { var ate = arr[i + 1] ? P(arr[i + 1].de - 0.01, 2).replace(',00', '') : null; return P(f.de, f.de % 1 ? 2 : 0) + (ate ? ' a ' + ate : ' ou mais') + ' → ' + P(f.v, 1); }).join(' · ');
+    var semRegra = r.reps.concat(r.repsSup || []).filter(function (x) { return x.taxa == null; }).map(function (x) { return x.nome; }).sort();
+    var h = '<div class="grade">';
+    if (!ehVendedor()) {
+      h += '<div class="c12 kpis kp3">' +
+        kpi('Remuneração variável · ' + mesC, R(totV + totS), 'vendedores ' + R(totV) + (s ? ' · supervisor ' + R(totS) : ''), true) +
+        kpi('Custo sobre o faturamento', P(baseFat ? (totV + totS) / baseFat * 100 : 0, 2), 'base ' + R(baseFat) + ' (sem outros canais)') +
+        (s ? kpi('Atingimento da equipe (supervisor)', P(s.pct, 1), (s.soPicole ? 'só picolé' : 'picolé + sorvete') + ' · ' + R(s.realEq) + ' de ' + R(s.metaEq)) : '') + '</div>';
+      if (semRegra.length) h += '<div class="c12">' + avisos(['Sem regra cadastrada: ' + semRegra.join(', ') + '. Representantes não entram na régua dos vendedores; cadastre o % de cada um na coluna "% comissão individual" da aba Vendedores da planilha.']) + '</div>';
+    }
+    var ordem = function (x, y) { return (y.comissao || 0) - (x.comissao || 0) || String(x.nome).localeCompare(y.nome, 'pt-BR'); };
+    var linhas = r.casa.slice().sort(ordem).concat(r.reps.concat(r.repsSup || []).map(function (x) { return Object.assign({ rep: true }, x); }).sort(ordem));
+    if (linhas.length) h += card('c12', 'Vendedores', 'Faturamento sem imposto × % da faixa de atingimento da meta individual. Faixas: ' + faixasTxt + '.',
+      '<div class="tab-wrap"><table><thead><tr><th>Linha</th><th class="r">Faturado</th><th class="r">Meta</th><th class="r">Ating.</th><th class="r">% da faixa</th><th class="r">Comissão</th><th class="r">Bônus</th><th class="r">Total</th><th>Próxima faixa</th></tr></thead><tbody>' +
+      linhas.map(function (x) {
+        var def = x.taxa == null;
+        return '<tr><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R(x.real) + '</td><td class="r num">' + (x.meta ? R(x.meta) : '—') + '</td><td class="r num">' + (x.pct == null ? 'sem meta' : P(x.pct, 1)) + '</td><td class="r num">' + (def ? '<span class="mini">a definir</span>' : P(x.taxa, 1) + (x.rep ? ' <span class="mini">individual</span>' : '')) + '</td><td class="r num">' + R2(x.comissao || 0) + '</td><td class="r num">—</td><td class="r num" style="font-weight:800">' + R2(x.comissao || 0) + '</td><td>' +
+          (x.proxFaixa ? 'faltam <b class="num">' + R(x.proxFaixa.falta) + '</b> para ' + P(x.proxFaixa.taxa, 1) : (!x.rep && x.taxa != null ? '<span class="st good"><i>✓</i>faixa máxima</span>' : '')) + '</td></tr>';
+      }).join('') + '</tbody></table></div>');
+    if (s && (!ehVendedor() || s)) {
+      h += card('c12', 'Supervisor · ' + esc(s.nome), 'A faixa sai do atingimento da meta da equipe e vale para toda a venda do mês. Faixa atual: a partir de ' + P(s.faixaDe || 0) + (s.proxFaixa ? ' · a próxima começa em ' + P(s.proxFaixa.de) + ' (faltam ' + R(s.proxFaixa.falta) + ').' : ' · faixa máxima.'),
+        '<div class="tab-wrap"><table><thead><tr><th>Componente</th><th class="r">Base</th><th class="r">%</th><th class="r">Comissão</th></tr></thead><tbody>' +
+        s.comp.map(function (c) { return '<tr><td class="nome">' + esc(c.nome) + '</td><td class="r num">' + R2(c.base) + '</td><td class="r num">' + P(c.pct, 2).replace(/,?0+%$/, '%').replace(/,%$/, '%') + '</td><td class="r num">' + R2(c.valor) + '</td></tr>'; }).join('') +
+        '<tr class="forte"><td>Total do supervisor</td><td></td><td></td><td class="r num">' + R2(s.comissao || 0) + '</td></tr></tbody></table></div>');
+      if (!ehVendedor() && s.alt) h += card('c12', 'Conferência da base de atingimento', 'As duas leituras para a faixa do supervisor. A regra em uso é a da chave supervisor_base da aba Config.',
+        '<div class="tab-wrap"><table><thead><tr><th>Base</th><th class="r">Vendido (linhas com meta)</th><th class="r">Meta</th><th class="r">Ating.</th><th class="r">Faixa</th><th class="r">Comissão</th></tr></thead><tbody>' +
+        [['Só picolé', s.alt.pic, s.soPicole], ['Picolé + sorvete', s.alt.com, !s.soPicole]].map(function (x) { return '<tr' + (x[2] ? ' class="forte"' : '') + '><td>' + x[0] + (x[2] ? ' (regra em uso)' : '') + '</td><td class="r num">' + R(x[1].real) + '</td><td class="r num">' + R(x[1].meta) + '</td><td class="r num">' + P(x[1].pct, 1) + '</td><td class="r">a partir de ' + P(x[1].de) + '</td><td class="r num">' + R2(x[1].comissao) + '</td></tr>'; }).join('') +
+        '</tbody></table></div>');
+    }
+    if (!linhas.length && !s) h += '<div class="c12">' + vazio('Sem vendas com meta neste mês.') + '</div>';
     h += '<div class="c12"><button class="btn" id="btCsv">Baixar planilha da remuneração (CSV)</button><p class="nota">Valores para conferência. As regras ficam na aba Config da planilha (faixas_vendedor, faixas_supervisor, supervisor). Fora da base: iFood, 99Food, venda direta e demais "Outros canais".</p></div>';
     h += '</div>';
     el.innerHTML = h;
@@ -2632,32 +2700,40 @@ var CALC = (function () {
   /* ================= CORRIDINHA ================= */
   function vCorridinha(el) {
     var M = estado.M, c = CALC.corridinha(M, estado.ym), sit = c.sit;
-    var h = '<div class="grade">';
-    h += card('c12', esc(c.nome || 'Campanha'), (c.ini ? 'De ' + BASE.br(c.ini) + ' a ' + BASE.br(c.fim) : '') + (c.premio ? ' · Prêmio: ' + esc(c.premio) : ''),
-      '<div style="font-size:13.5px;color:var(--text-secondary);line-height:1.6">' +
-      '<b style="color:var(--text-primary)">Porta de entrada:</b> ' + P(c.porta) + ' da meta do mês. Na porta são 5 cupons e cada ponto inteiro a mais vale +1, sem teto. · ' +
-      '<b style="color:var(--text-primary)">Clientes novos:</b> 1 cupom cada. · ' +
-      '<b style="color:var(--text-primary)">Positivação da carteira:</b> ' + c.faixasPos.map(function (f) { return '≥' + P(f.de) + ' = ' + f.v; }).join(' · ') + ' cupons. · ' +
-      '<b style="color:var(--text-primary)">Turbo:</b> bateu a meta das duas quinzenas, os cupons do mês dobram.</div>');
+    var nomeC = c.nome || 'Campanha', fim = c.fim ? BASE.br(c.fim) : '';
+    var h = '<div class="grade"><div class="c12 camp-lista"><span class="camp-chip on">' + esc(nomeC) + (c.vigente ? ' · vigente' : '') + '</span><span class="camp-chip">Campanha de Prospecção (clientes novos) · out–nov/2026 · em breve</span></div>';
     if (!c.vigente) { h += '<div class="c12">' + vazio('A campanha não está valendo em ' + CALC.nomeMes(estado.ym) + '.') + '</div></div>'; el.innerHTML = h; return; }
-    var semMeta = c.linhas.filter(function (l) { return !l.meta; }).length;
-    var av = [];
-    if (semMeta) av.push(semMeta + ' participante(s) sem meta cadastrada neste mês: sem meta não há cupons de meta.');
-    if (!c.histOk) av.push('Clientes novos e positivação dependem dos meses anteriores. Envie os relatórios dos 2 meses anteriores (ou lance os clientes novos na aba Corridinha da planilha).');
-    if (av.length) h += '<div class="c12">' + avisos(av) + '</div>';
+    var aptos = c.linhas.filter(function (l) { return l.apto; }), totCup = aptos.reduce(function (s, l) { return s + l.total; }, 0);
+    var mesN = CALC.nomeMes(estado.ym).split(' ')[0];
+    h += '<section class="card c12 camp-topo"><div class="card-cab"><div><h2>' + esc(nomeC) + ' · ' + mesN + '</h2><p class="desc">' + (sit.aberto ? 'Dados até ' + ('0' + c.corte).slice(-2) + '/' + estado.ym.slice(5) + ' · ' + c.duFeitos + ' de ' + c.duTot + ' dias úteis · faltam ' + c.duResta : 'Mês fechado · ' + c.duTot + ' dias úteis') + (c.premio ? ' · Prêmio do mês: <b>' + esc(c.premio) + '</b>' : '') + '</p></div>' +
+      '<div class="camp-placar"><div><b>' + aptos.length + '</b><span>no sorteio</span></div><div><b>' + totCup + '</b><span>cupons valendo</span></div><div><b>' + c.linhas.filter(function (l) { return l.turbo; }).length + '</b><span>com turbo ×2</span></div></div></div>' +
+      '<div class="pista">' + [0, 50, 95, 100, 120].map(function (x) { return '<span class="marco" style="left:' + (x / 130 * 100) + '%">' + x + '%' + (x === 95 ? ' · sorteio' : '') + '</span>'; }).join('') +
+      (sit.aberto ? '<i class="ritmo-hoje" style="left:' + Math.min(100, c.duFeitos / Math.max(1, c.duTot) * 100 / 130 * 100) + '%" title="ritmo de 100% hoje"></i>' : '') +
+      c.linhas.map(function (l, k) { return '<div class="corredor" style="left:' + Math.min(98, (l.pct || 0) / 130 * 100) + '%;top:' + (22 + k * 26) + 'px"><b>' + esc(l.nome) + '</b> ' + P(l.pct) + '</div>'; }).join('') + '</div>' +
+      '<p class="nota">Porta de entrada: ' + P(c.porta) + ' da meta · Chegada: 100% · a linha vertical mostra onde precisaria estar hoje para fechar o mês em 100%.</p>' +
+      '<div class="camp-duo"><div><h3>Mais perto de entrar no sorteio</h3>' + (c.linhas.filter(function (l) { return !l.apto && l.meta; }).sort(function (a, b) { return a.faltaPorta - b.faltaPorta; }).map(function (l) { return '<div class="li-t"><span class="tt">' + esc(l.nome) + '<small>faltam ' + R(l.faltaPorta) + (l.porDia ? ' · ' + R(l.porDia) + '/dia útil' : '') + '</small></span></div>'; }).join('') || vazio('Todos já estão no sorteio.')) + '</div>' +
+      '<div><h3>Chance no sorteio de ' + mesN + '</h3>' + (aptos.length && totCup ? '<div class="chance-bar">' + aptos.map(function (l, k) { return '<i style="width:' + (l.total / totCup * 100).toFixed(2) + '%;background:var(--c-g' + (k % 3 + 1) + ')" title="' + esc(l.nome) + '"></i>'; }).join('') + '</div>' + aptos.map(function (l) { return '<div class="li-t"><span class="tt">' + esc(l.nome) + '<small>' + l.total + ' cupons · ' + P(l.total / totCup * 100) + '</small></span></div>'; }).join('') : vazio('Ninguém no sorteio ainda.')) + '</div></div></section>';
     h += '<div class="c12 corr-grade">' + c.linhas.map(function (l) {
       var cls = l.pct == null ? '' : l.apto ? 'good' : l.pct >= c.porta * 0.9 ? 'warning' : 'critical';
-      return '<div class="corr"><h3>' + esc(l.nome) + (l.pct == null ? '<span class="st neutral">sem meta</span>' : l.apto ? '<span class="st good"><i>✓</i>Apto ao sorteio</span>' : '<span class="st ' + cls + '"><i>' + (cls === 'warning' ? '!' : '✕') + '</i>Ainda não</span>') + '</h3>' +
-        '<div class="cupons num">' + N(l.total) + ' <small>' + (l.total === 1 ? 'cupom' : 'cupons') + (l.turbo ? ' · turbo ×2' : '') + (!l.apto && l.total ? ' · valem ao chegar na porta' : '') + '</small></div>' +
+      var q = function (v, m, n) { return '<dt>' + n + 'ª quinzena</dt><dd>' + (l.meta ? (v >= m ? '<span class="st good"><i>✓</i>batida</span>' : (n === 2 && sit.aberto ? '<span class="mini">em andamento</span>' : (n === 1 && sit.aberto && c.corte < 15 ? '<span class="mini">em andamento</span>' : '<span class="st critical">não bateu</span>'))) + '<span class="mini num" style="display:block">' + R(v) + ' de ' + R(m) + '</span>' : '—') + '</dd>'; };
+      return '<div class="corr"><h3>' + esc(l.nome) + (l.pct == null ? '<span class="st neutral">sem meta</span>' : l.apto ? '<span class="st good"><i>✓</i>no sorteio</span>' : '<span class="st ' + cls + '">faltam ' + R(l.faltaPorta) + ' para ' + P(c.porta) + '</span>') + '</h3>' +
+        '<div class="cupons num">' + N(l.total) + ' <small>' + (l.total === 1 ? 'cupom' : 'cupons') + (!l.apto && l.total ? ' guardados' : '') + (l.turbo ? ' · turbo ×2' : '') + '</small></div>' +
         meter(l.pct == null ? 0 : l.pct / Math.max(110, l.pct) * 100, cls, c.porta / Math.max(110, l.pct || 0) * 100) +
-        '<div class="nota" style="margin:0">' + (l.meta ? P(l.pct, 1) + ' da meta (' + R(l.real) + ' de ' + R(l.meta) + ')' + (l.apto ? '' : ' · faltam <b>' + R(l.faltaPorta) + '</b> para a porta') : 'Cadastre a meta para participar') + '</div>' +
-        '<dl><dt>Cupons da meta</dt><dd class="num">' + N(l.cMeta) + '</dd>' +
-        '<dt>Clientes novos' + (l.novosManual ? ' (lançado)' : '') + '</dt><dd class="num">' + (l.novos == null ? '—' : N(l.novos)) + '</dd>' +
-        '<dt>Positivação ' + (l.pctPos == null ? '' : '(' + N(l.positivados) + ' de ' + N(l.carteira) + ' · ' + P(l.pctPos) + ')') + '</dt><dd class="num">' + (l.pctPos == null ? '—' : N(l.cPos)) + '</dd>' +
-        '<dt>1ª quinzena</dt><dd>' + (l.meta ? (l.q1 >= l.mq1 ? '<span class="st good"><i>✓</i>bateu</span>' : '<span class="num">' + P(l.mq1 ? l.q1 / l.mq1 * 100 : 0) + '</span>') : '—') + '</dd>' +
-        '<dt>2ª quinzena</dt><dd>' + (l.meta ? (sit.aberto && sit.ultimo <= 15 ? 'ainda não começou' : (l.q2 >= l.mq2 ? '<span class="st good"><i>✓</i>bateu</span>' : '<span class="num">' + P(l.mq2 ? l.q2 / l.mq2 * 100 : 0) + '</span>' + (sit.aberto ? ' em andamento' : ''))) : '—') + '</dd></dl></div>';
+        '<div class="nota" style="margin:0">' + (l.meta ? P(l.pct, 1) + ' da meta · ' + R(l.real) + ' de ' + R(l.meta) + (l.ritmo != null && sit.aberto ? '<br>No ritmo de hoje fecha em ' + P(l.ritmo) + (!l.apto && l.porDia ? ' · precisa de ' + R(l.porDia) + ' por dia útil para chegar a ' + P(c.porta) : '') : '') : 'Cadastre a meta para participar') + '</div>' +
+        '<dl><dt>Meta' + (l.apto ? '' : ' <small>(conta a partir de ' + P(c.porta) + ')</small>') + '</dt><dd class="num">' + N(l.cMeta) + '</dd>' +
+        '<dt>Clientes novos <small>(lançados pelo supervisor)</small></dt><dd class="num">' + N(l.novos || 0) + '</dd>' +
+        '<dt>Positivação ' + (l.pctPos == null ? '' : '<small>' + N(l.positivados) + ' de ' + N(l.carteira) + ' lojas · ' + P(l.pctPos) + '</small>') + '</dt><dd class="num">' + (l.pctPos == null ? '—' : N(l.cPos)) + '</dd>' +
+        '<dt>Turbo das quinzenas</dt><dd class="num">' + (l.turbo ? '×2' : '—') + '</dd>' + q(l.q1, l.mq1, 1) + q(l.q2, l.mq2, 2) + '</dl>' +
+        (l.proxPos ? '<p class="nota" style="margin:6px 0 0">Mais ' + l.proxPos.faltam + ' loja' + (l.proxPos.faltam > 1 ? 's' : '') + ' da carteira comprando e a positivação passa para ' + l.proxPos.cupons + ' cupons.</p>' : '') +
+        (l.apto && totCup ? '<p class="nota" style="margin:6px 0 0">Chance no sorteio hoje: ' + P(l.total / totCup * 100) + '</p>' : '') + '</div>';
     }).join('') + '</div>';
-    h += '<p class="c12 nota">Quinzenas por dias úteis (seg. a sex., sem feriados). O turbo só é confirmado com o mês fechado. Cupons de clientes novos: automático pela base ou o número lançado na aba Corridinha da planilha (o lançado vale mais).</p>';
+    h += '<details class="c12 card camp-regras"><summary><b>Como funcionam os cupons</b></summary><ul>' +
+      '<li><b>Porta de entrada:</b> só entra no sorteio quem fecha o mês com pelo menos ' + P(c.porta) + ' da meta.</li>' +
+      '<li><b>Meta:</b> ' + P(c.porta) + ' = 5 cupons, ' + P(c.porta + 1) + ' = 6, 100% = 10, sem teto. Só contam pontos inteiros.</li>' +
+      '<li><b>Clientes novos:</b> 1 cupom por cliente novo aberto no mês (lançado pelo supervisor na aba Corridinha da planilha).</li>' +
+      '<li><b>Positivação:</b> lojas que compraram com o vendedor nos 2 meses anteriores e voltaram a comprar no mês. ' + c.faixasPos.map(function (f) { return P(f.de) + ' ou mais = ' + f.v; }).join(' · ') + ' cupons.</li>' +
+      '<li><b>Turbo:</b> bateu a meta das duas quinzenas (1ª: ' + c.duQ1 + ' dias úteis · 2ª: ' + c.duQ2 + ' dias úteis), o total de cupons dobra.</li>' +
+      '<li>Enquanto não chega a ' + P(c.porta) + ', os cupons ficam guardados e só passam a valer quando o vendedor entra no sorteio.</li></ul></details>';
     h += '</div>';
     el.innerHTML = h;
   }
@@ -2743,7 +2819,7 @@ var CALC = (function () {
   ];
   var SUBS = {
     encaminhamentos: [['quadro', 'Quadro'], ['reunioes', 'Reuniões e atas'], ['lembretes', 'Lembretes por e-mail']],
-    planejamento: [['plano', 'Plano comercial'], ['metas', 'Metas mensais']],
+    planejamento: [['plano', 'Frentes e iniciativas'], ['metas', 'Metas do ano']],
     config: [['acessos', 'Acessos'], ['conta', 'Minha conta'], ['dados', 'Dados e metas']],
   };
 
@@ -2899,15 +2975,21 @@ var CALC = (function () {
   function valor(d, sel) { var e = d.querySelector(sel); return e ? e.value.trim() : ''; }
 
   /* =================== INÍCIO =================== */
+  var FERIADOS_NAC = { 1: [1], 4: [21], 5: [1], 9: [7], 10: [12], 11: [2, 15, 20], 12: [25] };
+  function duNac(a, m, de, ate) { var n = new Date(a, m, 0).getDate(), c = 0; for (var d = de; d <= Math.min(n, ate); d++) { var w = new Date(a, m - 1, d).getDay(); if (w > 0 && w < 6 && (FERIADOS_NAC[m] || []).indexOf(d) < 0) c++; } return c; }
   function vInicio(el) {
-    var me = eu(), h = new Date().getHours(), ola = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ', ' + esc(String(me.nome).split(' ')[0]);
+    var me = eu(), hr = new Date().getHours(), ola = (hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite') + ', ' + esc(String(me.nome).split(' ')[0]);
     var M = estado.M, ym = M.meses[M.meses.length - 1], v = CALC.visao(M, ym, { emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor' });
-    var pct = v.S.pct, falta = v.S.meta ? Math.max(0, v.S.meta - v.S.realizado) : null, diasR = v.fech ? v.fech.futuros : v.duRestam;
-    var frase = !v.S.meta ? 'Sem meta cadastrada para ' + CALC.nomeMes(ym) + '.' : falta > 0 ? 'Faltam ' + R(falta) + ' para a meta' + (diasR ? ', em ' + plural(diasR, 'dia útil', 'dias úteis') + ': ' + R(v.fech ? v.fech.porDia : falta / diasR) + ' por dia.' : '.') : 'Meta batida: ' + R(v.S.realizado - v.S.meta) + ' acima.';
-    var esc_ = Math.max(v.S.meta || 0, v.S.realizado, 1), atualizado = estado.gerado ? new Date(estado.gerado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-    var hero = '<section class="hero-inicio"><p class="ola">' + ola + '</p><h2>' + R(v.S.realizado) + ' vendidos em ' + CALC.nomeMes(ym).split(' ')[0] + (ehVendedor() ? ' por você' : '') + '</h2><p>' + frase + '</p>' +
-      '<div class="barra-meta grande"><b style="width:' + Math.min(100, v.S.realizado / esc_ * 100).toFixed(1) + '%"></b>' + (v.S.meta ? '<i style="left:' + Math.min(100, v.metaAte / esc_ * 100).toFixed(1) + '%" title="esperado até hoje"></i>' : '') + '<span>' + (pct != null ? P(pct) + ' da meta' : '') + '</span></div>' +
-      '<div class="hero-leg"><span>Meta <b>' + (v.S.meta ? R(v.S.meta) : 'não definida') + '</b></span><span>Dias úteis <b>' + v.duPassados + ' de ' + v.duTotal + '</b></span>' + (v.fech ? '<span>Fechamento provável <b>' + compactoBRL(v.fech.provavel) + '</b></span>' : '') + (atualizado ? '<span>Atualizado <b>' + atualizado + '</b></span>' : '') + '</div></section>';
+    var a0 = +ym.slice(0, 4), m0 = +ym.slice(5), hoje = new Date(), ehMesAtual = hoje.getFullYear() === a0 && hoje.getMonth() + 1 === m0;
+    var du = duNac(a0, m0, 1, 31), duFeitos = ehMesAtual ? duNac(a0, m0, 1, hoje.getDate() - 1) : du, duResta = Math.max(0, du - duFeitos);
+    var metaE = (G && G.metas.filter(function (x) { return x.id === ym; })[0] || {}).valor || v.S.meta;
+    var real = v.S.realizado, pct = metaE ? real / metaE * 100 : null, falta = metaE ? Math.max(0, metaE - real) : null, nomeM = CALC.nomeMes(ym).split(' ')[0];
+    var frase = !metaE ? 'Sem meta cadastrada para ' + nomeM + '.' : falta > 0 ? 'Faltam ' + R(falta) + ' para a meta de ' + nomeM + (duResta ? ', em ' + plural(duResta, 'dia útil', 'dias úteis') + ': ' + R(falta / duResta) + ' por dia.' : '.') : 'Meta de ' + nomeM + ' batida: ' + R(real - metaE) + ' acima.';
+    var escala = Math.max(metaE || 0, real, 1), mins = estado.gerado ? Math.max(0, Math.round((Date.now() - new Date(estado.gerado).getTime()) / 60000)) : null;
+    var atualizado = mins == null ? '' : mins < 60 ? 'há ' + mins + ' min' : mins < 1440 ? 'há ' + Math.round(mins / 60) + ' h' : new Date(estado.gerado).toLocaleDateString('pt-BR');
+    var hero = '<section class="hero-inicio"><p class="ola">' + ola + '</p><h2>' + R(real) + ' vendidos em ' + nomeM + (ehVendedor() ? ' por você' : '') + '</h2><p>' + frase + '</p>' +
+      '<div class="barra-meta grande"><b style="width:' + Math.min(100, real / escala * 100).toFixed(1) + '%"></b>' + (metaE ? '<i style="left:' + Math.min(100, metaE / escala * 100).toFixed(1) + '%" title="meta"></i>' : '') + '<span>' + (pct != null ? P(pct) + ' da meta' : '') + '</span></div>' +
+      '<div class="hero-leg"><span>Meta <b>' + (metaE ? R(metaE) : 'não definida') + '</b></span><span>Dias úteis <b>' + duFeitos + ' de ' + du + '</b></span>' + (atualizado ? '<span>Atualizado <b>' + atualizado + '</b></span>' : '') + '</div></section>';
     if (ehVendedor()) {
       var c = CALC.carteira2(M, ym, { emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor' }), rm = estado.remunServ && estado.remunServ[ym];
       var com = rm ? rm.casa.concat(rm.reps).reduce(function (s, x) { return s + (x.comissao || 0); }, 0) + (rm.sup ? rm.sup.comissao || 0 : 0) : null;
@@ -2930,15 +3012,18 @@ var CALC = (function () {
       var iniAtr = G.iniciativas.filter(function (i) { return i.status !== 'concluida' && i.prazo && diasAte(i.prazo) < 0; });
       var prox = G.reunioes.filter(function (r) { return r.data && diasAte(r.data) >= 0; }).sort(function (a, b) { return a.data < b.data ? -1 : 1; })[0];
       var k = function (t, val, sub, cls, to) { return '<div class="kpi clic" data-to="' + to + '"><div class="rot">' + t + '</div><div class="val num ' + (cls || '') + '">' + val + '</div><div class="det">' + sub + '</div></div>'; };
+      var iniOk = G.iniciativas.filter(function (i) { return i.status === 'concluida'; }).length;
+      var atrasOrd = atras.slice().sort(function (a, b) { return diasAte(a.prazo) - diasAte(b.prazo); });
       el.innerHTML = hero + '<div class="grade" style="margin-top:16px"><div class="c12 kpis kp4">' +
-        k('Encaminhamentos atrasados', atras.length, atras.length ? 'pedem ação agora' : 'nenhum atrasado', atras.length ? 'delta-neg' : 'delta-pos', 'encaminhamentos/quadro') +
-        k('Vencem em 7 dias', semana.length, ab.length + ' em aberto no total', '', 'encaminhamentos/quadro') +
-        k('Iniciativas com prazo vencido', iniAtr.length, G.iniciativas.length + ' iniciativas no plano', iniAtr.length ? 'delta-neg' : '', 'planejamento/plano') +
-        k('Próxima reunião', prox ? dataBR(prox.data).slice(0, 5) : '—', prox ? esc(prox.titulo) : 'nenhuma agendada', '', 'encaminhamentos/reunioes') + '</div>' +
-        card('c6', 'No seu nome', minhas.length ? 'Encaminhamentos em aberto com você como responsável.' : '', minhas.length ? '<div class="lista-t">' + minhas.map(liTarefa).join('') + '</div>' : vazio('Nada em aberto no seu nome.')) +
-        card('c6', 'Próximos prazos e atrasados', '', (atras.concat(semana)).length ? '<div class="lista-t">' + atras.concat(semana).sort(porPrazo).slice(0, 8).map(liTarefa).join('') + '</div>' : vazio('Sem prazos nos próximos 7 dias.')) +
-        card('c12', 'Ranking do mês', 'Atingimento da meta de ' + CALC.nomeMes(ym) + ' até agora.', '<div class="tab-wrap"><table><tbody>' + v.ranking.filter(function (x) { return x.meta; }).map(function (x, i) { return '<tr><td class="num" style="width:28px">' + (i + 1) + '</td><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R(x.venda) + '</td><td style="width:40%">' + meter(x.pct, classeStatus(x.pct, { aberto: v.aberto, du: v.duTotal, decorridos: v.duPassados })) + '</td><td class="r num"><b>' + P(x.pct) + '</b></td></tr>'; }).join('') + '</tbody></table></div>') +
+        k('Encaminhamentos atrasados', atras.length, atras.length ? 'precisam de nova data ou conclusão' : 'nenhum atrasado', atras.length ? 'delta-neg' : 'delta-pos', 'encaminhamentos/quadro') +
+        k('Vencem em 7 dias', semana.length, 'encaminhamentos em aberto', '', 'encaminhamentos/quadro') +
+        k('Iniciativas do plano', iniOk + '/' + G.iniciativas.length, iniAtr.length ? plural(iniAtr.length, 'com prazo vencido', 'com prazo vencido') : 'nenhuma com prazo vencido', '', 'planejamento/plano') +
+        k('Próxima reunião', prox ? dataBR(prox.data).slice(0, 5) : '—', prox ? esc(prox.titulo) : 'nenhuma marcada', '', 'encaminhamentos/reunioes') + '</div>' +
+        '<section class="card c6"><div class="card-cab"><div><h2>Seus próximos prazos</h2><p class="desc">Encaminhamentos em aberto no seu nome.</p></div><button class="btn" id="inNovo">+ Novo encaminhamento</button></div>' +
+        (minhas.length ? '<div class="lista-t">' + minhas.map(liTarefa).join('') + '</div>' : vazio('Nada no seu nome agora. Quando alguém te passar um encaminhamento, ele aparece aqui.')) + '</section>' +
+        card('c6', 'Atrasados da equipe', 'Do maior atraso para o menor.', atrasOrd.length ? '<div class="lista-t">' + atrasOrd.slice(0, 10).map(function (t) { return '<button class="li-t" data-tarefa="' + esc(t.id) + '">' + avatar(t.resp) + '<span class="tt">' + esc(t.titulo) + '<small>' + esc(t.resp || 'sem responsável') + (t.area ? ' · ' + esc(t.area) : '') + '</small></span><span class="chip ruim">' + plural(-diasAte(t.prazo), 'dia de atraso', 'dias de atraso') + '</span></button>'; }).join('') + '</div>' : vazio('Nenhum encaminhamento atrasado.')) +
         '</div>';
+      var bn = $('#inNovo'); if (bn) bn.onclick = function () { gavetaTarefa({ status: 'afazer', prioridade: 'media', resp: eu().nome }, true); };
       el.querySelectorAll('[data-to]').forEach(function (x) { x.onclick = function () { var p = x.dataset.to.split('/'); ir(p[0], p[1]); }; });
       ligarTarefas(el);
     });
@@ -3167,13 +3252,13 @@ var CALC = (function () {
     el.innerHTML = '<div class="grade"><div class="c12 kpis kp3">' + kpi('Iniciativas concluídas', ok + ' de ' + ini.length, ini.length ? P(ok / ini.length * 100) + ' do plano' : 'cadastre a primeira iniciativa') +
       kpi('Em andamento', '<span style="color:var(--warning)">' + ini.filter(function (i) { return i.status === 'andamento'; }).length + '</span>', 'com responsável definido') +
       kpi('Prazo vencido', '<span class="' + (atr ? 'delta-neg' : 'delta-pos') + '">' + atr + '</span>', atr ? 'pedem nova data ou conclusão' : 'nenhuma atrasada') + '</div>' +
-      '<div class="c12 sec-mini"><div><h2>Frentes do planejamento</h2><p class="desc">Cada frente reúne as iniciativas que levam a empresa ao próximo patamar.</p></div><div><button class="btn" id="pFrente">+ Nova frente</button> <button class="btn pri" id="pIni"' + (fs.length ? '' : ' disabled') + '>+ Nova iniciativa</button></div></div>' +
+      '<div class="c12 sec-mini"><div><h2>Frentes do planejamento comercial</h2><p class="desc">Cada frente reúne as iniciativas que levam a empresa ao próximo horizonte.</p></div><div><button class="btn" id="pFrente">+ Nova frente</button> <button class="btn pri" id="pIni"' + (fs.length ? '' : ' disabled') + '>+ Nova iniciativa</button></div></div>' +
       (fs.length ? fs.map(function (f) {
         var is = ini.filter(function (i) { return i.frente === f.id; }).sort(porPrazo), pr = is.length ? is.reduce(function (s, i) { return s + (i.status === 'concluida' ? 100 : +i.progresso || 0); }, 0) / is.length : 0;
         return '<section class="card c12 frente"><div class="card-cab"><div><h2>' + esc(f.nome) + '</h2>' + (f.descricao ? '<p class="desc">' + esc(f.descricao) + '</p>' : '') + '</div><div class="frente-dir"><div class="prog"><b style="width:' + pr.toFixed(0) + '%"></b></div><span class="mini">' + P(pr) + '</span><button class="btn sm" data-frente="' + esc(f.id) + '">Editar</button><button class="btn sm" data-ini-frente="' + esc(f.id) + '">+ Iniciativa</button></div></div>' +
           (is.length ? '<div class="lista-t">' + is.map(function (i) {
             var p = i.status === 'concluida' ? 100 : +i.progresso || 0, d = diasAte(i.prazo), atrasada = i.status !== 'concluida' && d != null && d < 0;
-            return '<button class="li-t ini" data-ini="' + esc(i.id) + '">' + avatar(i.resp) + '<span class="tt">' + esc(i.titulo) + '<small>' + esc(i.resp || 'sem responsável') + ' · ' + (ST_INI[i.status] || 'Não iniciada') + '</small></span><span class="prog curto"><b style="width:' + p + '%"></b></span><span class="mini num">' + p + '%</span>' + (i.prazo ? '<span class="chip ' + (atrasada ? 'ruim' : i.status === 'concluida' ? 'ok' : '') + '">' + dataBR(i.prazo) + '</span>' : '') + '</button>';
+            return '<button class="li-t ini" data-ini="' + esc(i.id) + '">' + avatar(i.resp) + '<span class="tt">' + esc(i.titulo) + '<small>' + esc(i.resp || 'sem responsável') + ' · ' + (atrasada ? '<span class="delta-neg">prazo vencido</span>' : (ST_INI[i.status] || 'Não iniciada')) + '</small></span><span class="chip ' + (atrasada ? 'ruim' : i.status === 'concluida' ? 'ok' : '') + '">' + (i.prazo ? dataBR(i.prazo) : 'sem prazo') + '</span><span class="prog curto"><b style="width:' + p + '%"></b></span><span class="mini num">' + p + '%</span></button>';
           }).join('') + '</div>' : vazio('Nenhuma iniciativa nesta frente.')) + '</section>';
       }).join('') : '<section class="card c12">' + vazio('O planejamento ainda está vazio. Crie as frentes (ex.: estrutura comercial, novos clientes, mix de produtos) e as iniciativas de cada uma.') + '</section>') + '</div>';
     $('#pFrente').onclick = function () { gavetaFrente({ ordem: fs.length + 1 }, true); };
