@@ -200,7 +200,7 @@ td.cel.abaixo { color: var(--warning-ink); background: rgba(251, 179, 21, 0.14);
 td.cel.ok { color: var(--good-ink); background: rgba(10, 172, 35, 0.12); }
 td.cel.fut { color: var(--text-faint); }
 ul.como { margin: 8px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 13px; line-height: 1.7; }
-.filtros select#fGrupo, .filtros select#fVend { text-transform: none; max-width: 260px; }
+.filtros select#fGrupo, .filtros select#fVend, .filtros select#fCat { text-transform: none; max-width: 260px; }
 
 /* ---------- rankings ---------- */
 .podio { display: flex; justify-content: center; align-items: flex-end; gap: 10px; margin: 6px 0 18px; }
@@ -1626,6 +1626,8 @@ var CALC = (function () {
       var tam = /^\d/.test(m0[2]) ? m0[2] : m0[3], sab = /^\d/.test(m0[2]) ? m0[3] : m0[2];
       nomeC = (m0[1] === 'SORBET' ? 'SORBET ' : 'GELATO ') + tam + ' L ' + sab; p = S(nomeC);
     }
+    /* picolé lançado no Questor sem a palavra "PICOLÉ" (ex.: "NATURALLE CACAU COM COLAGENO"): a marca Naturalle é de picolé */
+    if (!/PICOLE/.test(p) && /^NATURALLE /.test(p) && !/420\s*G|\d\s*LT?\b/.test(p) && !P_OUTROS.test(p)) p = 'PICOLE ' + p;
     cat = /PICOLE/.test(p) ? CATS[0] : /420\s*G/.test(p) ? CATS[1] : CATS[2];
     if (P_OUTROS.test(p)) linha = 'Outros (taxas, embalagens)';
     else if (/^GELATO/.test(p)) { var m = /^GELATO\s+([\d.,]+)\s*L\b/.exec(p); linha = 'Gelato ' + (m ? m[1] + ' L' : ''); }
@@ -2006,7 +2008,7 @@ var CALC = (function () {
   function prepararModelo() {
     var cad = Object.assign({}, estado.cad);
     if (estado.modo !== 'api') cad.metas = (cad.metas || []).concat(metasLocais());
-    estado.M = CALC.montar(estado.base, cad);
+    estado.M = estado.Mbase = CALC.montar(estado.base, cad); estado.Mcat = {};
     var ms = estado.M.meses;
     if (!estado.ym || ms.indexOf(estado.ym) < 0) estado.ym = ms[ms.length - 1];
   }
@@ -2014,7 +2016,23 @@ var CALC = (function () {
   /* ================= estrutura ================= */
   var ABAS = [['geral', 'Visão geral'], ['rankings', 'Rankings'], ['carteira', 'Carteira de clientes'], ['produtos', 'Produtos'], ['representatividade', 'Representatividade'], ['corridinha', 'Campanhas'], ['semana', 'Resultado da semana'], ['remuneracao', 'Remuneração'], ['dados', 'Dados e metas']];
   function abasVendas() { return ehVendedor() ? ABAS.filter(function (a) { return /^(geral|carteira|produtos|corridinha|semana)$/.test(a[0]); }) : ABAS.filter(function (a) { return a[0] !== 'remuneracao' && a[0] !== 'dados'; }); }
+  /* filtro de categoria de produto (mesma regra da tabela "Categorias mês a mês"): nas abas de vendas, os números usam só os itens da categoria */
+  var CATS_FILTRO = [['todas', 'Todos os Produtos'], ['Picolés', 'Picolés'], ['Sorvetes 420g', 'Sorvetes 420g'], ['Gelatos, Sorvetes e Sorbets', 'Gelatos, Sorvetes e Sorbets']];
+  function aplicarCategoria() {
+    var Mb = estado.Mbase || estado.M; if (!Mb) return;
+    if (!estado.cat) estado.cat = 'todas';
+    var usa = estado.sec === 'vendas' && estado.aba !== 'remuneracao' && estado.aba !== 'corridinha' && estado.cat !== 'todas';
+    if (!usa) { estado.M = Mb; return; }
+    estado.Mcat = estado.Mcat || {};
+    var c = estado.Mcat[estado.cat];
+    if (!c || c.base !== Mb) c = estado.Mcat[estado.cat] = { base: Mb, M: Object.assign({}, Mb, { itens: Mb.itens.filter(function (i) { return CALC.infoProd(i.prod).cat === estado.cat; }), categoria: estado.cat }) };
+    estado.M = c.M;
+  }
+  function filtroCategoria() {
+    return '<select id="fCat" aria-label="Categoria de produto">' + CATS_FILTRO.map(function (c) { return '<option value="' + esc(c[0]) + '"' + (estado.cat === c[0] ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; }).join('') + '</select>';
+  }
   function desenhar() {
+    aplicarCategoria();
     var M = estado.M;
     if (!M) { telaArquivos(); return; }
     if (!M.meses.length) { if (estado.modo === 'api') { moldura().innerHTML = cabecalho('Sem vendas') + vazio(ehVendedor() ? 'Ainda não há vendas no seu nome nos relatórios importados.' : 'A planilha ainda não tem vendas importadas.'); return; } telaArquivos(); return; }
@@ -2046,6 +2064,8 @@ var CALC = (function () {
         return '<button data-campo="' + e[0] + '" class="' + ((fixo ? 'valor' : estado.campo) === e[0] ? 'on' : '') + '"' + (fixo ? ' disabled' : '') + '>' + e[1] + '</button>';
       }).join('') + '</div>' +
       (/^(geral|rankings|carteira|produtos)$/.test(estado.aba) && !ehVendedor() ? filtrosGrupoVend() : '') +
+      (!fixo ? filtroCategoria() : '') +
+      (!fixo && estado.cat !== 'todas' ? '<span class="nota" style="margin:0">Mostrando só <b>' + esc(estado.cat) + '</b>. As metas continuam as do mês inteiro (todas as categorias).</span>' : '') +
       (fixo ? '<span class="nota" style="margin:0">Remuneração e campanha usam sempre o total das duas empresas, sem imposto.</span>' : '') +
       '</div>' +
       '<nav class="abas">' + abasVendas().map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
@@ -2053,6 +2073,7 @@ var CALC = (function () {
     ligarAnoMes('fPer', M.meses);
     var fg = $('#fGrupo'); if (fg) fg.onchange = function (e) { estado.grupo = e.target.value; estado.vend = 'todos'; desenhar(); };
     var fv = $('#fVend'); if (fv) fv.onchange = function (e) { estado.vend = e.target.value; desenhar(); };
+    var fc = $('#fCat'); if (fc) fc.onchange = function (e) { estado.cat = e.target.value; desenhar(); };
     raiz.querySelectorAll('[data-emp]').forEach(function (b) { b.onclick = function () { estado.emp = b.dataset.emp; desenhar(); }; });
     raiz.querySelectorAll('[data-campo]').forEach(function (b) { b.onclick = function () { estado.campo = b.dataset.campo; desenhar(); }; });
     raiz.querySelectorAll('[data-aba]').forEach(function (b) { b.onclick = function () { ir('vendas', b.dataset.aba); }; });
@@ -2896,7 +2917,7 @@ var CALC = (function () {
   function sairSessao(silencioso) {
     if (sessao.token && !silencioso) api('sair').catch(function () { });
     ['painel_token', 'painel_eu', 'painel_senha'].forEach(function (k) { localStorage.removeItem(k); sessionStorage.removeItem(k); });
-    sessao.token = null; sessao.me = null; G = null; estado.M = null; estado.base = null;
+    sessao.token = null; sessao.me = null; G = null; estado.M = null; estado.Mbase = null; estado.Mcat = {}; estado.base = null;
     telaLogin(silencioso ? 'Sua sessão terminou. Entre de novo.' : '');
   }
   function entrar(usuario, senha, lembrar) {
@@ -3485,7 +3506,7 @@ var CALC = (function () {
       .then(function () { cab.remove(); document.body.classList.remove('exportando'); fim(); });
   }
   function resumoDoDia(fmt, bt) {
-    var M = estado.M, ym = M.meses[M.meses.length - 1], f = { emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor' }, v = CALC.visao(M, ym, f);
+    var M = (estado.Mbase || estado.M), ym = M.meses[M.meses.length - 1], f = { emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor' }, v = CALC.visao(M, ym, f);
     var ultimoDia = 0; M.itens.forEach(function (i) { if (i.ym === ym && i.dia > ultimoDia) ultimoDia = i.dia; });
     var doDia = 0, porVendDia = {}; M.itens.forEach(function (i) { if (i.ym === ym && i.dia === ultimoDia) { doDia += i.valor; porVendDia[i.vend] = (porVendDia[i.vend] || 0) + i.valor; } });
     var falta = v.S.meta ? Math.max(0, v.S.meta - v.S.realizado) : 0, diasRd = v.fech ? v.fech.futuros : v.duRestam, escala = Math.max(v.S.meta || 0, v.S.realizado, 1);
@@ -3512,7 +3533,7 @@ var CALC = (function () {
 
   /* ---------- RMR: Reunião Mensal de Resultados (PowerPoint) ---------- */
   function abrirRmr() {
-    var M = estado.M, ult = M.meses[M.meses.length - 1], aberto = (M.ultimoDia[ult] || 0) < new Date(+ult.slice(0, 4), +ult.slice(5), 0).getDate();
+    var M = (estado.Mbase || estado.M), ult = M.meses[M.meses.length - 1], aberto = (M.ultimoDia[ult] || 0) < new Date(+ult.slice(0, 4), +ult.slice(5), 0).getDate();
     var fechados = M.meses.slice().reverse().filter(function (m) { return !(aberto && m === ult); }).slice(0, 18);
     var padrao = fechados[0] || ult;
     var metaDe = function (ym) { var s = 0; Object.keys(M.metas).forEach(function (k) { if (k.indexOf(ym + '|') === 0) s += M.metas[k]; }); var e = G && G.metas.filter(function (x) { return x.id === ym; })[0]; return e ? e.valor : s; };
@@ -3532,7 +3553,7 @@ var CALC = (function () {
     };
   }
   function rmrDados(ym, metaEmp) {
-    var M = estado.M, f = { emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor' };
+    var M = (estado.Mbase || estado.M), f = { emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor' };
     var v = CALC.visao(M, ym, f), c = CALC.carteira2(M, ym, f), p = CALC.produtos2(M, ym, f, {}), pm = CALC.mesAnterior(ym), aa = (+ym.slice(0, 4) - 1) + ym.slice(4);
     var porMes = {}; M.itens.forEach(function (i) {
       var x = porMes[i.ym] || (porMes[i.ym] = { fat: 0, JMJ: 0, JSM: 0, docs: { JMJ: {}, JSM: {} }, lojas: {} });
@@ -3549,7 +3570,7 @@ var CALC = (function () {
     return { ym: ym, pm: pm, aa: aa, v: v, c: c, p: p, real: porMes[ym] ? porMes[ym].fat : 0, meta: metaEmp || v.S.meta, porMes: porMes, meses13: meses13, meses6: meses6, metaMes: metaMes, acc: acc, accAnt: accAnt, porDia: porDia, acum: acum };
   }
   function gerarRmr(opt) {
-    var D = rmrDados(opt.ym, opt.meta), v = D.v, M = estado.M;
+    var D = rmrDados(opt.ym, opt.meta), v = D.v, M = (estado.Mbase || estado.M);
     var nomeMes = maiuscula(CALC.nomeMes(D.ym)), mA = CALC.nomeMes(D.ym).split(' ')[0], mP = CALC.nomeMes(D.pm).split(' ')[0];
     var Rr = function (c) { return 'R$ ' + Math.round((c || 0) / 100).toLocaleString('pt-BR'); }, Mil = function (c) { return compactoBRL(c); };
     var pc = function (x, casas) { return x == null || !isFinite(x) ? '—' : (x > 0 ? '+' : '') + x.toLocaleString('pt-BR', { maximumFractionDigits: casas == null ? 1 : casas }) + '%'; };
