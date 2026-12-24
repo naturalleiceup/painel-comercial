@@ -462,6 +462,11 @@ body.exportando .graf canvas { image-rendering: auto; }
 .chance-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; margin: 6px 0 8px; gap: 2px; }
 .camp-regras { padding: 14px 18px; } .camp-regras summary { cursor: pointer; } .camp-regras ul { margin: 10px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
 
+/* filtro Ano + Mês */
+.per-sel { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); }
+.per-sel label { font-size: 13px; color: var(--text-secondary); margin-left: 4px; }
+.per-sel select { padding: 6px 30px 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-1); font-weight: 600; }
+
 </style>
 </head>
 <body>
@@ -2032,7 +2037,7 @@ var CALC = (function () {
       (estado.modo === 'previa' ? ' · prévia' : estado.modo === 'arquivos' ? ' · arquivos deste computador' : '') + '</span>' +
       '<div class="acoes">' + botoesVendas() + (estado.modo === 'api' ? '<button class="btn pri" id="btAtualizar">⟳ Atualizar dados</button>' : '') + '</div></div>' +
       '<div class="filtros">' +
-      '<select id="fMes" aria-label="Mês">' + meses.map(function (m) { return '<option value="' + m + '"' + (m === estado.ym ? ' selected' : '') + '>' + maiuscula(CALC.nomeMes(m)) + '</option>'; }).join('') + '</select>' +
+      seletorAnoMes('fPer', M.meses) +
       '<div class="seg" role="group" aria-label="Empresa">' + [['todas', 'Todas'], ['JMJ', 'Naturalle'], ['JSM', 'Selecto']].map(function (e) {
         return '<button data-emp="' + e[0] + '" class="' + (estado.emp === e[0] && !fixo ? 'on' : (fixo && e[0] === 'todas' ? 'on' : '')) + '"' + (fixo ? ' disabled' : '') + '>' +
           (e[0] === 'JMJ' ? '<span class="dot" style="background:var(--c-jmj)"></span>' : e[0] === 'JSM' ? '<span class="dot" style="background:var(--c-jsm)"></span>' : '') + e[1] + '</button>';
@@ -2045,7 +2050,7 @@ var CALC = (function () {
       '</div>' +
       '<nav class="abas">' + abasVendas().map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
       '</div></header><main id="conteudo"></main>';
-    $('#fMes').onchange = function (e) { estado.ym = e.target.value; desenhar(); };
+    ligarAnoMes('fPer', M.meses);
     var fg = $('#fGrupo'); if (fg) fg.onchange = function (e) { estado.grupo = e.target.value; estado.vend = 'todos'; desenhar(); };
     var fv = $('#fVend'); if (fv) fv.onchange = function (e) { estado.vend = e.target.value; desenhar(); };
     raiz.querySelectorAll('[data-emp]').forEach(function (b) { b.onclick = function () { estado.emp = b.dataset.emp; desenhar(); }; });
@@ -2097,6 +2102,26 @@ var CALC = (function () {
     return '<span class="' + (p >= 0 ? 'delta-pos' : 'delta-neg') + '">' + (p >= 0 ? '▲ ' : '▼ ') + P(Math.abs(p), 1) + '</span>';
   }
   function maiuscula(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  /* filtro de período em dois campos (Ano e Mês), como no painel da consultoria */
+  var MESES_NOME = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  function seletorAnoMes(id, meses) {
+    var ym = estado.ym || meses[meses.length - 1], ano = ym.slice(0, 4);
+    var anos = []; meses.forEach(function (m) { var y = m.slice(0, 4); if (anos.indexOf(y) < 0) anos.push(y); });
+    anos.sort().reverse();
+    var doAno = meses.filter(function (m) { return m.slice(0, 4) === ano; }).sort();
+    return '<span class="per-sel"><label for="' + id + 'Ano">Ano</label><select id="' + id + 'Ano" aria-label="Ano">' + anos.map(function (y) { return '<option value="' + y + '"' + (y === ano ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>' +
+      '<label for="' + id + 'Mes">Mês</label><select id="' + id + 'Mes" aria-label="Mês">' + doAno.map(function (m) { return '<option value="' + m + '"' + (m === ym ? ' selected' : '') + '>' + MESES_NOME[+m.slice(5, 7) - 1] + '</option>'; }).join('') + '</select></span>';
+  }
+  function ligarAnoMes(id, meses) {
+    var sa = document.getElementById(id + 'Ano'), sm = document.getElementById(id + 'Mes');
+    if (sa) sa.onchange = function () {
+      var mesAtual = (estado.ym || '').slice(5, 7), doAno = meses.filter(function (m) { return m.slice(0, 4) === sa.value; }).sort();
+      if (!doAno.length) return;
+      estado.ym = doAno.indexOf(sa.value + '-' + mesAtual) >= 0 ? sa.value + '-' + mesAtual : doAno[doAno.length - 1];
+      desenhar();
+    };
+    if (sm) sm.onchange = function () { estado.ym = sm.value; desenhar(); };
+  }
   function plural(n, um, varios) { return N(n) + ' ' + (n === 1 ? um : varios); }
   function vazio(txt) { return '<div class="vazio">' + txt + '</div>'; }
   function avisos(lista) { return lista.map(function (a) { return '<div class="aviso"><b class="ic">!</b><div>' + esc(a) + '</div></div>'; }).join(''); }
@@ -3407,8 +3432,8 @@ var CALC = (function () {
   /* =================== REMUNERAÇÃO (seção) =================== */
   function vSecRemuneracao(el) {
     var meses = estado.M.meses.slice().reverse();
-    el.innerHTML = cabecalho('Remuneração', ehVendedor() ? 'Sua comissão pelo atingimento da meta.' : 'Comissão de cada vendedor e do supervisor pelo atingimento.', '<select id="rmMes">' + meses.map(function (m) { return '<option value="' + m + '"' + (m === estado.ym ? ' selected' : '') + '>' + maiuscula(CALC.nomeMes(m)) + '</option>'; }).join('') + '</select>') + '<div id="rmCorpo"></div>';
-    $('#rmMes').onchange = function (e) { estado.ym = e.target.value; desenhar(); };
+    el.innerHTML = cabecalho('Remuneração', ehVendedor() ? 'Sua comissão pelo atingimento da meta.' : 'Comissão de cada vendedor e do supervisor pelo atingimento.', seletorAnoMes('rmPer', estado.M.meses)) + '<div id="rmCorpo"></div>';
+    ligarAnoMes('rmPer', estado.M.meses);
     vRemuneracao($('#rmCorpo'));
   }
 
