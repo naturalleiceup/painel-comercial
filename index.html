@@ -359,26 +359,28 @@ var BASE = (function () {
     ['MARIA GENESIA DE ALMEIDA SILVA - JSM', 'Genésia', 'Vendedores da casa', '', ''],
     ['LAUDEMIR DE SOUSA DELMINO', 'Laudemir', 'Vendedores da casa', '', ''],
     ['REBECA BARBOSA TRINDADE', 'Rebeca', 'Vendedores da casa', '', ''],
-    ['RODRIGO ALBUQUERQUE CAMPOS', 'Rodrigo', 'Vendedores da casa', '', 'conferir: casa ou representante na Selecto?'],
+    ['RODRIGO ALBUQUERQUE CAMPOS', 'Rodrigo', 'Vendedores da casa', '', 'supervisor; sorvete vira Rodrigo · Gelatos (Config: dividir_vendedor)'],
     ['RAIMUNDO FERNANDES SOARES JUNIOR', 'Raimundo Jr', 'Representantes', '', 'preencher % individual'],
     ['PAULO SERGIO DA COSTA DO NASCIMENTO', 'Paulo Sérgio', 'Representantes', '', 'preencher % individual'],
     ['FERNANDA PEREIRA FERNANDES JMJ', 'Fernanda', 'Vendedores da casa', '', 'conferir grupo'],
     ['FERNANDA PEREIRA FERNANDES JSM', 'Fernanda', 'Vendedores da casa', '', 'conferir grupo'],
     ['JACKSON MAIA LIMA', 'Jackson', 'Vendedores da casa', '', 'conferir grupo'],
-    ['IFOOD', 'iFood', 'Outros canais', '', ''],
-    ['99 FOOD', '99Food', 'Outros canais', '', ''],
-    ['JMJ RE TORRES INDUSTRIA DE ALIMENTOS LTDA', 'Venda direta', 'Outros canais', '', 'vendas sem vendedor (empresa)'],
-    ['JSM RE TORRES INDUSTRIA E COMERCIO DE ALIMENTOS LTDA', 'Venda direta', 'Outros canais', '', 'vendas sem vendedor (empresa)'],
+    ['IFOOD', 'iFood {EMP}', 'Outros canais', '', ''],
+    ['99 FOOD', '99Food {EMP}', 'Outros canais', '', ''],
+    ['JMJ RE TORRES INDUSTRIA DE ALIMENTOS LTDA', 'Venda direta JMJ', 'Outros canais', '', 'venda direta / distribuidores'],
+    ['JSM RE TORRES INDUSTRIA E COMERCIO DE ALIMENTOS LTDA', 'Venda direta JSM', 'Outros canais', '', 'venda direta / distribuidores'],
   ];
 
   /* Regras (aba "Config"). CHAVE, VALOR, PARA QUE SERVE */
   var CONFIG_PADRAO = [
     ['empresa_nome', 'Naturalle · Selecto', 'Nome que aparece no topo do painel'],
     ['faixas_vendedor', '0=0,5; 80,01=1; 90=1,2; 100=1,5', 'Vendedores da casa: a partir de X% da meta = Y% de comissão sobre o faturamento sem imposto (vale para a venda do mês toda)'],
-    ['supervisor', '', 'Nome do supervisor no painel (igual à aba Vendedores). Vazio = não calcula'],
-    ['supervisor_base', 'picole+sorvete', 'Atingimento da equipe para a faixa do supervisor: picole  ou  picole+sorvete'],
+    ['supervisor', 'Rodrigo', 'Nome do supervisor no painel. Vazio = não calcula'],
+    ['supervisor_linhas', 'Rodrigo; Rodrigo · Gelatos', 'Linhas de venda do supervisor (picolé e sorvete dele): ficam fora da régua dos vendedores'],
+    ['dividir_vendedor', 'Rodrigo: sorvete = Rodrigo · Gelatos / Representantes', 'Divide um vendedor pelo tipo de produto: NOME: tipo = Nome novo / Grupo'],
+    ['supervisor_base', 'picole', 'Atingimento da equipe para a faixa do supervisor: picole  ou  picole+sorvete'],
     ['faixas_supervisor', '0=3/0,2/0,2; 85=4/1,05/1; 100=4,5/1,45/1,45', 'Supervisor: a partir de X% da equipe = % sorvete / % picolé / % representantes'],
-    ['feriados', '01/01; 21/04; 01/05; 07/09; 12/10; 02/11; 15/11; 20/11; 08/12; 25/12', 'Feriados que não contam como dia útil (dd/mm vale todo ano; dd/mm/aaaa só naquele ano). Sexta-feira Santa entra sozinha'],
+    ['feriados', '01/01; 21/04; 01/05; 07/09; 12/10; 02/11; 15/11; 20/11; 25/12; 31/12', 'Feriados que não contam como dia útil (dd/mm vale todo ano; dd/mm/aaaa só naquele ano). Sexta-feira Santa entra sozinha'],
     ['corridinha_nome', 'Corridinha do Sorvete', 'Nome da campanha'],
     ['corridinha_inicio', '03/11/2026', 'Início da campanha'],
     ['corridinha_fim', '31/12/2026', 'Fim da campanha'],
@@ -518,6 +520,12 @@ var CALC = (function () {
       return (cacheLinha[p] = r ? { linha: r.linha, tipo: r.tipo } : { linha: 'Outros', tipo: 'outros' });
     }
 
+    /* um vendedor dividido pelo tipo de produto (ex.: Rodrigo: picolé na casa, sorvete como representante)
+       Config "dividir_vendedor":  Rodrigo: sorvete = Rodrigo · Gelatos / Representantes */
+    var divisoes = String(cfg.dividir_vendedor || '').split(';').map(function (p) {
+      var m = /^\s*([^:]+):\s*([a-zA-Zé]+)\s*=\s*([^/]+?)\s*(?:\/\s*(.+))?\s*$/.exec(p);
+      return m ? { de: S(m[1]), tipo: S(m[2]).toLowerCase(), nome: m[3].trim(), grupo: grupoValido(m[4] || 'Representantes') } : null;
+    }).filter(Boolean);
     var semVend = 0;
     var itens = base.itens.map(function (it) {
       var q = base.notas[it.emp + '|' + it.doc];
@@ -525,7 +533,9 @@ var CALC = (function () {
       var v = resolver(q || '');
       var l = linhaDe(it.prod);
       var o = Object.assign({}, it);
-      o.vend = v.nome; o.grupo = v.grupo; o.ym = it.data.slice(0, 7); o.dia = +it.data.slice(8, 10);
+      var nomeV = v.nome.replace(/\{EMP\}/g, it.emp), grupoV = v.grupo;
+      divisoes.forEach(function (d) { if (S(nomeV) === d.de && l.tipo === d.tipo) { nomeV = d.nome; grupoV = d.grupo; } });
+      o.vend = nomeV; o.grupo = grupoV; o.ym = it.data.slice(0, 7); o.dia = +it.data.slice(8, 10);
       o.linha = l.linha; o.tipo = l.tipo; o.cliK = it.codCli || it.cli;
       o.consumidor = CONSUMIDOR.test(S(it.cli));
       return o;
@@ -558,7 +568,9 @@ var CALC = (function () {
     itens.forEach(function (i) { if (!ultimoDia[i.ym] || i.dia > ultimoDia[i.ym]) ultimoDia[i.ym] = i.dia; });
 
     var nomesVend = {};
-    Object.keys(vend).forEach(function (k) { nomesVend[vend[k].nome] = vend[k]; });
+    Object.keys(vend).forEach(function (k) { if (vend[k].nome.indexOf('{EMP}') < 0) nomesVend[vend[k].nome] = vend[k]; });
+    itens.forEach(function (i) { if (!nomesVend[i.vend]) nomesVend[i.vend] = { nome: i.vend, grupo: i.grupo, pct: (vend[S(i.vend)] || {}).pct == null ? null : vend[S(i.vend)].pct }; });
+    divisoes.forEach(function (d) { if (!nomesVend[d.nome]) nomesVend[d.nome] = { nome: d.nome, grupo: d.grupo, pct: null }; });
 
     var M = {
       itens: itens, meses: meses, cfg: cfg, metas: metas, corrNovos: corrNovos, avisos: avisos, ultimoDia: ultimoDia,
@@ -784,15 +796,20 @@ var CALC = (function () {
   /* ---------- REMUNERAÇÃO ---------- */
   function remuneracao(M, ym) {
     var L = filtrar(M, ym, 'todas'), sit = situacao(M, ym);
+    var nomeSup = (M.cfg.supervisor || '').trim();
+    var linhasSup = lista(M.cfg.supervisor_linhas || nomeSup).map(S);
+    var ehSup = function (n) { return nomeSup && linhasSup.indexOf(S(n)) >= 0; };
     var porV = {};
     L.forEach(function (i) { var v = porV[i.vend] || (porV[i.vend] = { nome: i.vend, grupo: i.grupo, real: 0, picole: 0, sorvete: 0, outros: 0 }); v.real += i.valor; v[i.tipo] = (v[i.tipo] || 0) + i.valor; });
     Object.keys(M.vendPorNome).forEach(function (n) {
       var info = M.vendPorNome[n]; if (porV[n] || info.grupo === 'Outros canais' || !metaVend(M, ym, n)) return;
       porV[n] = { nome: n, grupo: info.grupo, real: 0, picole: 0, sorvete: 0, outros: 0 };
     });
-    var casa = [], reps = [];
+    var casa = [], reps = [], sups = [];
     Object.keys(porV).forEach(function (n) {
       var v = porV[n], meta = metaVend(M, ym, n), info = M.vendPorNome[n] || {};
+      if (v.grupo === 'Outros canais') return;
+      if (ehSup(n)) { sups.push({ nome: n, real: v.real, meta: meta, sorvete: v.sorvete > v.real / 2 }); return; }
       if (v.grupo === 'Vendedores da casa') {
         var pct = meta ? v.real / meta * 100 : null, f = pct == null ? null : faixaDe(M.faixasVend, pct);
         casa.push({ nome: n, real: v.real, picole: v.picole, sorvete: v.sorvete, meta: meta, pct: pct, taxa: f ? f.v : null, comissao: f ? Math.round(v.real * f.v / 100) : null,
@@ -803,15 +820,29 @@ var CALC = (function () {
     });
     casa.sort(function (a, b) { return b.real - a.real; }); reps.sort(function (a, b) { return b.real - a.real; });
 
-    var sup = null, nomeSup = (M.cfg.supervisor || '').trim();
+    /* supervisor (igual à régua da consultoria): faixa pelo atingimento da equipe
+       = (vendedores da casa + picolé dele + representantes; com sorvete dele se supervisor_base = picole+sorvete),
+       contando só as linhas que têm meta. Paga: sorvete dele × % sorvete; picolé dele e vendedores da casa × % picolé;
+       representantes × % representantes. Outros canais ficam fora. */
+    var sup = null;
     if (nomeSup) {
-      var soPicole = /^picole$/i.test(QUESTOR.semAcento(M.cfg.supervisor_base).toLowerCase().trim());
-      var realEq = casa.reduce(function (s, v) { return s + (soPicole ? v.picole : v.picole + v.sorvete); }, 0);
-      var metaEq = casa.reduce(function (s, v) { return s + v.meta; }, 0);
-      var pctEq = metaEq ? realEq / metaEq * 100 : null, f = pctEq == null ? null : faixaDe(M.faixasSup, pctEq);
-      var sorv = casa.reduce(function (s, v) { return s + v.sorvete; }, 0), pic = casa.reduce(function (s, v) { return s + v.picole; }, 0), rep = reps.reduce(function (s, v) { return s + v.real; }, 0);
-      sup = { nome: nomeSup, soPicole: soPicole, realEq: realEq, metaEq: metaEq, pct: pctEq, faixa: f ? f.v : null, sorvete: sorv, picole: pic, reps: rep,
-        comissao: f ? Math.round(sorv * f.v[0] / 100 + pic * (f.v[1] || 0) / 100 + rep * (f.v[2] || 0) / 100) : null };
+      var comSorvete = !/^picole$/i.test(S(M.cfg.supervisor_base).toLowerCase().trim());
+      var sorv = sups.filter(function (x) { return x.sorvete; }), picSup = sups.filter(function (x) { return !x.sorvete; });
+      var V = function (a) { return a.reduce(function (t, r) { return t + r.real; }, 0); };
+      var Mm = function (a) { return a.reduce(function (t, r) { return t + (r.meta || 0); }, 0); };
+      var Vm = function (a) { return a.reduce(function (t, r) { return t + (r.meta ? r.real : 0); }, 0); };
+      var base = casa.concat(picSup, reps).concat(comSorvete ? sorv : []);
+      var metaEq = Mm(base), realEq = Vm(base), pctEq = metaEq ? realEq / metaEq * 100 : null;
+      var f = faixaDe(M.faixasSup, pctEq == null ? 0 : pctEq) || M.faixasSup[0];
+      var tx = f ? f.v : [0, 0, 0];
+      var comp = [
+        { nome: 'Sorvete vendido por ele (gelato, sorbet, pote)', base: V(sorv), pct: tx[0] || 0 },
+        { nome: 'Picolé vendido por ele', base: V(picSup), pct: tx[1] || 0 },
+        { nome: 'Vendedores da casa', base: V(casa), pct: tx[1] || 0 },
+        { nome: 'Representantes', base: V(reps), pct: tx[2] || 0 },
+      ].map(function (c) { c.valor = Math.round(c.base * c.pct / 100); return c; });
+      sup = { nome: nomeSup, soPicole: !comSorvete, realEq: realEq, metaEq: metaEq, pct: pctEq, faixa: tx, comp: comp,
+        comissao: comp.reduce(function (t, c) { return t + c.valor; }, 0), proxFaixa: pctEq == null ? null : proxima(M.faixasSup, pctEq, metaEq, realEq) };
     }
     return { sit: sit, casa: casa, reps: reps, sup: sup };
   }
@@ -832,16 +863,19 @@ var CALC = (function () {
     var cv = carteiraVend(M, ym), prim = primeiraCompra(M);
     var histOk = M.meses[0] && M.meses[0] < mesAnterior(ym, 2);
     var linhas = participantes.map(function (nome) {
-      var meus = L.filter(function (i) { return S(i.vend) === S(nome); });
-      var real = soma(meus, 'valor'), meta = metaVend(M, ym, nome), pct = meta ? real / meta * 100 : null;
+      var dele = function (v) { return S(v) === S(nome) || S(v).indexOf(S(nome) + ' ·') === 0; };
+      var meus = L.filter(function (i) { return dele(i.vend); });
+      var meta = 0; Object.keys(M.vendPorNome).forEach(function (n) { if (dele(n)) meta += metaVend(M, ym, n); });
+      var real = soma(meus, 'valor'), pct = meta ? real / meta * 100 : null;
       var q1 = soma(meus.filter(function (i) { return i.dia <= 15; }), 'valor'), q2 = real - q1;
       var mq1 = sit.du ? meta * duQ1 / sit.du : 0, mq2 = meta - mq1;
       var cMeta = pct != null && pct >= porta ? Math.floor(pct + 1e-9) - porta + 5 : 0;
       var chaveManual = ym + '|' + S(nome), novosAuto = null;
       if (histOk) { var s = new Set(); meus.forEach(function (i) { if (!i.consumidor && prim[i.cliK] === ym) s.add(i.cliK); }); novosAuto = s.size; }
       var novos = chaveManual in M.corrNovos ? M.corrNovos[chaveManual] : novosAuto;
-      var nomeV = null; Object.keys(cv.cart).forEach(function (v) { if (S(v) === S(nome)) nomeV = v; });
-      var cart = nomeV ? cv.cart[nomeV] : new Set(), at = nomeV && cv.atual[nomeV] ? cv.atual[nomeV] : new Set(), pos = 0;
+      var cart = new Set(), at = new Set(), pos = 0;
+      Object.keys(cv.cart).forEach(function (v) { if (dele(v)) cv.cart[v].forEach(function (k) { cart.add(k); }); });
+      Object.keys(cv.atual).forEach(function (v) { if (dele(v)) cv.atual[v].forEach(function (k) { at.add(k); }); });
       cart.forEach(function (k) { if (at.has(k)) pos++; });
       var pctPos = cart.size ? pos / cart.size * 100 : null, fp = pctPos == null ? null : faixaDe(M.faixasPos, pctPos);
       var cPos = fp ? fp.v : 0;
@@ -1262,14 +1296,12 @@ var CALC = (function () {
         '<div class="tab-wrap"><table><thead><tr><th>Representante</th><th class="r">Faturamento</th><th class="r">%</th><th class="r">Comissão</th></tr></thead><tbody>' +
         r.reps.map(function (x) { return '<tr><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R2(x.real) + '</td><td class="r num">' + (x.taxa != null ? P(x.taxa, 2) : '<span class="st neutral">sem % cadastrado</span>') + '</td><td class="r num" style="font-weight:800">' + (x.comissao != null ? R2(x.comissao) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>');
     var s = r.sup;
-    h += card('c6', 'Supervisor', 'Faixa pelo atingimento da equipe (' + (s && s.soPicole ? 'só picolé' : 'picolé + sorvete') + '): % sobre o sorvete e o picolé da equipe e sobre a venda dos representantes',
+    h += card('c6', 'Supervisor', 'Faixa pelo atingimento da equipe (' + (s && s.soPicole ? 'só picolé: casa + o picolé dele + representantes' : 'picolé + sorvete') + '), contando as linhas com meta. Outros canais ficam fora.',
       !s ? vazio('Informe o nome do supervisor na aba Config da planilha (chave "supervisor") para calcular.') :
         '<dl style="display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:0;font-size:14px">' +
         '<dt>Supervisor</dt><dd class="nome" style="margin:0;text-align:right;font-weight:800">' + esc(s.nome) + '</dd>' +
         '<dt>Atingimento da equipe</dt><dd class="num" style="margin:0;text-align:right">' + P(s.pct, 1) + ' (' + R(s.realEq) + ' de ' + R(s.metaEq) + ')</dd>' +
-        '<dt>Sorvete da equipe × ' + (s.faixa ? P(s.faixa[0], 2) : '—') + '</dt><dd class="num" style="margin:0;text-align:right">' + R2(s.faixa ? s.sorvete * s.faixa[0] / 100 : 0) + '</dd>' +
-        '<dt>Picolé da equipe × ' + (s.faixa ? P(s.faixa[1], 2) : '—') + '</dt><dd class="num" style="margin:0;text-align:right">' + R2(s.faixa ? s.picole * s.faixa[1] / 100 : 0) + '</dd>' +
-        '<dt>Representantes × ' + (s.faixa ? P(s.faixa[2], 2) : '—') + '</dt><dd class="num" style="margin:0;text-align:right">' + R2(s.faixa ? s.reps * s.faixa[2] / 100 : 0) + '</dd>' +
+        s.comp.map(function (c) { return '<dt>' + esc(c.nome) + ' · ' + R(c.base) + ' × ' + P(c.pct, 2) + '</dt><dd class="num" style="margin:0;text-align:right">' + R2(c.valor) + '</dd>'; }).join('') +
         '<dt style="font-weight:800;color:var(--text-primary)">Comissão</dt><dd class="num" style="margin:0;text-align:right;font-weight:800">' + (s.comissao != null ? R2(s.comissao) : '—') + '</dd></dl>');
     h += '<div class="c12"><button class="btn" id="btCsv">Baixar planilha da remuneração (CSV)</button><p class="nota">Valores para conferência. As regras ficam na aba Config da planilha (faixas_vendedor, faixas_supervisor, supervisor). Fora da base: iFood, 99Food, venda direta e demais "Outros canais".</p></div>';
     h += '</div>';
