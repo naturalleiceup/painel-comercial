@@ -242,6 +242,25 @@ ol.top10 li::before { content: counter(t); grid-row: span 2; color: var(--text-f
 .rfv-barra { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0 10px; }
 .rfv-tab { max-height: 520px; overflow-y: auto; }
 
+/* ---------- produtos ---------- */
+.seg-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.alterna { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.alterna button { border: 0; background: var(--surface-1); padding: 7px 12px; font-weight: 600; cursor: pointer; color: var(--text-secondary); }
+.alterna button.on { background: var(--accent); color: #fff; }
+.c12.kpis { grid-column: 1 / -1; }
+.pilha { display: flex; flex-direction: column; gap: 16px; }
+.pilha > .card { margin: 0; }
+table.tab-cat tr.forte td { font-weight: 700; border-top: 1px solid var(--line); }
+table.tab-cat td, table.tab-cat th { white-space: nowrap; }
+table.clicavel tbody tr { cursor: pointer; }
+table.clicavel tbody tr:hover td { background: var(--surface-2); }
+table.tab-cat { font-size: 12.5px; }
+table.tab-cat th { white-space: normal; vertical-align: bottom; }
+table.tab-cat td, table.tab-cat th { padding-left: 6px; padding-right: 6px; }
+table.tab-cat th:nth-last-child(-n+2) { min-width: 92px; }
+.pilha .kpis.kp3 { grid-template-columns: repeat(3, 1fr); }
+.pilha .kpis.kp3 .val { font-size: 18px; }
+
 </style>
 </head>
 <body>
@@ -1330,7 +1349,129 @@ var CALC = (function () {
     return { meses: M.meses.map(function (m) { return { ym: m, v: meses[m] || 0 }; }), vends: srt(vends), prods: srt(prods).slice(0, 8), ult: ult, tot: tot, pedidos: Object.keys(peds).length };
   }
 
-  return { montar: montar, visao: visao, rankings: rankings, carteira2: carteira2, rfv: rfv, historicoCliente: historicoCliente, semanasDoMes: semanasDoMes, visaoGeral: visaoGeral, produtos: produtos, carteira: carteira, remuneracao: remuneracao, corridinha: corridinha,
+  /* ================= PRODUTOS (aba nova) ================= */
+  var P_OUTROS = /^(TAXA|EMBALAGEM|CARRINHO|FRETE|SACOLA|CAIXA)/;
+  var CATS = ['Picolés', 'Sorvetes 420g', 'Gelatos, Sorvetes e Sorbets'];
+  var cacheProd = {};
+  function infoProd(nome) {
+    if (cacheProd[nome]) return cacheProd[nome];
+    var p = S(nome).replace(/\s+/g, ' ').trim(), linha, cat, m0, nomeC = String(nome || '').replace(/\s+/g, ' ').trim();
+    /* potes de 3,6 / 5 litros: o Questor chama de "SORVETE SELECTO COCO 5 LT"; no painel viram "Gelato 5 L Coco" */
+    if (!/420\s*G/.test(p) && (m0 = /^(SORVETE|SORBET) (?:SELECTO )?(.+?) ?(\d+(?:,\d+)?) ?LT?$/.exec(nomeC.toUpperCase()) || /^(SORVETE|SORBET) (\d+(?:,\d+)?) ?LT? (.+)$/.exec(nomeC.toUpperCase()))) {
+      var tam = /^\d/.test(m0[2]) ? m0[2] : m0[3], sab = /^\d/.test(m0[2]) ? m0[3] : m0[2];
+      nomeC = (m0[1] === 'SORBET' ? 'SORBET ' : 'GELATO ') + tam + ' L ' + sab; p = S(nomeC);
+    }
+    cat = /PICOLE/.test(p) ? CATS[0] : /420\s*G/.test(p) ? CATS[1] : CATS[2];
+    if (P_OUTROS.test(p)) linha = 'Outros (taxas, embalagens)';
+    else if (/^GELATO/.test(p)) { var m = /^GELATO\s+([\d.,]+)\s*L\b/.exec(p); linha = 'Gelato ' + (m ? m[1] + ' L' : ''); }
+    else if (/^SORBET/.test(p)) linha = 'Sorbet';
+    else if (/^SORVETE/.test(p)) linha = 'Sorvete (pote)';
+    else if (/^PICOLE/.test(p)) linha = /\b(ZERO|DIET)\b/.test(p) ? 'Picolé zero / diet' : /WHEY|COLAGENO|PROTEIN/.test(p) ? 'Picolé funcional (whey, colágeno)' : /ELETROICE/.test(p) ? 'Picolé Eletroice' : 'Picolé tradicional';
+    else linha = 'Outras linhas';
+    var curto = nomeC.replace(/^PICOL[EÉ] (NATURALLE|SELECTO) /i, 'Picolé ').toLowerCase()
+      .replace(/(^|[\s\/(-])(\S)/g, function (a, b, c) { return b + c.toUpperCase(); }).replace(/\bC\/ /g, 'c/ ').replace(/\b(\d+[.,]?\d*) ?L\b/g, '$1 L');
+    return (cacheProd[nome] = { linha: linha, cat: cat, curto: curto, outro: P_OUTROS.test(p), zf: /zero|funcional/.test(linha) });
+  }
+  function filtroItem(f) {
+    return function (i) {
+      return (!f.emp || f.emp === 'todas' || i.emp === f.emp) && (!f.grupo || f.grupo === 'todos' || i.grupo === f.grupo) && (!f.vend || f.vend === 'todos' || i.vend === f.vend);
+    };
+  }
+  function produtos2(M, ym, f, o) {
+    o = o || {}; var cat = o.cat || 'todas', med = o.metrica === 'qtde' ? 'qtde' : 'valor';
+    var ok = filtroItem(f), base = M.itens.filter(function (i) { return ok(i) && (cat === 'todas' || infoProd(i.prod).cat === cat); });
+    var atuAll = base.filter(function (i) { return i.ym === ym; });
+    if (!atuAll.length) return { vazio: true };
+    var corte = Math.max.apply(null, atuAll.map(function (i) { return i.dia; }));
+    var ant = mesAnterior(ym), fimMes = new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate();
+    var fechado = corte >= fimMes || ym < M.meses[M.meses.length - 1];
+    var corteAnt = fechado ? 31 : corte;
+    var atu = atuAll, pas = base.filter(function (i) { return i.ym === ant && i.dia <= corteAnt; });
+    function agrega(lista) {
+      var P = {};
+      lista.forEach(function (i) {
+        var k = i.emp + '|' + (i.codProd || i.prod), ip = infoProd(i.prod);
+        var p = P[k] || (P[k] = { k: k, nome: ip.curto, prod: i.prod, emp: i.emp, linha: ip.linha, outro: ip.outro, valor: 0, qtde: 0, lojas: {} });
+        p.valor += i.valor; p.qtde += i.qtde; p.lojas[i.cliK] = 1;
+      });
+      return P;
+    }
+    var PA = agrega(atu), PP = agrega(pas), lista = [];
+    Object.keys(PA).forEach(function (k) { var p = PA[k], q = PP[k]; p.nLojas = Object.keys(p.lojas).length; p.ant = q ? q.valor : 0; p.antQ = q ? q.qtde : 0; lista.push(p); });
+    Object.keys(PP).forEach(function (k) { if (!PA[k]) { var q = PP[k]; q.nLojas = 0; q.ant = q.valor; q.antQ = q.qtde; q.valor = 0; q.qtde = 0; lista.push(q); } });
+    lista.forEach(function (p) { p.dif = p.valor - p.ant; p.difQ = p.qtde - p.antQ; p.pct = p.ant ? (p.valor / p.ant - 1) * 100 : null; p.pctQ = p.antQ ? (p.qtde / p.antQ - 1) * 100 : null; });
+    var prods = lista.filter(function (p) { return !p.outro; });
+    var soma = function (l, fn) { return l.reduce(function (t, x) { return t + fn(x); }, 0); };
+    var tot = soma(atu, function (i) { return i.valor; }), totAnt = soma(pas, function (i) { return i.valor; });
+    var semOut = function (i) { return !infoProd(i.prod).outro; };
+    var un = soma(atu.filter(semOut), function (i) { return i.qtde; }), unAnt = soma(pas.filter(semOut), function (i) { return i.qtde; });
+    var ativos = prods.filter(function (p) { return p.valor > 0; }).sort(function (a, b) { return b.valor - a.valor; });
+    var totProd = soma(ativos, function (p) { return p.valor; }), acc = 0, abc = { A: { n: 0, v: 0, nomes: [] }, B: { n: 0, v: 0, nomes: [] }, C: { n: 0, v: 0, nomes: [] } };
+    ativos.forEach(function (p, ix) { acc += p.valor; var sh = totProd ? acc / totProd : 0; p.abc = (ix === 0 || sh <= 0.8) ? 'A' : sh <= 0.95 ? 'B' : 'C'; abc[p.abc].n++; abc[p.abc].v += p.valor; abc[p.abc].nomes.push(p.nome); });
+    var top5 = soma(ativos.slice(0, 5), function (p) { return p.valor; });
+    var porM = med === 'qtde' ? 'qtde' : 'valor';
+    var ranking = prods.filter(function (p) { return p[porM] > 0; }).sort(function (a, b) { return b[porM] - a[porM]; }).slice(0, 15);
+    var dK = med === 'qtde' ? 'difQ' : 'dif';
+    var alta = prods.filter(function (p) { return p[dK] > 0; }).sort(function (a, b) { return b[dK] - a[dK]; }).slice(0, 8);
+    var queda = prods.filter(function (p) { return p[dK] < 0; }).sort(function (a, b) { return a[dK] - b[dK]; }).slice(0, 8);
+    /* linhas */
+    var L = {};
+    atu.forEach(function (i) { var l = infoProd(i.prod).linha, x = L[l] || (L[l] = { linha: l, atu: 0, ant: 0 }); x.atu += i[porM]; });
+    pas.forEach(function (i) { var l = infoProd(i.prod).linha, x = L[l] || (L[l] = { linha: l, atu: 0, ant: 0 }); x.ant += i[porM]; });
+    var linhas = Object.keys(L).map(function (k) { return L[k]; }).filter(function (x) { return !/^Outros/.test(x.linha) && (x.atu || x.ant); }).sort(function (a, b) { return b.atu - a.atu; });
+    var linhaTop = linhas[0], totLinhas = soma(linhas, function (x) { return x.atu; });
+    /* evolução dos 5 campeões, últimos 6 meses */
+    var evMeses = M.meses.filter(function (m) { return m <= ym; }).slice(-6);
+    var campeoes = ranking.slice(0, 5).map(function (p) {
+      var s = {}; evMeses.forEach(function (m) { s[m] = 0; });
+      base.forEach(function (i) { if (s[i.ym] != null && i.emp + '|' + (i.codProd || i.prod) === p.k) s[i.ym] += i[porM]; });
+      return { nome: p.nome, emp: p.emp, serie: evMeses.map(function (m) { return s[m]; }) };
+    });
+    /* mix por vendedor */
+    var V = {};
+    atu.forEach(function (i) {
+      var x = V[i.vend] || (V[i.vend] = { vend: i.vend, valor: 0, lojas: {}, prods: {}, zf: 0 }), ip = infoProd(i.prod);
+      x.valor += i.valor; x.lojas[i.cliK] = 1; if (ip.outro) return;
+      x.prods[i.prod] = (x.prods[i.prod] || 0) + i.valor; if (ip.zf) x.zf += i.valor;
+    });
+    var mix = Object.keys(V).map(function (k) {
+      var x = V[k], ps = Object.keys(x.prods).sort(function (a, b) { return x.prods[b] - x.prods[a]; }), nl = Object.keys(x.lojas).length;
+      return { vend: x.vend, valor: x.valor, lojas: nl, skus: ps.length, porLoja: nl ? ps.length / nl : 0, top: ps[0] ? infoProd(ps[0]).curto : '—', topSh: ps[0] && x.valor ? x.prods[ps[0]] / x.valor * 100 : 0, zfSh: x.valor ? x.zf / x.valor * 100 : 0 };
+    }).sort(function (a, b) { return b.valor - a.valor; });
+    /* mix por loja */
+    function mixLoja(l) { var m = {}; l.forEach(function (i) { if (infoProd(i.prod).outro) return; (m[i.cliK] || (m[i.cliK] = {}))[i.prod] = 1; }); var ks = Object.keys(m); return { n: ks.length, media: ks.length ? soma(ks, function (k) { return Object.keys(m[k]).length; }) / ks.length : 0 }; }
+    var mlA = mixLoja(atu), mlP = mixLoja(pas);
+    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, fechado: fechado, temAnt: pas.length > 0, medida: med,
+      tot: tot, totAnt: totAnt, un: un, unAnt: unAnt, preco: un ? totProd / un : 0, precoAnt: unAnt ? soma(prods, function (p) { return p.ant; }) / unAnt : 0,
+      nAtivos: ativos.length, parados: prods.filter(function (p) { return !p.valor && p.ant; }).length, mixLoja: mlA.media, mixLojaAnt: mlP.media, lojas: mlA.n,
+      totProd: totProd, top5: top5, abc: abc, lider: ativos[0], linhaTop: linhaTop, linhaTopSh: linhaTop && totLinhas ? linhaTop.atu / totLinhas * 100 : 0,
+      maisCresceu: prods.filter(function (p) { return p.dif > 0; }).sort(function (a, b) { return b.dif - a.dif; })[0], maisCaiu: prods.filter(function (p) { return p.dif < 0; }).sort(function (a, b) { return a.dif - b.dif; })[0],
+      ranking: ranking, alta: alta, queda: queda, linhas: linhas, evMeses: evMeses, campeoes: campeoes, mix: mix };
+  }
+  function categoriasMes(M, f, o) {
+    o = o || {}; var med = o.metrica === 'qtde' ? 'qtde' : 'valor';
+    var ok = filtroItem({ emp: f.emp, vend: f.vend, grupo: f.grupo }), it = M.itens.filter(ok);
+    var meses = M.meses.slice(-13), ult = meses[meses.length - 1], pen = meses[meses.length - 2];
+    var corte = it.reduce(function (t, i) { return i.ym === ult && i.dia > t ? i.dia : t; }, 0) || 31, fimMes = new Date(+ult.slice(0, 4), +ult.slice(5), 0).getDate(), aberto = corte < fimMes;
+    var T = {};
+    it.forEach(function (i) {
+      var c = infoProd(i.prod).cat, ix = meses.indexOf(i.ym); if (ix < 0) return;
+      [c + '|*', c + '|' + i.emp].forEach(function (k) { var x = T[k] || (T[k] = { s: meses.map(function () { return 0; }), penAte: 0 }); x.s[ix] += i[med]; if (i.ym === pen && (!aberto || i.dia <= corte)) x.penAte += i[med]; });
+    });
+    var linhas = [];
+    CATS.forEach(function (c) {
+      var t = T[c + '|*']; if (!t) return;
+      ['*', 'JMJ', 'JSM'].forEach(function (e) {
+        var x = T[c + '|' + e]; if (!x || (e !== '*' && f.emp !== 'todas' && f.emp)) return;
+        if (e !== '*' && !x.s.some(function (v) { return v; })) return;
+        var n = x.s.length;
+        linhas.push({ cat: c, emp: e, serie: x.s, sh: t.s[n - 1] ? x.s[n - 1] / t.s[n - 1] * 100 : null, pct: x.penAte ? (x.s[n - 1] / x.penAte - 1) * 100 : null });
+      });
+    });
+    return { meses: meses, linhas: linhas, ult: ult, pen: pen, corte: corte, aberto: aberto, medida: med };
+  }
+
+  return { produtos2: produtos2, categoriasMes: categoriasMes, infoProd: infoProd, CATS: CATS, montar: montar, visao: visao, rankings: rankings, carteira2: carteira2, rfv: rfv, historicoCliente: historicoCliente, semanasDoMes: semanasDoMes, visaoGeral: visaoGeral, produtos: produtos, carteira: carteira, remuneracao: remuneracao, corridinha: corridinha,
     situacao: situacao, nomeMes: nomeMes, curtoMes: curtoMes, mesAnterior: mesAnterior, NOME_EMP: NOME_EMP, GRUPOS: GRUPOS };
 })();
 
@@ -1491,7 +1632,7 @@ var CALC = (function () {
       '<div class="seg" role="group" aria-label="Valor">' + [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']].map(function (e) {
         return '<button data-campo="' + e[0] + '" class="' + ((fixo ? 'valor' : estado.campo) === e[0] ? 'on' : '') + '"' + (fixo ? ' disabled' : '') + '>' + e[1] + '</button>';
       }).join('') + '</div>' +
-      (estado.aba === 'geral' || estado.aba === 'rankings' || estado.aba === 'carteira' ? filtrosGrupoVend() : '') +
+      (/^(geral|rankings|carteira|produtos)$/.test(estado.aba) ? filtrosGrupoVend() : '') +
       (fixo ? '<span class="nota" style="margin:0">Remuneração e campanha usam sempre o total das duas empresas, sem imposto.</span>' : '') +
       '</div>' +
       '<nav class="abas">' + ABAS.map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
@@ -1814,44 +1955,81 @@ var CALC = (function () {
   }
 
   /* ================= PRODUTOS ================= */
+  var estadoProd = { cat: 'todas', metrica: 'valor' };
   function vProdutos(el) {
-    var M = estado.M, p = CALC.produtos(M, estado.ym, estado.emp, estado.campo);
-    if (!p.lista.length) { el.innerHTML = vazio('Sem vendas de produtos neste filtro.'); return; }
-    var h = '<div class="grade"><div class="kpis">';
-    h += kpi('Faturamento em produtos', R(p.total), N(p.lista.length) + ' produtos diferentes vendidos', true);
-    h += kpi('Linha que mais vende', esc(p.linhas[0].linha), P(p.linhas[0].share) + ' do faturamento');
-    h += kpi('Produto nº 1', '<span style="font-size:17px">' + esc(p.lista[0].nome) + '</span>', R(p.lista[0].valor) + ' · ' + N(p.lista[0].qtde) + ' un.');
-    h += kpi('Curva A', N(p.abc[0].n) + ' produtos', 'fazem ' + P(p.total ? p.abc[0].valor / p.total * 100 : 0) + ' do faturamento');
-    h += '</div>';
-    h += card('c7', 'Os 15 produtos que mais vendem', 'Faturamento de cada produto no mês; a cor indica a empresa', '<div class="graf alto"><canvas id="gTop"></canvas></div>', estado.emp === 'todas' ? legEmp : '');
-    h += card('c5', 'Venda por linha de produto', 'Participação de cada linha' + (p.temAnt ? ' e comparação com o mês anterior' : ''),
-      '<div class="tab-wrap"><table><thead><tr><th>Linha</th><th class="r">Faturamento</th><th>Participação</th>' + (p.temAnt ? '<th class="r">vs. mês ant.</th>' : '') + '</tr></thead><tbody>' +
-      p.linhas.map(function (l) { return '<tr><td class="nome">' + esc(l.linha) + '</td><td class="r num">' + R(l.valor) + '</td><td style="width:34%">' + meter(l.share) + '<span class="mini num">' + P(l.share, 1) + '</span></td>' + (p.temAnt ? '<td class="r">' + delta(l.valor, l.ant) + '</td>' : '') + '</tr>'; }).join('') +
+    var M = estado.M, f = { emp: estado.emp, grupo: estado.grupo, vend: estado.vend, campo: estado.campo };
+    var v = CALC.visao(M, estado.ym, f), p = CALC.produtos2(M, estado.ym, f, estadoProd), cm = CALC.categoriasMes(M, f, estadoProd);
+    var Q = estadoProd.metrica === 'qtde', fmtM = function (x) { return Q ? N(x) + ' un.' : R(x); };
+    var h = '<div class="grade">' + htmlCabecalho(v);
+    var quem = estado.vend !== 'todos' ? estado.vend : estado.grupo !== 'todos' ? estado.grupo : estado.emp === 'todas' ? 'Naturalle + Selecto' : CALC.NOME_EMP[estado.emp];
+    var controles = '<div class="seg-ctl"><select id="pCat" aria-label="Categoria"><option value="todas">Todas as categorias</option>' + CALC.CATS.map(function (c) { return '<option' + (estadoProd.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+      '<div class="alterna"><button data-met="valor" class="' + (Q ? '' : 'on') + '">R$</button><button data-met="qtde" class="' + (Q ? 'on' : '') + '">Unidades</button></div></div>';
+    if (p.vazio) { h += card('c12', 'Produtos — ' + esc(quem), '', vazio('Sem itens vendidos neste filtro.'), controles) + '</div>'; el.innerHTML = h; ligarProd(el); return; }
+    var mA = CALC.curtoMes(p.ym).slice(0, 3), mP = CALC.curtoMes(p.ant).slice(0, 3), dd = function (n) { return ('0' + n).slice(-2); };
+    var per = p.fechado ? CALC.nomeMes(p.ym).split(' ')[0] : '01 a ' + dd(p.corte) + '/' + mA, perAnt = p.fechado ? mP : '01 a ' + dd(p.corte) + '/' + mP;
+    var vs = function (a, b, fm) { return p.temAnt ? pct1(b ? (a / b - 1) * 100 : null, true) + ' vs ' + fm(b) + ' em ' + perAnt : 'sem mês anterior para comparar'; };
+    var resumo = '<b>' + esc(p.lider.nome) + '</b> é o produto que mais vende (' + R(p.lider.valor) + ', ' + P(p.lider.valor / p.totProd * 100) + ' do faturamento em produtos). Os 5 primeiros somam <b>' + P(p.top5 / p.totProd * 100) + '</b> e <b>' + p.abc.A.n + '</b> de ' + p.nAtivos + ' produtos fazem 80% da venda. ' +
+      (p.linhaTop ? 'A linha mais forte é <b>' + esc(p.linhaTop.linha.toLowerCase()) + '</b> (' + P(p.linhaTopSh) + '). ' : '') +
+      (p.temAnt && p.maisCresceu ? 'Quem mais cresceu contra ' + perAnt + ': <b>' + esc(p.maisCresceu.nome) + '</b> (+' + R(p.maisCresceu.dif) + '). ' : '') +
+      (p.temAnt && p.maisCaiu ? 'Maior queda: <b>' + esc(p.maisCaiu.nome) + '</b> (−' + R(-p.maisCaiu.dif) + ').' : '');
+    h += card('c12', 'Produtos — ' + esc(quem) + ' · ' + CALC.nomeMes(p.ym) + (p.fechado ? '' : ' (até dia ' + p.corte + ')'), resumo, '', controles);
+    /* categorias */
+    var fmtK = function (x) { return Q ? N(x) : x >= 100000 ? (x / 100000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : N(x / 100); };
+    var corCat = { 'Picolés': 'var(--c-jmj)', 'Sorvetes 420g': 'var(--c-g3)', 'Gelatos, Sorvetes e Sorbets': 'var(--c-jsm)' };
+    h += card('c12', 'Categorias mês a mês · Naturalle x Selecto', (Q ? 'Unidades vendidas' : 'Faturamento sem imposto (R$)') + ' por categoria e empresa, mês a mês. O mês mais recente pode estar em andamento. Picolés = todos os picolés; Sorvetes 420g = todo item de 420 g; Gelatos, Sorvetes e Sorbets = o resto.',
+      '<div class="tab-wrap"><table class="tab-cat"><thead><tr><th>Categoria</th><th>Empresa</th>' + cm.meses.map(function (m) { return '<th class="r">' + CALC.curtoMes(m) + '</th>'; }).join('') + '<th class="r">% da categoria em ' + CALC.curtoMes(cm.ult) + '</th><th class="r">' + CALC.curtoMes(cm.ult) + ' vs ' + CALC.curtoMes(cm.pen) + (cm.aberto ? ' (até dia ' + cm.corte + ')' : '') + '</th></tr></thead><tbody>' +
+      cm.linhas.map(function (l) { var tot = l.emp === '*'; return '<tr class="' + (tot ? 'forte' : '') + '"><td>' + (tot ? '<i class="dot" style="background:' + corCat[l.cat] + '"></i>' + esc(l.cat) : '') + '</td><td>' + (tot ? (estado.emp === 'todas' ? 'As duas' : CALC.NOME_EMP[estado.emp]) : CALC.NOME_EMP[l.emp]) + '</td>' + l.serie.map(function (x) { return '<td class="r num">' + fmtK(x) + '</td>'; }).join('') + '<td class="r num">' + (l.sh == null ? '—' : P(l.sh)) + '</td><td class="r">' + pct1(l.pct, true) + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
-    h += card('c6', 'Em alta', 'Produtos que mais cresceram em reais contra o mês anterior', p.temAnt ? tabelaVar(p.alta) : vazio('Precisa do mês anterior na base para comparar.'));
-    h += card('c6', 'Em queda', 'Produtos que mais caíram em reais contra o mês anterior', p.temAnt ? tabelaVar(p.queda) : vazio('Precisa do mês anterior na base para comparar.'));
-    /* curva ABC */
-    h += card('c12', 'Curva ABC dos produtos', 'A = produtos que somam os primeiros 80% do faturamento · B = os próximos 15% · C = os últimos 5%',
-      '<div class="kpis" style="margin-bottom:14px;grid-template-columns:repeat(3,1fr)">' + p.abc.map(function (c) { return '<div class="kpi"><div class="rot">Classe ' + c.classe + '</div><div class="val num">' + N(c.n) + ' produtos</div><div class="det">' + R(c.valor) + ' · ' + P(p.total ? c.valor / p.total * 100 : 0) + '</div></div>'; }).join('') + '</div>' +
-      '<details><summary class="btn" style="display:inline-block">Ver todos os ' + p.lista.length + ' produtos</summary><div class="tab-wrap" style="margin-top:12px"><table><thead><tr><th>#</th><th>Produto</th><th>Linha</th><th class="r">Qtde</th><th class="r">Faturamento</th><th class="r">%</th><th class="r">% acum.</th><th>Classe</th></tr></thead><tbody>' +
-      p.lista.map(function (x, i) { return '<tr><td class="num">' + (i + 1) + '</td><td class="nome">' + esc(x.nome) + '<span class="mini">cód. ' + esc(x.cod) + ' · ' + CALC.NOME_EMP[x.emp] + '</span></td><td>' + esc(x.linha) + '</td><td class="r num">' + N(x.qtde) + '</td><td class="r num">' + R(x.valor) + '</td><td class="r num">' + P(x.share, 1) + '</td><td class="r num">' + P(x.acum, 1) + '</td><td><span class="pill ' + x.classe + '">' + x.classe + '</span></td></tr>'; }).join('') +
-      '</tbody></table></div></details>');
-    /* mix */
-    var cols = p.nomesLinhas.slice(0, 6);
-    h += card('c12', 'Mix por vendedor', 'Quanto cada vendedor vendeu de cada linha',
-      '<div class="tab-wrap"><table><thead><tr><th>Vendedor</th><th class="r">Total</th>' + cols.map(function (c) { return '<th class="r">' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      p.mix.map(function (m) { return '<tr><td class="nome">' + esc(m.nome) + '</td><td class="r num">' + R(m.total) + '</td>' + cols.map(function (c) { var x = m.porLinha[c] || 0; return '<td class="r num">' + (x ? R(x) + '<span class="mini">' + P(x / m.total * 100) + '</span>' : '—') + '</td>'; }).join('') + '</tr>'; }).join('') +
-      '</tbody></table></div>');
+    /* KPIs */
+    h += '<div class="c12 kpis kp6">' +
+      kpi('Faturado em produtos · ' + per, compactoBRL(p.tot), vs(p.tot, p.totAnt, compactoBRL)) +
+      kpi('Unidades vendidas', N(p.un), vs(p.un, p.unAnt, N)) +
+      kpi('Preço médio por unidade', R2(p.preco), vs(p.preco, p.precoAnt, R2)) +
+      kpi('Produtos diferentes vendidos', N(p.nAtivos), p.parados + ' vendidos em ' + mP + ' e parados em ' + mA) +
+      kpi('Mix por loja', p.mixLoja.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' itens', (p.temAnt ? p.mixLojaAnt.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' em ' + perAnt + ' · ' : '') + plural(p.lojas, 'loja comprou', 'lojas compraram')) +
+      kpi('Concentração nos 5 primeiros', P(p.top5 / p.totProd * 100), p.abc.A.n + ' produtos fazem 80% da venda') + '</div>';
+    /* top 15 */
+    var cV = Q ? 'qtde' : 'valor', cA = Q ? 'antQ' : 'ant', mx = Math.max.apply(null, p.ranking.map(function (x) { return Math.max(x[cV], x[cA]); }).concat([1]));
+    var itemLista = function (x, dir) {
+      var principal = dir == null ? fmtM(x[cV]) : (dir > 0 ? '+' : '−') + fmtM(Math.abs(Q ? x.difQ : x.dif));
+      var sub = dir == null ? (x[cA] ? pct1(Q ? x.pctQ : x.pct, true) + ' vs ' + mP : '<span class="delta-pos">novo no período</span>') : '<span class="mini">' + fmtM(x[cV]) + ' de ' + fmtM(x[cA]) + '</span>';
+      return '<li><div class="t10-l"><b>' + esc(x.nome) + '</b><span class="mini">' + esc(x.linha) + ' · ' + CALC.NOME_EMP[x.emp] + ' · ' + plural(x.nLojas, 'loja', 'lojas') + '</span></div><div class="t10-r"><b class="num' + (dir < 0 ? ' delta-neg' : dir > 0 ? ' delta-pos' : '') + '">' + principal + '</b><span class="mini">' + sub + '</span></div>' +
+        (dir == null ? '<div class="t10-barra"><b style="width:' + (x[cV] / mx * 100) + '%"></b><i style="width:' + (x[cA] / mx * 100) + '%"></i></div>' : '') + '</li>';
+    };
+    h += card('c6', 'Os 15 produtos que mais vendem', 'Em ' + (Q ? 'unidades' : 'faturamento sem imposto') + ', ' + per + '. Barra clara = ' + perAnt + '.', '<ol class="top10">' + p.ranking.map(function (x) { return itemLista(x); }).join('') + '</ol>');
+    h += '<div class="c6 pilha">' +
+      card('', 'Venda por linha de produto', 'Picolé tradicional, zero/diet, funcional, gelatos por tamanho. Mostra para onde o mix está indo.', '<div class="graf" style="height:' + Math.max(200, p.linhas.length * 34 + 40) + 'px"><canvas id="gLinhas"></canvas></div><div class="legenda"><span><i class="dot" style="background:var(--c-total)"></i>' + per + '</span><span><i class="dot" style="background:var(--c-meta)"></i>' + perAnt + '</span></div>') +
+      card('', 'Curva ABC dos produtos', 'A = produtos que fazem 80% da venda; B = os próximos 15%; C = os últimos 5%.',
+        '<div class="kpis kp3">' + ['A', 'B', 'C'].map(function (k) { return '<div class="kpi"><div class="rot">Classe ' + k + '</div><div class="val num">' + p.abc[k].n + ' produtos</div><div class="det">' + R(p.abc[k].v) + ' · ' + P(p.abc[k].v / p.totProd * 100) + ' da venda · ' + P(p.abc[k].n / p.nAtivos * 100) + ' dos produtos</div></div>'; }).join('') + '</div>' +
+        (p.abc.C.n ? '<p class="nota"><b>C:</b> ' + esc(p.abc.C.nomes.slice(-6).reverse().join(', ')) + (p.abc.C.n > 6 ? ' e outros' : '') + '. Candidatos a revisar: tiram espaço no freezer e na visita do vendedor.</p>' : '')) + '</div>';
+    h += card('c6', 'Em alta', 'Maior ganho contra ' + perAnt + '.', p.alta.length ? '<ol class="top10">' + p.alta.map(function (x) { return itemLista(x, 1); }).join('') + '</ol>' : vazio('Nenhum produto vendeu mais.'));
+    h += card('c6', 'Em queda', 'Maior perda contra ' + perAnt + ', incluindo produto que parou de vender.', p.queda.length ? '<ol class="top10">' + p.queda.map(function (x) { return itemLista(x, -1); }).join('') + '</ol>' : vazio('Nenhum produto vendeu menos.'));
+    h += card('c12', 'Evolução dos campeões de venda', 'Os 5 produtos que mais vendem em ' + mA + ', mês a mês' + (Q ? ' (unidades)' : ' (R$ sem imposto)') + '.' + (p.fechado ? '' : ' ' + mA + ' ainda está em andamento.'), '<div class="graf"><canvas id="gCampeoes"></canvas></div><div class="legenda" id="legCamp"></div>');
+    h += card('c12', 'Mix por vendedor', 'Quantos produtos diferentes cada vendedor coloca por loja e quanto da venda vem das linhas zero e funcional. Clique numa linha para filtrar o painel pelo vendedor.',
+      '<div class="tab-wrap"><table class="clicavel"><thead><tr><th>Vendedor</th><th class="r">Faturado</th><th class="r">Lojas</th><th class="r">Produtos</th><th class="r">Itens por loja</th><th>Mais vendido</th><th class="r">Zero + funcional</th></tr></thead><tbody>' +
+      p.mix.map(function (m) { return '<tr data-vendmix="' + esc(m.vend) + '"><td class="nome">' + esc(m.vend) + '</td><td class="r num">' + R(m.valor) + '</td><td class="r num">' + m.lojas + '</td><td class="r num">' + m.skus + '</td><td class="r num">' + m.porLoja.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '</td><td>' + esc(m.top) + ' <span class="mini">' + P(m.topSh) + '</span></td><td class="r num">' + P(m.zfSh) + '</td></tr>'; }).join('') +
+      '</tbody></table></div><p class="nota">Fonte: relatório "Faturamento por Documento com itens" do Questor, valor dos itens sem imposto.</p>');
     h += '</div>';
     el.innerHTML = h;
-
-    var o = baseChart(); o.indexAxis = 'y';
-    o.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { callback: function (v) { return compactoBRL(v); }, maxTicksLimit: 5 }, beginAtZero: true },
-      y: { grid: { display: false }, border: { color: cssVar('--grid') }, ticks: { autoSkip: false, callback: function (v) { var s = this.getLabelForValue(v); return s.length > 30 ? s.slice(0, 29) + '…' : s; } } } };
-    o.interaction = { mode: 'nearest', axis: 'y', intersect: false };
-    o.plugins.tooltip.callbacks = { label: function (c) { var x = p.top[c.dataIndex]; return [' ' + R(x.valor) + ' · ' + P(x.share, 1) + ' do total', ' ' + N(x.qtde) + ' unidades · ' + CALC.NOME_EMP[x.emp]]; } };
-    novoGrafico('gTop', { type: 'bar', data: { labels: p.top.map(function (x) { return x.nome; }), datasets: [{ label: 'Faturamento', data: p.top.map(function (x) { return x.valor; }),
-      backgroundColor: p.top.map(function (x) { return cssVar(x.emp === 'JMJ' ? '--c-jmj' : '--c-jsm'); }), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 18 }] }, options: o });
+    ligarProd(el);
+    /* linhas */
+    var oL = baseChart(); oL.indexAxis = 'y'; oL.plugins.legend.display = false;
+    oL.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { callback: function (x) { return Q ? N(x) : compactoBRL(x); }, maxTicksLimit: 5 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false } } };
+    oL.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + fmtM(c.parsed.x); } };
+    novoGrafico('gLinhas', { type: 'bar', data: { labels: p.linhas.map(function (l) { return l.linha; }), datasets: [
+      { label: per, data: p.linhas.map(function (l) { return l.atu; }), backgroundColor: cssVar('--c-total'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 14, borderColor: cssVar('--surface-1'), borderWidth: 1 },
+      { label: perAnt, data: p.linhas.map(function (l) { return l.ant; }), backgroundColor: cssVar('--c-meta'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 14, borderColor: cssVar('--surface-1'), borderWidth: 1 }] }, options: oL });
+    /* campeões */
+    var cores = ['--c-g1', '--c-g2', '--c-jmj', '--c-jsm', '--c-g3'].map(cssVar);
+    var oC = baseChart(); oC.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + fmtM(c.parsed.y); } };
+    if (Q) oC.scales.y.ticks.callback = function (x) { return N(x); };
+    novoGrafico('gCampeoes', { type: 'line', data: { labels: p.evMeses.map(CALC.curtoMes), datasets: p.campeoes.map(function (c, i) { return { label: c.nome, data: c.serie, borderColor: cores[i], backgroundColor: cores[i], borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, tension: 0.25 }; }) }, options: oC });
+    $('#legCamp').innerHTML = p.campeoes.map(function (c, i) { return '<span><i class="dot" style="background:' + cores[i] + '"></i>' + esc(c.nome) + '</span>'; }).join('');
+  }
+  function ligarProd(el) {
+    var c = $('#pCat'); if (c) c.onchange = function (e) { estadoProd.cat = e.target.value; desenhar(); };
+    el.querySelectorAll('[data-met]').forEach(function (b) { b.onclick = function () { estadoProd.metrica = b.dataset.met; desenhar(); }; });
+    el.querySelectorAll('[data-vendmix]').forEach(function (tr) { tr.onclick = function () { estado.vend = tr.dataset.vendmix; desenhar(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
   }
   function tabelaVar(l) {
     if (!l.length) return vazio('Nada a mostrar.');
