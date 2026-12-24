@@ -261,6 +261,41 @@ table.tab-cat th:nth-last-child(-n+2) { min-width: 92px; }
 .pilha .kpis.kp3 { grid-template-columns: repeat(3, 1fr); }
 .pilha .kpis.kp3 .val { font-size: 18px; }
 
+/* ---------- representatividade ---------- */
+table.arv td { vertical-align: middle; }
+table.arv tr.arv-pode { cursor: pointer; }
+table.arv tr.arv-pode:hover td { background: var(--surface-2); }
+.arv-nome { display: flex; align-items: baseline; gap: 4px; }
+.arv-seta { display: inline-block; width: 14px; color: var(--text-faint); }
+.arv-bar { height: 4px; background: var(--meter-bg); border-radius: 99px; margin-top: 5px; max-width: 260px; }
+.arv-bar i { display: block; height: 100%; border-radius: 99px; }
+table.arv tr.arv-n0 td, table.arv tr.arv-n1 td { font-weight: 700; }
+table.arv tr.arv-n1 td { border-top: 1px solid var(--line); }
+table.arv td.sub { color: var(--text-secondary); }
+
+/* ---------- resultado da semana ---------- */
+.sem-filtros { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.sem-filtros label { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13px; }
+.sem-duo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 960px) { .sem-duo { grid-template-columns: 1fr; } }
+.sem-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.sc-top { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 8px; }
+.sc-top b { font-size: 17px; } .sc-top span { color: var(--text-secondary); font-size: 12.5px; }
+.sc-l { display: grid; grid-template-columns: 22px 1fr auto auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--grid); font-size: 13px; }
+.sc-p { color: var(--text-faint); font-weight: 700; } .sc-n { font-weight: 700; }
+.sc-v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; } .sc-v small { display: block; font-size: 10.5px; font-weight: 500; color: var(--text-secondary); }
+.sc-tot { margin-top: 10px; font-size: 13px; }
+.si-g { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 6px; }
+.si-b { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; }
+.si-b span { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); font-weight: 700; }
+.si-b b { font-size: 17px; } .si-b small { font-size: 11.5px; color: var(--text-secondary); }
+.si-bar { position: relative; height: 22px; background: var(--meter-bg); border-radius: 99px; margin-top: 12px; overflow: hidden; }
+.si-bar i { position: absolute; inset: 0 auto 0 0; background: var(--c-total); border-radius: 99px; }
+.si-bar em { position: relative; font-style: normal; font-size: 11.5px; font-weight: 700; color: #fff; padding-left: 10px; line-height: 22px; mix-blend-mode: difference; }
+.sem-txt label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; }
+.sem-txt textarea { width: 100%; font: 13px/1.45 var(--font); padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); resize: vertical; }
+.sem-acoes { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+
 </style>
 </head>
 <body>
@@ -489,6 +524,7 @@ var BASE = (function () {
     ['supervisor', 'Rodrigo', 'Nome do supervisor no painel. Vazio = não calcula'],
     ['supervisor_linhas', 'Rodrigo; Rodrigo · Gelatos', 'Linhas de venda do supervisor (picolé e sorvete dele): ficam fora da régua dos vendedores'],
     ['dividir_vendedor', 'Rodrigo: sorvete = Rodrigo · Gelatos / Representantes', 'Divide um vendedor pelo tipo de produto: NOME: tipo = Nome novo / Grupo'],
+    ['canal_outros', 'Fernanda; Jackson', 'Vendedores que entram no canal "Outros" da aba Representatividade (separe com ;)'],
     ['supervisor_base', 'picole', 'Atingimento da equipe para a faixa do supervisor: picole  ou  picole+sorvete'],
     ['faixas_supervisor', '0=3/0,2/0,2; 85=4/1,05/1; 100=4,5/1,45/1,45', 'Supervisor: a partir de X% da equipe = % sorvete / % picolé / % representantes'],
     ['feriados', '01/01; 21/04; 01/05; 07/09; 12/10; 02/11; 15/11; 20/11; 25/12; 31/12', 'Feriados que não contam como dia útil (dd/mm vale todo ano; dd/mm/aaaa só naquele ano). Sexta-feira Santa entra sozinha'],
@@ -1471,7 +1507,127 @@ var CALC = (function () {
     return { meses: meses, linhas: linhas, ult: ult, pen: pen, corte: corte, aberto: aberto, medida: med };
   }
 
-  return { produtos2: produtos2, categoriasMes: categoriasMes, infoProd: infoProd, CATS: CATS, montar: montar, visao: visao, rankings: rankings, carteira2: carteira2, rfv: rfv, historicoCliente: historicoCliente, semanasDoMes: semanasDoMes, visaoGeral: visaoGeral, produtos: produtos, carteira: carteira, remuneracao: remuneracao, corridinha: corridinha,
+  /* ================= REPRESENTATIVIDADE ================= */
+  var CANAIS = ['Vendedores', 'Distribuidores e venda direta', 'iFood e delivery', 'Outros', 'Sem vendedor identificado'];
+  function canalDe(M, vend) {
+    var s = S(vend || '').trim();
+    if (!s || /^(SEM VENDEDOR|DOC NAO ENCONTRADO|SEM CADASTRO)/.test(s)) return CANAIS[4];
+    if (/IFOOD|99 ?FOOD|DELIVERY/.test(s)) return CANAIS[2];
+    if (/VENDA DIRETA|DISTRIBUID|^JMJ\b|^JSM\b|RE TORRES/.test(s)) return CANAIS[1];
+    var outros = String(M.cfg.canal_outros == null ? 'Fernanda; Jackson' : M.cfg.canal_outros).split(';').map(function (x) { return S(x).trim(); }).filter(Boolean);
+    if (outros.some(function (o) { return s === o || s.indexOf(o + ' ') === 0; })) return CANAIS[3];
+    return CANAIS[0];
+  }
+  function arvore(M, ym, f, comp) {
+    var naEmp = function (i) { return !f.emp || f.emp === 'todas' || i.emp === f.emp; };
+    var ult = M.meses[M.meses.length - 1], aberto = ym === ult;
+    var corte = 0; M.itens.forEach(function (i) { if (i.ym === ym && i.dia > corte) corte = i.dia; });
+    if (!aberto) corte = 31;
+    var ymC = comp === 'ano' ? (+ym.slice(0, 4) - 1) + ym.slice(4) : mesAnterior(ym, 1);
+    var lim = mesAnterior(ult, 2), ativos = {}, cache = {};
+    var canal = function (v) { return cache[v] || (cache[v] = canalDe(M, v)); };
+    M.itens.forEach(function (i) { if (i.ym >= lim && canal(i.vend) === CANAIS[0]) ativos[i.vend] = 1; });
+    function no(id, nome, nivel) { return { id: id, nome: nome, nivel: nivel, v: 0, c: 0, un: 0, unC: 0, filhos: {} }; }
+    var T = no('T', 'Faturamento total', 0), temC = false;
+    function filho(pai, id, nome, nivel) { return pai.filhos[id] || (pai.filhos[id] = no(id, nome, nivel)); }
+    M.itens.forEach(function (i) {
+      if (!naEmp(i) || i.dia > corte) return;
+      var k = i.ym === ym ? 'v' : i.ym === ymC ? 'c' : null; if (!k) return;
+      if (k === 'c') temC = true;
+      var val = i.valor, ip = infoProd(i.prod), cn = canal(i.vend), uk = k === 'v' ? 'un' : 'unC';
+      var e = filho(T, 'T|' + i.emp, NOME_EMP[i.emp], 1);
+      var c = filho(e, e.id + '|' + cn, cn, 2), alvo = c;
+      T[k] += val; e[k] += val; c[k] += val;
+      if (cn === CANAIS[0] && !ativos[i.vend]) { alvo = filho(c, c.id + '|antigos', 'Vendedores antigos (fora dos últimos 3 meses)', 3); alvo[k] += val; }
+      if (cn !== CANAIS[4]) { var v = filho(alvo, alvo.id + '|v|' + i.vend, i.vend, alvo.nivel + 1); v[k] += val; }
+      var cat = filho(e, e.id + '|cat', 'Por categoria de produto', 2); cat.ehCat = true; cat[k] += val;
+      var cc = filho(cat, cat.id + '|' + ip.cat, ip.cat, 3); cc.cat = ip.cat; cc[k] += val; if (!ip.outro) cc[uk] += i.qtde;
+    });
+    function lista(n) {
+      var fs = Object.keys(n.filhos).map(function (k) { return n.filhos[k]; }).sort(function (a, b) { return (a.ehCat ? 1 : 0) - (b.ehCat ? 1 : 0) || b.v - a.v; });
+      n.lista = fs; fs.forEach(lista); delete n.filhos;
+    }
+    lista(T);
+    return { T: T, ym: ym, ymC: ymC, aberto: aberto, corte: corte, temC: temC };
+  }
+  function evolCanal(M, ym, f) {
+    var naEmp = function (i) { return !f.emp || f.emp === 'todas' || i.emp === f.emp; };
+    var meses = []; for (var k = 11; k >= 0; k--) meses.push(mesAnterior(ym, k));
+    meses = meses.filter(function (m) { return M.meses.indexOf(m) >= 0; });
+    var aberto = ym === M.meses[M.meses.length - 1], V = {}, cache = {};
+    M.itens.forEach(function (i) {
+      var ix = meses.indexOf(i.ym); if (ix < 0 || !naEmp(i)) return;
+      var cn = cache[i.vend] || (cache[i.vend] = canalDe(M, i.vend));
+      [i.emp, i.emp + '|' + cn, '*'].forEach(function (key) { (V[key] || (V[key] = meses.map(function () { return 0; })))[ix] += i.valor; });
+    });
+    var linhas = [];
+    ['JMJ', 'JSM'].forEach(function (e) {
+      if (!V[e]) return; linhas.push({ nome: NOME_EMP[e], forte: true, s: V[e] });
+      CANAIS.forEach(function (c) { if (V[e + '|' + c]) linhas.push({ nome: c, s: V[e + '|' + c] }); });
+    });
+    if (V['*']) linhas.push({ nome: 'Total', forte: true, total: true, s: V['*'] });
+    var n = meses.length, fim = aberto ? n - 1 : n;
+    linhas.forEach(function (l) {
+      var a = l.s.slice(Math.max(0, fim - 3), fim).reduce(function (t, x) { return t + x; }, 0), b = l.s.slice(Math.max(0, fim - 6), Math.max(0, fim - 3)).reduce(function (t, x) { return t + x; }, 0);
+      l.var3 = b && fim >= 6 ? (a / b - 1) * 100 : null;
+    });
+    return { meses: meses, linhas: linhas, aberto: aberto };
+  }
+
+  /* ================= RESULTADO DA SEMANA ================= */
+  function semanasCal(ym) {
+    var a = +ym.slice(0, 4), m = +ym.slice(5), fim = new Date(a, m, 0).getDate(), out = [], ini = 1;
+    for (var d = 1; d <= fim; d++) { if (new Date(a, m - 1, d).getDay() === 0 || d === fim) { out.push({ de: ini, ate: d }); ini = d + 1; } }
+    return out;
+  }
+  function pessoaDe(v) { return String(v).split(' · ')[0]; }
+  function semanaEquipe(M, ym, sem) {
+    var V = {};
+    M.itens.forEach(function (i) {
+      if (i.ym !== ym || i.grupo === G3 || i.dia > sem.ate) return;
+      var x = V[i.vend] || (V[i.vend] = { nome: i.vend, semana: 0, mes: 0 });
+      x.mes += i.valor; if (i.dia >= sem.de) x.semana += i.valor;
+    });
+    Object.keys(M.vendPorNome).forEach(function (n) { if (!V[n] && M.vendPorNome[n].grupo !== G3 && metaVend(M, ym, n)) V[n] = { nome: n, semana: 0, mes: 0 }; });
+    var linhas = Object.keys(V).map(function (k) { var x = V[k]; x.meta = metaVend(M, ym, k); x.pct = x.meta ? x.mes / x.meta * 100 : null; return x; })
+      .sort(function (a, b) { return (b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct) || b.mes - a.mes; });
+    var cm = linhas.filter(function (l) { return l.meta; }), s = function (l, k) { return l.reduce(function (t, x) { return t + x[k]; }, 0); };
+    var pessoas = {}; linhas.forEach(function (l) { pessoas[pessoaDe(l.nome)] = 1; });
+    return { linhas: linhas, totSem: s(linhas, 'semana'), totMes: s(linhas, 'mes'), totMeta: s(cm, 'meta'), totMesComMeta: s(cm, 'mes'), pessoas: Object.keys(pessoas).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }) };
+  }
+  function semanaPessoa(M, ym, sem, pessoa) {
+    var dele = function (v) { return pessoaDe(v) === pessoa; };
+    var ant = mesAnterior(ym, 1), ant2 = mesAnterior(ym, 2);
+    var semana = 0, semAnt = 0, mesAte = 0, mesPass = {}, base = {}, antes = {}, naSem = {}, prods = {}, nomes = {};
+    M.itens.forEach(function (i) {
+      if (!dele(i.vend)) return;
+      if (i.ym === ym && i.dia <= sem.ate) {
+        mesAte += i.valor;
+        if (i.dia >= sem.de) { semana += i.valor; var ip = infoProd(i.prod); if (!ip.outro) { var p = prods[ip.curto] || (prods[ip.curto] = { nome: ip.curto, valor: 0, qtde: 0 }); p.valor += i.valor; p.qtde += i.qtde; } }
+        if (!i.consumidor) { (i.dia < sem.de ? antes : naSem)[i.cliK] = 1; nomes[i.cliK] = i.loja; }
+      } else if (i.ym === ant) {
+        if (i.dia >= sem.de && i.dia <= sem.ate) semAnt += i.valor;
+        if (!i.consumidor) { mesPass[i.cliK] = 1; base[i.cliK] = 1; }
+      } else if (i.ym === ant2 && !i.consumidor) base[i.cliK] = 1;
+    });
+    var meta = 0; Object.keys(M.vendPorNome).forEach(function (n) { if (dele(n)) meta += metaVend(M, ym, n); });
+    var ks = Object.keys(naSem), novos = ks.filter(function (k) { return !base[k] && !antes[k]; }), voltaram = ks.filter(function (k) { return mesPass[k] && !antes[k]; });
+    var mp = Object.keys(mesPass), ja = mp.filter(function (k) { return antes[k] || naSem[k]; }).length;
+    var top = Object.keys(prods).map(function (k) { return prods[k]; }).sort(function (a, b) { return b.valor - a.valor; });
+    /* comissão e campanha com as vendas até o fim da semana */
+    var M2 = Object.assign({}, M, { itens: M.itens.filter(function (i) { return i.ym !== ym || i.dia <= sem.ate; }) });
+    var com = null, camp = null;
+    try {
+      var rm = remuneracao(M2, ym), ls = rm.casa.concat(rm.reps).filter(function (r) { return dele(r.nome) && r.comissao != null; });
+      if (rm.sup && rm.sup.nome && S(rm.sup.nome) === S(pessoa)) com = rm.sup.comissao; else if (ls.length) com = ls.reduce(function (t, r) { return t + r.comissao; }, 0);
+    } catch (e) { }
+    try { var cd = corridinha(M2, ym); if (cd.vigente) { var cl = cd.linhas.filter(function (l) { return S(l.nome) === S(pessoa); })[0]; if (cl) camp = cl; } } catch (e) { }
+    return { nome: pessoa, semana: semana, semAnt: semAnt, mesAte: mesAte, meta: meta, pct: meta ? mesAte / meta * 100 : null,
+      lojasSemana: ks.length, novos: novos.map(function (k) { return nomes[k]; }), voltaram: voltaram.length, mesPass: mp.length, jaCompraram: ja, faltam: mp.length - ja,
+      prod: top[0] || null, prod2: top[1] || null, com: com, camp: camp };
+  }
+
+  return { semanasCal: semanasCal, semanaEquipe: semanaEquipe, semanaPessoa: semanaPessoa, arvore: arvore, evolCanal: evolCanal, canalDe: canalDe, CANAIS: CANAIS, produtos2: produtos2, categoriasMes: categoriasMes, infoProd: infoProd, CATS: CATS, montar: montar, visao: visao, rankings: rankings, carteira2: carteira2, rfv: rfv, historicoCliente: historicoCliente, semanasDoMes: semanasDoMes, visaoGeral: visaoGeral, produtos: produtos, carteira: carteira, remuneracao: remuneracao, corridinha: corridinha,
     situacao: situacao, nomeMes: nomeMes, curtoMes: curtoMes, mesAnterior: mesAnterior, NOME_EMP: NOME_EMP, GRUPOS: GRUPOS };
 })();
 
@@ -1611,7 +1767,7 @@ var CALC = (function () {
   }
 
   /* ================= estrutura ================= */
-  var ABAS = [['geral', 'Visão geral'], ['rankings', 'Rankings'], ['produtos', 'Produtos'], ['carteira', 'Carteira de clientes'], ['remuneracao', 'Remuneração'], ['corridinha', 'Corridinha'], ['dados', 'Dados e metas']];
+  var ABAS = [['geral', 'Visão geral'], ['rankings', 'Rankings'], ['carteira', 'Carteira de clientes'], ['produtos', 'Produtos'], ['representatividade', 'Representatividade'], ['corridinha', 'Campanhas'], ['semana', 'Resultado da semana'], ['remuneracao', 'Remuneração'], ['dados', 'Dados e metas']];
   function desenhar() {
     var M = estado.M;
     if (!M || !M.meses.length) { telaArquivos(); return; }
@@ -1647,7 +1803,7 @@ var CALC = (function () {
     var bs = $('#btSair'); if (bs) bs.onclick = function () { sessionStorage.removeItem('painel_senha'); localStorage.removeItem('painel_senha'); telaLogin(); };
     graficos.forEach(function (g) { g.destroy(); }); graficos = [];
     var alvo = $('#conteudo');
-    ({ geral: vGeral, rankings: vRankings, produtos: vProdutos, carteira: vCarteira, remuneracao: vRemuneracao, corridinha: vCorridinha, dados: vDados })[estado.aba](alvo);
+    ({ geral: vGeral, rankings: vRankings, produtos: vProdutos, representatividade: vRepresentatividade, semana: vSemana, carteira: vCarteira, remuneracao: vRemuneracao, corridinha: vCorridinha, dados: vDados })[estado.aba](alvo);
     alvo.insertAdjacentHTML('beforeend', '<div class="rodape">' + esc(CFG.rodape || 'Painel Comercial · dados do Questor') + '</div>');
   }
 
@@ -2035,6 +2191,107 @@ var CALC = (function () {
     if (!l.length) return vazio('Nada a mostrar.');
     return '<div class="tab-wrap"><table><thead><tr><th>Produto</th><th class="r">Mês anterior</th><th class="r">Este mês</th><th class="r">Diferença</th></tr></thead><tbody>' +
       l.map(function (x) { return '<tr><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R(x.ant) + '</td><td class="r num">' + R(x.valor) + '</td><td class="r num ' + (x.dif >= 0 ? 'delta-pos' : 'delta-neg') + '">' + (x.dif >= 0 ? '+' : '−') + R(Math.abs(x.dif)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+
+  /* ================= RESULTADO DA SEMANA ================= */
+  var estadoSem = { ym: null, idx: null, quem: '' };
+  function vSemana(el) {
+    var M = estado.M, ym = estado.ym, sems = CALC.semanasCal(ym), mm = ym.slice(5), aa = ym.slice(0, 4), dd = function (n) { return ('0' + n).slice(-2); };
+    if (estadoSem.ym !== ym || estadoSem.idx == null || estadoSem.idx >= sems.length) {
+      var ref = (M.ultimoDia[ym] || 31); estadoSem.ym = ym;
+      estadoSem.idx = Math.max(0, sems.findIndex(function (s) { return ref >= s.de && ref <= s.ate; }));
+    }
+    var s = sems[estadoSem.idx], eq = CALC.semanaEquipe(M, ym, s);
+    if (estadoSem.quem && eq.pessoas.indexOf(estadoSem.quem) < 0) estadoSem.quem = '';
+    var per = dd(s.de) + '/' + mm + ' a ' + dd(s.ate) + '/' + mm, cartao, texto, MED = ['🥇', '🥈', '🥉'];
+    if (!estadoSem.quem) {
+      cartao = '<div class="sc-top"><b>Resultado da semana</b><span>' + dd(s.de) + ' a ' + dd(s.ate) + '/' + mm + '/' + aa + '</span></div>' +
+        eq.linhas.map(function (l, i) { return '<div class="sc-l"><span class="sc-p">' + (i + 1) + '</span><span class="sc-n">' + esc(l.nome) + '</span><span class="sc-v">' + R(l.semana) + '<small>na semana</small></span><span class="sc-v">' + R(l.mes) + '<small>no mês</small></span><span class="sc-v ' + (l.pct == null ? '' : l.pct >= 100 ? 'delta-pos' : '') + '">' + (l.pct == null ? '—' : P(l.pct)) + '<small>da meta</small></span></div>'; }).join('') +
+        '<div class="sc-tot">Equipe: <b>' + R(eq.totSem) + '</b> na semana · <b>' + R(eq.totMes) + '</b> no mês' + (eq.totMeta ? ' · ' + P(eq.totMesComMeta / eq.totMeta * 100) + ' da meta' : '') + '</div>';
+      texto = '🍦 *Resultado da semana* · ' + per + '\n\n' + eq.linhas.map(function (l, i) { return (MED[i] || '▫️') + ' *' + l.nome + '*: ' + R(l.semana) + ' na semana · ' + R(l.mes) + ' no mês' + (l.pct != null ? ' (*' + P(l.pct) + '* da meta)' : ''); }).join('\n') +
+        '\n\n*Equipe*: ' + R(eq.totSem) + ' na semana · ' + R(eq.totMes) + ' no mês' + (eq.totMeta ? ' (' + P(eq.totMesComMeta / eq.totMeta * 100) + ' da meta)' : '') + '\n\nBora pra cima! 💪';
+    } else {
+      var x = CALC.semanaPessoa(M, ym, s, estadoSem.quem), vsAnt = x.semAnt ? (x.semana >= x.semAnt ? '+' : '') + P((x.semana / x.semAnt - 1) * 100) : '';
+      var bloco = function (cap, val, sub) { return '<div class="si-b"><span>' + cap + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+      var cp = x.camp;
+      cartao = '<div class="sc-top"><b>' + esc(x.nome) + '</b><span>Semana de ' + dd(s.de) + ' a ' + dd(s.ate) + '/' + mm + '/' + aa + '</span></div><div class="si-g">' +
+        bloco('Faturamento na semana', R(x.semana), vsAnt ? vsAnt + ' vs mesmos dias de ' + CALC.curtoMes(CALC.mesAnterior(ym)).slice(0, 3) : '') +
+        bloco('No mês', R(x.mesAte), x.meta ? P(x.pct) + ' da meta de ' + R(x.meta) : 'sem meta cadastrada') +
+        bloco('Clientes novos na semana', N(x.novos.length), x.novos.slice(0, 2).map(esc).join(', ') || plural(x.lojasSemana, 'loja atendida', 'lojas atendidas')) +
+        bloco('Carteira do mês passado', x.jaCompraram + ' de ' + x.mesPass, 'já compraram · faltam ' + x.faltam) +
+        (x.prod ? bloco('Produto que mais vendeu', esc(x.prod.nome), R(x.prod.valor) + ' · ' + N(x.prod.qtde) + ' un.') : '') +
+        (x.com != null ? bloco('Comissão estimada', R2(x.com), 'até o fim da semana') : '') +
+        (cp ? bloco(esc(M.cfg.corridinha_nome || 'Campanha'), cp.apto ? cp.total + ' cupons' : (cp.pct != null ? P(cp.pct) : '—'), cp.apto ? 'apto ao sorteio' : 'faltam ' + R(cp.faltaPorta || 0) + ' para ' + (M.cfg.corridinha_porta || 95) + '%') : '') +
+        '</div>' + (x.meta ? '<div class="si-bar"><i style="width:' + Math.min(100, x.pct || 0).toFixed(0) + '%"></i><em>' + P(x.pct) + ' da meta do mês</em></div>' : '');
+      var lt = ['🍦 *' + x.nome + '* · semana de ' + per, '', '💰 Vendeu *' + R(x.semana) + '* na semana' + (vsAnt ? ' (' + vsAnt + ' vs os mesmos dias do mês passado)' : ''),
+        '📈 No mês: *' + R(x.mesAte) + '*' + (x.meta ? ' de ' + R(x.meta) + ' → *' + P(x.pct) + ' da meta*' : ''),
+        '🏪 Atendeu ' + plural(x.lojasSemana, 'loja', 'lojas') + ' na semana · *' + plural(x.novos.length, 'cliente novo', 'clientes novos') + '*' + (x.novos.length ? ' (' + x.novos.slice(0, 3).join(', ') + (x.novos.length > 3 ? '…' : '') + ')' : ''),
+        '🔁 Carteira do mês passado: ' + x.jaCompraram + ' de ' + x.mesPass + ' lojas já compraram' + (x.voltaram ? ' (' + x.voltaram + ' voltaram nesta semana)' : '') + '. Faltam *' + x.faltam + '*.'];
+      if (x.prod) lt.push('⭐ Produto que mais vendeu: *' + x.prod.nome + '* (' + R(x.prod.valor) + ' · ' + N(x.prod.qtde) + ' un.)');
+      if (x.com != null) lt.push('💵 Comissão estimada até agora: *' + R2(x.com) + '*');
+      if (cp) lt.push(cp.apto ? '🏁 ' + (M.cfg.corridinha_nome || 'Campanha') + ': *apto ao sorteio* com ' + cp.total + ' cupons' : '🏁 ' + (M.cfg.corridinha_nome || 'Campanha') + ': ' + (cp.pct != null ? P(cp.pct) + ' da meta · ' : '') + 'faltam ' + R(cp.faltaPorta || 0) + ' para entrar no sorteio');
+      lt.push('', 'Bora pra cima! 💪'); texto = lt.join('\n');
+    }
+    var h = '<div class="grade">' + card('c12', 'Resultado da semana', 'Escolha a semana e a pessoa. "Equipe toda" traz o ranking; cada vendedor traz vendas, meta, clientes novos, carteira, produto, comissão e campanha. Texto pronto para o grupo do WhatsApp e imagem para enviar.',
+      '<div class="sem-filtros"><label>Semana <select id="semSel">' + sems.map(function (w, i) { return '<option value="' + i + '"' + (i === estadoSem.idx ? ' selected' : '') + '>' + dd(w.de) + ' a ' + dd(w.ate) + '/' + mm + '</option>'; }).join('') + '</select></label>' +
+      '<label>Quem <select id="semQuem"><option value="">Equipe toda (ranking)</option>' + eq.pessoas.map(function (p) { return '<option' + (p === estadoSem.quem ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label></div>' +
+      '<div class="sem-duo"><div class="sem-card" id="semCard">' + cartao + '</div><div class="sem-txt"><label>Texto para o WhatsApp<textarea id="semTxt" rows="16">' + esc(texto) + '</textarea></label><div class="sem-acoes"><button class="btn pri" id="semCopiar">Copiar texto</button><button class="btn" id="semPng">Baixar imagem</button><span class="mini" id="semMsg"></span></div></div></div>') + '</div>';
+    el.innerHTML = h;
+    $('#semSel').onchange = function (e) { estadoSem.idx = +e.target.value; desenhar(); };
+    $('#semQuem').onchange = function (e) { estadoSem.quem = e.target.value; desenhar(); };
+    $('#semCopiar').onclick = function () {
+      var t = $('#semTxt'); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { $('#semMsg').textContent = 'Copiado. É só colar no grupo.'; }, function () { t.select(); document.execCommand('copy'); $('#semMsg').textContent = 'Copiado.'; });
+    };
+    $('#semPng').onclick = function () {
+      $('#semMsg').textContent = 'Gerando imagem…';
+      carregarScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', function (ok) {
+        if (!ok || !window.html2canvas) { $('#semMsg').textContent = 'Não consegui gerar a imagem agora.'; return; }
+        html2canvas($('#semCard'), { scale: 2, backgroundColor: cssVar('--surface-1') || '#fff' }).then(function (c) {
+          var a = document.createElement('a'); a.download = 'resultado-semana-' + (estadoSem.quem ? QUESTOR.semAcento(estadoSem.quem).toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'equipe') + '-' + ym + '-' + dd(s.de) + '.png';
+          a.href = c.toDataURL('image/png'); a.click(); $('#semMsg').textContent = '';
+        });
+      });
+    };
+  }
+  function carregarScript(src, cb) {
+    if (document.querySelector('script[src="' + src + '"]')) { cb(true); return; }
+    var s = document.createElement('script'); s.src = src; s.onload = function () { cb(true); }; s.onerror = function () { cb(false); }; document.head.appendChild(s);
+  }
+
+  /* ================= REPRESENTATIVIDADE ================= */
+  var estadoArv = { comp: 'mes', abertos: { 'T': 1, 'T|JMJ': 1, 'T|JSM': 1 } };
+  function vRepresentatividade(el) {
+    var M = estado.M, f = { emp: estado.emp, grupo: 'todos', vend: 'todos', campo: estado.campo };
+    var v = CALC.visao(M, estado.ym, f), a = CALC.arvore(M, estado.ym, f, estadoArv.comp), ev = CALC.evolCanal(M, estado.ym, f);
+    var dd = function (n) { return ('0' + n).slice(-2); };
+    var per = (a.aberto ? '01 a ' + dd(a.corte) + '/' : '') + CALC.curtoMes(a.ym), perC = (a.aberto ? '01 a ' + dd(a.corte) + '/' : '') + CALC.curtoMes(a.ymC);
+    var h = '<div class="grade">' + htmlCabecalho(v);
+    var linhas = [];
+    (function vis(n, pai) { linhas.push({ n: n, pai: pai }); if (estadoArv.abertos[n.id]) (n.lista || []).forEach(function (x) { vis(x, n); }); })(a.T, null);
+    var tot = a.T.v || 1, corEmp = { 'Naturalle': 'var(--c-jmj)', 'Selecto': 'var(--c-jsm)' }, corCat = { 'Picolés': 'var(--c-jmj)', 'Sorvetes 420g': 'var(--c-g3)', 'Gelatos, Sorvetes e Sorbets': 'var(--c-jsm)' };
+    var tab = '<div class="tab-wrap"><table class="arv"><thead><tr><th>Origem</th><th class="r">Faturamento</th><th class="r">% do grupo</th><th class="r">% do total</th>' + (a.temC ? '<th class="r">' + esc(perC) + '</th><th class="r">Variação</th>' : '') + '</tr></thead><tbody>' +
+      linhas.map(function (x) {
+        var n = x.n, pai = x.pai, tem = n.lista && n.lista.length, dentroCat = n.ehCat || (pai && pai.ehCat);
+        var shG = pai ? (pai.v ? n.v / pai.v * 100 : null) : 100, shT = dentroCat ? null : n.v / tot * 100;
+        var cor = n.cat ? corCat[n.cat] : n.nivel === 1 ? corEmp[n.nome] : 'var(--c-total)';
+        var un = n.un ? '<small class="mini"> · ' + N(n.un) + ' un' + (a.temC && n.unC ? ' (' + pct1((n.un / n.unC - 1) * 100) + ' em unidades)' : '') + '</small>' : '';
+        var vr = !a.temC ? '' : n.c ? pct1((n.v / n.c - 1) * 100, true) : n.v ? '<span class="delta-pos">novo</span>' : '';
+        return '<tr class="arv-n' + n.nivel + (tem ? ' arv-pode' : '') + '" data-arv="' + esc(n.id) + '"><td><div class="arv-nome" style="padding-left:' + (n.nivel * 18) + 'px"><b class="arv-seta">' + (tem ? (estadoArv.abertos[n.id] ? '▾' : '▸') : '') + '</b>' + esc(n.nome) + un + '</div>' +
+          '<div class="arv-bar" style="margin-left:' + (n.nivel * 18 + 18) + 'px"><i style="width:' + Math.max(0, Math.min(100, shG || 0)).toFixed(1) + '%;background:' + cor + '"></i></div></td>' +
+          '<td class="r num">' + R(n.v) + '</td><td class="r num">' + (shG == null ? '—' : P(shG)) + '</td><td class="r num">' + (shT == null ? '—' : shT > 0 && shT < 1 ? '&lt;1%' : P(shT)) + '</td>' +
+          (a.temC ? '<td class="r num sub">' + (n.c ? R(n.c) : '—') + '</td><td class="r">' + vr + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+    var ctl = '<div class="alterna"><button data-comp="mes" class="' + (estadoArv.comp === 'mes' ? 'on' : '') + '">vs mês anterior</button><button data-comp="ano" class="' + (estadoArv.comp === 'ano' ? 'on' : '') + '">vs mesmo mês do ano anterior</button></div>';
+    h += card('c12', 'Árvore de representatividade · ' + per, 'Faturamento sem imposto por empresa → canal → vendedor, e por categoria de produto. <b>% do grupo</b> = peso dentro do nível de cima; <b>% do total</b> = peso no faturamento total. ' + (a.temC ? 'Comparação com <b>' + esc(perC) + '</b>.' : 'Sem vendas de ' + CALC.curtoMes(a.ymC) + ' na base para comparar.') + ' Clique numa linha para abrir ou fechar.', tab, ctl);
+    var fk = function (x) { return x ? N(x / 100000) + 'k' : '—'; };
+    h += card('c12', 'Evolução por empresa e canal', 'Últimos 12 meses, em R$ mil sem imposto.',
+      '<div class="tab-wrap"><table class="tab-cat"><thead><tr><th>R$ sem imposto</th>' + ev.meses.map(function (m, i) { return '<th class="r">' + CALC.curtoMes(m) + (ev.aberto && i === ev.meses.length - 1 ? '*' : '') + '</th>'; }).join('') + '<th class="r">Últ. 3 vs 3 anteriores</th></tr></thead><tbody>' +
+      ev.linhas.map(function (l) { return '<tr class="' + (l.forte ? 'forte' : '') + '"><td>' + (l.forte ? '' : '<span style="padding-left:14px"></span>') + esc(l.nome) + '</td>' + l.s.map(function (x) { return '<td class="r num">' + fk(x) + '</td>'; }).join('') + '<td class="r">' + pct1(l.var3, true) + '</td></tr>'; }).join('') +
+      '</tbody></table></div><p class="nota">' + (ev.aberto ? '* mês em andamento. ' : '') + 'Crescimento: soma dos 3 últimos meses fechados contra os 3 anteriores. Canal "Outros" = vendedores listados em <b>canal_outros</b> na aba Config (hoje: ' + esc(M.cfg.canal_outros == null ? 'Fernanda; Jackson' : M.cfg.canal_outros) + ').</p>');
+    h += '</div>';
+    el.innerHTML = h;
+    el.querySelectorAll('tr.arv-pode').forEach(function (tr) { tr.onclick = function () { var id = tr.dataset.arv; if (estadoArv.abertos[id]) delete estadoArv.abertos[id]; else estadoArv.abertos[id] = 1; desenhar(); }; });
+    el.querySelectorAll('[data-comp]').forEach(function (b) { b.onclick = function () { estadoArv.comp = b.dataset.comp; desenhar(); }; });
   }
 
   /* ================= CARTEIRA DE CLIENTES ================= */
