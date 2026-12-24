@@ -211,6 +211,37 @@ ul.como { margin: 8px 0 0; padding-left: 18px; color: var(--text-secondary); fon
 .degrau.d3 .podio-bloco { height: 48px; background: #c8b6a6; color: var(--text-primary); }
 td.mini-lista { font-size: 12.5px; color: var(--text-secondary); max-width: 520px; }
 
+/* ---------- carteira ---------- */
+.kpis.kp6 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); grid-column: auto; }
+.kpis.kp6 .val { font-size: 22px; }
+input.busca { width: 100%; max-width: 420px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { border: 1px solid var(--line); background: var(--surface-1); border-radius: 99px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; }
+.chip:hover { border-color: var(--text-faint); }
+.chip small { color: var(--text-faint); }
+.hist-cab { margin: 14px 0 8px; font-size: 14px; }
+ol.top10 { list-style: none; margin: 0; padding: 0; counter-reset: t; }
+ol.top10 li { counter-increment: t; display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 10px; padding: 7px 0; border-bottom: 1px solid var(--grid); }
+ol.top10 li::before { content: counter(t); grid-row: span 2; color: var(--text-faint); font-weight: 700; font-size: 12px; padding-top: 2px; }
+.t10-l b { font-size: 13px; } .t10-l .mini, .t10-r .mini { display: block; font-size: 11.5px; color: var(--text-secondary); }
+.t10-r { text-align: right; } .t10-r b { font-size: 13px; }
+.t10-barra { grid-column: 2 / 4; position: relative; height: 6px; background: var(--meter-bg); border-radius: 99px; }
+.t10-barra b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c-total); border-radius: 99px; z-index: 1; }
+.t10-barra b.neg { background: var(--critical); }
+.t10-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c-meta); opacity: .45; border-radius: 99px; }
+.abc-barra { display: flex; height: 14px; border-radius: 99px; overflow: hidden; margin-top: 14px; gap: 2px; }
+.rfv-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.rfv-seg { text-align: left; border: 1px solid var(--line); border-left: 4px solid var(--c-meta); border-radius: 10px; background: var(--surface-1); padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.rfv-seg.on { box-shadow: 0 0 0 2px var(--accent); }
+.rfv-seg b { font-size: 13px; } .rfv-n { font-size: 22px; font-weight: 800; } .rfv-n small { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.rfv-seg .mini { font-size: 11.5px; color: var(--text-secondary); } .rfv-seg .acao { color: var(--text-primary); }
+.seg-campeoes { border-left-color: #1f8a4c !important; } .seg-leais { border-left-color: #5a9e3a !important; } .seg-potenciais { border-left-color: #8bb83a !important; }
+.seg-novos { border-left-color: #257de0 !important; } .seg-promissores { border-left-color: #6aabf1 !important; } .seg-atencao { border-left-color: #f2a600 !important; }
+.seg-naoperder { border-left-color: #b02a2b !important; } .seg-risco { border-left-color: #e0602a !important; } .seg-hibernando { border-left-color: #9a8c7a !important; } .seg-perdidos { border-left-color: #6b6b6b !important; }
+.pill-seg { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--meter-bg); border-left: 4px solid var(--c-meta); }
+.rfv-barra { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0 10px; }
+.rfv-tab { max-height: 520px; overflow-y: auto; }
+
 </style>
 </head>
 <body>
@@ -523,7 +554,7 @@ var CALC = (function () {
   var GRUPOS = ['Vendedores da casa', 'Representantes', 'Outros canais'];
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var MESES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-  var CONSUMIDOR = /CONSUMIDOR FINAL/;
+  var CONSUMIDOR = /CONSUMIDOR FINAL|CLIENTES DIVERSOS/;
 
   /* ---------- leitura dos cadastros ---------- */
   function numBR(s) { return QUESTOR.num(String(s == null ? '' : s).replace(/%/g, '').trim()); }
@@ -601,7 +632,8 @@ var CALC = (function () {
       var nomeV = v.nome.replace(/\{EMP\}/g, it.emp), grupoV = v.grupo;
       divisoes.forEach(function (d) { if (S(nomeV) === d.de && l.tipo === d.tipo) { nomeV = d.nome; grupoV = d.grupo; } });
       o.vend = nomeV; o.grupo = grupoV; o.ym = it.data.slice(0, 7); o.dia = +it.data.slice(8, 10);
-      o.linha = l.linha; o.tipo = l.tipo; o.cliK = S(it.cli) || it.codCli; // a loja é a mesma nas duas empresas (o código muda entre JMJ e JSM)
+      o.linha = l.linha; o.tipo = l.tipo; o.cliK = it.codCli ? it.emp + ':' + it.codCli : S(it.cli); // loja = código do cliente em cada empresa (o nome no Questor é a razão social, igual para todas as lojas de uma rede)
+      o.loja = it.cli + (it.codCli ? ' · ' + it.codCli : '');
       o.consumidor = CONSUMIDOR.test(S(it.cli));
       return o;
     });
@@ -1172,7 +1204,7 @@ var CALC = (function () {
       if (i.ym !== ym || i.consumidor || (f.emp !== 'todas' && i.emp !== f.emp) || prim[i.cliK] !== ym) return;
       if (!(f.grupo === 'todos' || i.grupo === f.grupo) || !(f.vend === 'todos' || i.vend === f.vend)) return;
       var v = porV[i.vend] || (porV[i.vend] = { nome: i.vend, grupo: i.grupo, clientes: {}, valor: 0 });
-      v.clientes[i.cliK] = (v.clientes[i.cliK] || 0) + i[f.campo || 'valor']; v.valor += i[f.campo || 'valor']; nomesCli[i.cliK] = i.cli;
+      v.clientes[i.cliK] = (v.clientes[i.cliK] || 0) + i[f.campo || 'valor']; v.valor += i[f.campo || 'valor']; nomesCli[i.cliK] = i.loja;
     });
     var novos = Object.keys(porV).map(function (k) { var v = porV[k]; return { nome: v.nome, grupo: v.grupo, n: Object.keys(v.clientes).length, valor: v.valor,
       lista: Object.keys(v.clientes).map(function (c) { return { nome: nomesCli[c], valor: v.clientes[c] }; }).sort(function (a, b) { return b.valor - a.valor; }) }; })
@@ -1180,7 +1212,125 @@ var CALC = (function () {
     return { ating: ating, cresc: cresc, blocos: blocos, novos: novos, histOk: histOk };
   }
 
-  return { montar: montar, visao: visao, rankings: rankings, semanasDoMes: semanasDoMes, visaoGeral: visaoGeral, produtos: produtos, carteira: carteira, remuneracao: remuneracao, corridinha: corridinha,
+  /* =====================================================================
+     CARTEIRA (regras do painel da consultoria): loja = Naturalle + Selecto pelo nome,
+     sem consumidor final / clientes diversos; mês atual até o último dia com venda x mesmo período do mês anterior
+     ===================================================================== */
+  var EXCLUI_CART = { test: function () { return false; } }; // consumidor final / diversos já saem por i.consumidor
+  function carteira2(M, ym, f) {
+    var campo = f.campo || 'valor', ant = mesAnterior(ym, 1);
+    var naEmp = function (i) { return f.emp === 'todas' || i.emp === f.emp; };
+    var corte = 0; M.itens.forEach(function (i) { if (i.ym === ym && naEmp(i) && i.dia > corte) corte = i.dia; });
+    var aberto = ym === M.meses[M.meses.length - 1]; if (!aberto) corte = diasNoMes(ym);
+    var corteAnt = Math.min(corte, diasNoMes(ant));
+    var L = {}, totAtu = 0, totAnt = 0, vendNotas = {};
+    M.itens.forEach(function (i) {
+      if (!naEmp(i)) return;
+      var ehCons = i.consumidor;
+      var per = i.ym === ym && i.dia <= corte ? 'atu' : (i.ym === ant ? 'ant' : null); if (!per) return;
+      if (per === 'ant' && i.dia > corteAnt) { // mês anterior inteiro (para "não comprou no mês")
+        var l0 = L[i.cliK]; if (!ehCons) { l0 = L[i.cliK] || (L[i.cliK] = novoCli(i)); l0.antMes += i[campo]; }
+        return;
+      }
+      var vk = i.vend + '|' + per; vendNotas[vk] = (vendNotas[vk] || 0) + i[campo];
+      if (per === 'atu') totAtu += i[campo]; else totAnt += i[campo];
+      if (ehCons) return;
+      var l = L[i.cliK] || (L[i.cliK] = novoCli(i));
+      l[per] += i[campo]; l[per + i.emp] += i[campo]; l.ped[per][i.emp + i.doc] = 1; if (per === 'ant') l.antMes += i[campo];
+      l.v[per][i.vend] = (l.v[per][i.vend] || 0) + i[campo];
+      if (per === 'atu' && i.dia > l.ultAtu) l.ultAtu = i.dia; if (per === 'ant' && i.dia > l.ultAnt) l.ultAnt = i.dia;
+    });
+    function novoCli(i) { return { nome: i.loja, atu: 0, ant: 0, antMes: 0, atuJMJ: 0, atuJSM: 0, antJMJ: 0, antJSM: 0, ped: { atu: {}, ant: {} }, v: { atu: {}, ant: {} }, ultAtu: 0, ultAnt: 0 }; }
+    var top = function (o) { var b = null; Object.keys(o).forEach(function (k) { if (b == null || o[k] > o[b]) b = k; }); return b; };
+    var grupoDe = function (n) { return (M.vendPorNome[n] || {}).grupo || ''; };
+    var clientes = Object.keys(L).map(function (k) {
+      var l = L[k], vendAtu = top(l.v.atu), vendAnt = top(l.v.ant), vend = l.atu > 0 ? vendAtu : vendAnt;
+      var st = l.ant > 0 && l.atu === 0 ? 'nc' : (l.ant === 0 && l.atu === 0 ? 'fora' : (l.ant === 0 ? 'nv' : (l.atu < l.ant ? 'cm' : 'cr')));
+      var obs = [];
+      if (l.antJMJ > 0 && !l.atuJMJ && l.atuJSM > 0) obs.push('parou Naturalle (segue Selecto)');
+      if (l.antJSM > 0 && !l.atuJSM && l.atuJMJ > 0) obs.push('parou Selecto (segue Naturalle)');
+      if (l.atu > 0 && l.ant > 0 && vendAnt && vendAtu !== vendAnt) obs.push('vendedor mudou (antes: ' + vendAnt + ')');
+      return { id: k, nome: l.nome, vend: vend, grupo: grupoDe(vend), st: st, atu: l.atu, ant: l.ant, antMes: l.antMes, dif: l.atu - l.ant, pct: l.ant ? (l.atu / l.ant - 1) * 100 : null,
+        pedAtu: Object.keys(l.ped.atu).length, pedAnt: Object.keys(l.ped.ant).length, emps: (l.atuJMJ || l.antJMJ ? 'Naturalle' : '') + ((l.atuJMJ || l.antJMJ) && (l.atuJSM || l.antJSM) ? ' + ' : '') + (l.atuJSM || l.antJSM ? 'Selecto' : ''), obs: obs.join(' · ') };
+    }).filter(function (c) { return c.atu > 0 || c.ant > 0 || c.antMes > 0; });
+    var doGrupo = clientes.filter(function (c) { return f.grupo === 'todos' || c.grupo === f.grupo; });
+    var escopo = doGrupo.filter(function (c) { return f.vend === 'todos' || c.vend === f.vend; });
+    var resumo = function (arr) {
+      var r = { ant: 0, atu: 0, cliAnt: 0, cliAtu: 0, nc_n: 0, nc_rs: 0, cm_n: 0, cm_rs: 0, cr_n: 0, cr_rs: 0, nv_n: 0, nv_rs: 0 };
+      arr.forEach(function (c) { r.ant += c.ant; r.atu += c.atu; if (c.ant > 0) r.cliAnt++; if (c.atu > 0) r.cliAtu++;
+        if (c.st === 'nc') { r.nc_n++; r.nc_rs += c.ant; } else if (c.st === 'cm') { r.cm_n++; r.cm_rs += c.dif; } else if (c.st === 'cr') { r.cr_n++; r.cr_rs += c.dif; } else if (c.st === 'nv') { r.nv_n++; r.nv_rs += c.atu; } });
+      r.pct = r.ant ? (r.atu / r.ant - 1) * 100 : null; return r;
+    };
+    var hj = hojeLocal(), corteEhHoje = hj.ym === ym && hj.dia === corte;
+    var duAtu = uteis(M, ym, 1, corteEhHoje ? corte - 1 : corte), duAnt = uteis(M, ant, 1, corteAnt);
+    var R = resumo(escopo);
+    if (f.vend !== 'todos') { R.atu = vendNotas[f.vend + '|atu'] || 0; R.ant = vendNotas[f.vend + '|ant'] || 0; R.pct = R.ant ? (R.atu / R.ant - 1) * 100 : null; }
+    R.ritmo = R.ant && duAtu && duAnt ? ((R.atu / duAtu) / (R.ant / duAnt) - 1) * 100 : null;
+    var porV = {}; doGrupo.forEach(function (c) { (porV[c.vend] = porV[c.vend] || []).push(c); });
+    var vendRows = Object.keys(porV).map(function (v) { var r = resumo(porV[v]); r.vend = v; r.atu = vendNotas[v + '|atu'] || 0; r.ant = vendNotas[v + '|ant'] || 0; r.pct = r.ant ? (r.atu / r.ant - 1) * 100 : null; return r; })
+      .filter(function (r) { return r.atu || r.ant; }).sort(function (a, b) { return b.ant - a.ant; });
+    /* ABC das lojas no período */
+    var comp = escopo.filter(function (c) { return c.atu > 0; }).sort(function (a, b) { return b.atu - a.atu; }), tot = comp.reduce(function (s, c) { return s + c.atu; }, 0), ac = 0;
+    var abc = { A: { n: 0, v: 0 }, B: { n: 0, v: 0 }, C: { n: 0, v: 0 } };
+    comp.forEach(function (c) { var antes = tot ? ac / tot * 100 : 0; ac += c.atu; c.classe = antes < 80 ? 'A' : antes < 95 ? 'B' : 'C'; abc[c.classe].n++; abc[c.classe].v += c.atu; });
+    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, duAtu: duAtu, duAnt: duAnt, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot,
+      top: escopo.filter(function (c) { return c.atu > 0; }).sort(function (a, b) { return b.atu - a.atu; }).slice(0, 10),
+      queda: escopo.filter(function (c) { return c.dif < 0; }).sort(function (a, b) { return a.dif - b.dif; }).slice(0, 10) };
+  }
+
+  /* RFV: últimos 24 meses até a última nota; R = dias desde a última compra; F = pedidos em 12 meses; V = R$ em 12 meses (quintis) */
+  var RFV_SEGS = [
+    ['campeoes', 'Campeões', 'Proteger: prioridade de atendimento e mix completo.'], ['leais', 'Leais', 'Ampliar mix e propor pedido maior.'],
+    ['potenciais', 'Potenciais leais', 'Aumentar a frequência: visita com dia fixo.'], ['novos', 'Novos', 'Acompanhar a 2ª e a 3ª compra.'],
+    ['promissores', 'Promissores', 'Subir o ticket: mix e degustação.'], ['atencao', 'Precisam de atenção', 'Contato nesta semana com oferta pontual.'],
+    ['naoperder', 'Não pode perder', 'Ação imediata do supervisor.'], ['risco', 'Em risco', 'Visita do vendedor para entender o motivo.'],
+    ['hibernando', 'Hibernando', 'Reativar com campanha.'], ['perdidos', 'Perdidos (+12 meses)', 'Lista de reconquista.']];
+  function rfv(M, f) {
+    var dia = function (i) { var p = i.data.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5; };
+    var ref = 0; M.itens.forEach(function (i) { var d = dia(i); if (d > ref) ref = d; });
+    var ini12 = ref - 365, ini24 = ref - 730, C = {}, primeira = {};
+    M.itens.forEach(function (i) { var d = dia(i); if (!i.consumidor && (primeira[i.cliK] == null || d < primeira[i.cliK])) primeira[i.cliK] = d; });
+    M.itens.forEach(function (i) {
+      if ((f.emp !== 'todas' && i.emp !== f.emp) || i.consumidor || !(i.valor > 0)) return;
+      var d = dia(i); if (d <= ini24) return;
+      var c = C[i.cliK] || (C[i.cliK] = { nome: i.loja, ult: 0, ped12: {}, v12: 0, v24: 0, vendUlt: '', dUltV: 0, JMJ: 0, JSM: 0 });
+      c.v24 += i[f.campo || 'valor']; c[i.emp] = 1;
+      if (d > ini12) { c.ped12[i.emp + i.doc] = 1; c.v12 += i[f.campo || 'valor']; }
+      if (d >= c.ult) { c.ult = d; c.vendUlt = i.vend; }
+    });
+    var lista = Object.keys(C).map(function (k) { var c = C[k]; return { id: k, nome: c.nome, dias: Math.round(ref - c.ult), diasPrimeira: Math.round(ref - primeira[k]), f12: Object.keys(c.ped12).length, v12: c.v12, vend: c.vendUlt, grupo: (M.vendPorNome[c.vendUlt] || {}).grupo || '',
+      emps: (c.JMJ ? 'Naturalle' : '') + (c.JMJ && c.JSM ? ' + ' : '') + (c.JSM ? 'Selecto' : ''), ult: c.ult }; })
+      .filter(function (c) { return (f.grupo === 'todos' || c.grupo === f.grupo) && (f.vend === 'todos' || c.vend === f.vend); });
+    var comV = lista.filter(function (c) { return c.v12 > 0; }).sort(function (a, b) { return a.v12 - b.v12; });
+    comV.forEach(function (c, i) { c.v = 1 + Math.min(4, Math.floor(i * 5 / comV.length)); });
+    var rR = function (d) { return d <= 15 ? 5 : d <= 30 ? 4 : d <= 60 ? 3 : d <= 90 ? 2 : 1; }, rF = function (n) { return n >= 24 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : 1; };
+    lista.forEach(function (c) {
+      c.r = rR(c.dias); c.f = rF(c.f12); c.v = c.v || 1;
+      var FV = Math.round((c.f + c.v) / 2), s;
+      if (c.dias > 365) s = 'perdidos'; else if (c.diasPrimeira <= 60) s = 'novos';
+      else if (c.r <= 2 && c.v === 5 && c.f >= 4) s = 'naoperder'; else if (c.r <= 2 && FV >= 3) s = 'risco'; else if (c.r <= 2) s = 'hibernando';
+      else if (c.r >= 4 && FV >= 4) s = 'campeoes'; else if (FV >= 4) s = 'leais'; else if (c.r >= 4 && FV === 3) s = 'potenciais'; else if (c.r >= 4) s = 'promissores'; else s = 'atencao';
+      c.seg = s;
+    });
+    var tot12 = lista.reduce(function (s, c) { return s + c.v12; }, 0);
+    var segs = RFV_SEGS.map(function (sg) { var a = lista.filter(function (c) { return c.seg === sg[0]; });
+      return { id: sg[0], nome: sg[1], acao: sg[2], n: a.length, v12: a.reduce(function (s, c) { return s + c.v12; }, 0), pct: tot12 ? a.reduce(function (s, c) { return s + c.v12; }, 0) / tot12 * 100 : 0, dias: a.length ? Math.round(a.reduce(function (s, c) { return s + c.dias; }, 0) / a.length) : 0 }; });
+    lista.sort(function (a, b) { return b.v12 - a.v12; });
+    var refD = new Date(ref * 864e5);
+    return { ref: refD.toISOString().slice(0, 10), lista: lista, segs: segs, ativos12: lista.filter(function (c) { return c.v12 > 0; }).length, tot12: tot12 };
+  }
+  /* histórico de uma loja (análise por cliente) */
+  function historicoCliente(M, chave, f) {
+    var meses = {}, vends = {}, prods = {}, ult = '', tot = 0, peds = {};
+    M.itens.forEach(function (i) {
+      if (i.cliK !== chave || (f.emp !== 'todas' && i.emp !== f.emp)) return;
+      var v = i[f.campo || 'valor']; meses[i.ym] = (meses[i.ym] || 0) + v; vends[i.vend] = (vends[i.vend] || 0) + v; prods[i.prod] = (prods[i.prod] || 0) + v; tot += v; peds[i.emp + i.doc] = 1; if (i.data > ult) ult = i.data;
+    });
+    var srt = function (o) { return Object.keys(o).map(function (k) { return { nome: k, v: o[k] }; }).sort(function (a, b) { return b.v - a.v; }); };
+    return { meses: M.meses.map(function (m) { return { ym: m, v: meses[m] || 0 }; }), vends: srt(vends), prods: srt(prods).slice(0, 8), ult: ult, tot: tot, pedidos: Object.keys(peds).length };
+  }
+
+  return { montar: montar, visao: visao, rankings: rankings, carteira2: carteira2, rfv: rfv, historicoCliente: historicoCliente, semanasDoMes: semanasDoMes, visaoGeral: visaoGeral, produtos: produtos, carteira: carteira, remuneracao: remuneracao, corridinha: corridinha,
     situacao: situacao, nomeMes: nomeMes, curtoMes: curtoMes, mesAnterior: mesAnterior, NOME_EMP: NOME_EMP, GRUPOS: GRUPOS };
 })();
 
@@ -1341,7 +1491,7 @@ var CALC = (function () {
       '<div class="seg" role="group" aria-label="Valor">' + [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']].map(function (e) {
         return '<button data-campo="' + e[0] + '" class="' + ((fixo ? 'valor' : estado.campo) === e[0] ? 'on' : '') + '"' + (fixo ? ' disabled' : '') + '>' + e[1] + '</button>';
       }).join('') + '</div>' +
-      (estado.aba === 'geral' || estado.aba === 'rankings' ? filtrosGrupoVend() : '') +
+      (estado.aba === 'geral' || estado.aba === 'rankings' || estado.aba === 'carteira' ? filtrosGrupoVend() : '') +
       (fixo ? '<span class="nota" style="margin:0">Remuneração e campanha usam sempre o total das duas empresas, sem imposto.</span>' : '') +
       '</div>' +
       '<nav class="abas">' + ABAS.map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
@@ -1709,40 +1859,106 @@ var CALC = (function () {
       l.map(function (x) { return '<tr><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R(x.ant) + '</td><td class="r num">' + R(x.valor) + '</td><td class="r num ' + (x.dif >= 0 ? 'delta-pos' : 'delta-neg') + '">' + (x.dif >= 0 ? '+' : '−') + R(Math.abs(x.dif)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
 
-  /* ================= CARTEIRA ================= */
+  /* ================= CARTEIRA DE CLIENTES ================= */
+  var estadoCart = { busca: '', cli: null, seg: null, rfvBusca: '' };
   function vCarteira(el) {
-    var M = estado.M, c = CALC.carteira(M, estado.ym, estado.emp, estado.campo);
-    var h = '<div class="grade"><div class="kpis">';
-    h += kpi('Clientes atendidos', N(c.ativos), 'sem contar "consumidor final"', true);
-    h += kpi('Clientes novos', c.histOk ? N(c.novos.length) : '—', c.histOk ? 'primeira compra registrada neste mês' : 'precisa de pelo menos 3 meses de base');
-    h += kpi('Positivação da carteira', c.cartBase && c.carteiraTotal ? P((c.carteiraTotal - c.semCompra) / c.carteiraTotal * 100) : '—', c.cartBase ? N(c.carteiraTotal - c.semCompra) + ' de ' + N(c.carteiraTotal) + ' clientes da carteira compraram' : 'carteira = quem comprou nos 2 meses anteriores');
-    h += kpi('Concentração', P(c.total ? (c.top.slice(0, 10).reduce(function (s, x) { return s + x.valor; }, 0)) / c.total * 100 : 0), 'do faturamento vem dos 10 maiores clientes');
-    h += '</div>';
-    h += card('c6', 'Top 10 clientes', 'Quem mais comprou no mês', tabelaCli(c.top, c.temAnt));
-    h += card('c6', 'Abaixo do mês passado', 'Clientes que mais compraram menos (em reais) do que no mês anterior', c.temAnt ? tabelaCliQueda(c.abaixo) : vazio('Precisa do mês anterior na base para comparar.'));
-    h += card('c6', 'Positivação por vendedor', 'Carteira = clientes que compraram com o vendedor nos 2 meses anteriores. Positivado = voltou a comprar com ele neste mês.',
-      !c.cartBase ? vazio('Envie os relatórios dos 2 meses anteriores para calcular a carteira.') :
-        '<div class="tab-wrap"><table><thead><tr><th>Vendedor</th><th class="r">Carteira</th><th class="r">Positivados</th><th>%</th></tr></thead><tbody>' +
-        c.posit.map(function (x) { return '<tr><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + N(x.carteira) + '</td><td class="r num">' + N(x.positivados) + '</td><td style="width:36%">' + meter(x.pct) + '<span class="mini num">' + P(x.pct) + '</span></td></tr>'; }).join('') + '</tbody></table></div>' +
-        (c.cartCompleta ? '' : '<p class="nota">A base ainda não tem os 2 meses anteriores completos: a carteira está parcial.</p>'));
-    h += card('c6', 'Curva ABC de clientes', 'A = clientes que somam os primeiros 80% do faturamento',
-      '<div class="tab-wrap"><table><thead><tr><th>Classe</th><th class="r">Clientes</th><th class="r">Faturamento</th><th>Participação</th></tr></thead><tbody>' +
-      c.abc.map(function (x) { var p = c.total ? x.valor / c.total * 100 : 0; return '<tr><td><span class="pill ' + x.classe + '">' + x.classe + '</span></td><td class="r num">' + N(x.n) + '</td><td class="r num">' + R(x.valor) + '</td><td style="width:40%">' + meter(p) + '<span class="mini num">' + P(p) + '</span></td></tr>'; }).join('') + '</tbody></table></div>');
-    if (c.histOk && c.novos.length) h += card('c12', 'Clientes novos no mês', 'Primeira compra registrada na base', tabelaCli(c.novos, false));
-    h += card('c12', 'Todos os clientes do mês', '', '<details><summary class="btn" style="display:inline-block">Ver os ' + c.lista.length + ' clientes</summary><div style="margin-top:12px">' + tabelaCli(c.lista, c.temAnt, true) + '</div></details>');
+    var M = estado.M, f = { emp: estado.emp, grupo: estado.grupo, vend: estado.vend, campo: estado.campo };
+    var v = CALC.visao(M, estado.ym, f), c = CALC.carteira2(M, estado.ym, f), Rs = c.R, rf = CALC.rfv(M, f);
+    var ma = CALC.curtoMes(c.ant), mm = CALC.curtoMes(c.ym), per = '01 a ' + ('0' + c.corte).slice(-2);
+    var h = '<div class="grade">' + htmlCabecalho(v);
+    /* resumo */
+    h += card('c12', 'Carteira de clientes · ' + CALC.nomeMes(c.ant).split(' ')[0] + ' x ' + CALC.nomeMes(c.ym).split(' ')[0] + ' (' + per + ')',
+      'A carteira faturou <b>' + R(Rs.atu) + '</b> de ' + per + '/' + c.ym.slice(5) + ', ' + pct1(Rs.pct) + ' contra o mesmo período de ' + ma + ' (por dia útil, ' + pct1(Rs.ritmo) + '). <b>' + Rs.nc_n + ' lojas</b> que compraram em ' + ma + ' ainda não compraram (' + R(Rs.nc_rs) + ' no período) e <b>' + Rs.cm_n + '</b> estão comprando menos (' + R(-Rs.cm_rs) + ' de queda). Consumidor final e clientes diversos não entram.',
+      '<div class="kpis kp6">' +
+      kpi('Faturamento da carteira · ' + per, compactoBRL(Rs.atu), pct1(Rs.pct, true) + ' vs ' + R(Rs.ant) + ' em ' + ma) +
+      kpi('Ritmo por dia útil', pct1(Rs.ritmo, true), c.duAtu + ' dias úteis em ' + mm.slice(0, 3) + ' x ' + c.duAnt + ' em ' + ma.slice(0, 3)) +
+      kpi('Lojas que compraram · ' + per, N(Rs.cliAtu), 'em ' + mm.slice(0, 3) + ' x ' + N(Rs.cliAnt) + ' em ' + ma.slice(0, 3)) +
+      kpi('Compraram em ' + ma.slice(0, 3) + ' e não em ' + mm.slice(0, 3), '<span class="delta-neg">' + N(Rs.nc_n) + '</span>', R(Rs.nc_rs) + ' faturados em ' + ma) +
+      kpi('Venda por loja · ' + per, R(Rs.cliAtu ? Rs.atu / Rs.cliAtu : 0), pct1(Rs.cliAtu && Rs.cliAnt ? (Rs.atu / Rs.cliAtu) / (Rs.ant / Rs.cliAnt) * 100 - 100 : null, true) + ' vs ' + R(Rs.cliAnt ? Rs.ant / Rs.cliAnt : 0) + ' em ' + ma.slice(0, 3)) +
+      kpi('Lojas novas no mês', '<span class="delta-pos">' + N(Rs.nv_n) + '</span>', R(Rs.nv_rs) + ' vendidos; não compraram de ' + per + '/' + c.ant.slice(5)) + '</div>' +
+      '<p class="nota">Loja = código do cliente em cada empresa. Os relatórios do Questor trazem a razão social, igual para todas as lojas de uma rede; por isso o nome vem com o código.</p>');
+    /* análise por cliente */
+    h += card('c12', 'Análise por cliente', 'Digite parte do nome ou o código. Clique numa loja para ver o histórico desde ' + CALC.curtoMes(M.meses[0]) + '.',
+      '<input id="buscaCli" class="busca" placeholder="Ex.: Fartura, São Luiz, 1829…" value="' + esc(estadoCart.busca) + '" autocomplete="off"><div id="resCli"></div><div id="histCli"></div>');
+    /* cascata */
+    h += card('c12', 'De onde vem a diferença', 'Faturamento da carteira de ' + ma + ' até ' + mm + ' no mesmo período, decomposto por tipo de loja. Vermelho tira, verde soma.', '<div class="graf"><canvas id="gCascata"></canvas></div>');
+    /* tops */
+    var maxT = Math.max.apply(null, c.top.map(function (x) { return x.atu; }).concat([1]));
+    h += card('c6', 'Top 10 lojas em venda', 'Maiores compradoras de ' + per + '/' + c.ym.slice(5) + '. A barra clara é o mesmo período de ' + ma + '.',
+      c.top.length ? '<ol class="top10">' + c.top.map(function (x) { return '<li><div class="t10-l"><b>' + esc(x.nome) + '</b><span class="mini">' + esc(x.vend || '') + '</span></div><div class="t10-r"><b class="num">' + R(x.atu) + '</b><span class="mini">' + (x.ant ? pct1(x.pct, true) + ' vs ' + ma.slice(0, 3) : '<span class="delta-pos">novo no período</span>') + '</span></div>' +
+        '<div class="t10-barra"><b style="width:' + (x.atu / maxT * 100) + '%"></b><i style="width:' + Math.min(100, x.ant / maxT * 100) + '%"></i></div></li>'; }).join('') + '</ol>' : vazio('Sem vendas.'));
+    var maxQ = Math.max.apply(null, c.queda.map(function (x) { return -x.dif; }).concat([1]));
+    h += card('c6', 'Top 10 lojas abaixo do mês passado', 'Maior queda em reais entre ' + per + ' de ' + ma + ' e de ' + mm + ', incluindo quem ainda não voltou.',
+      c.queda.length ? '<ol class="top10">' + c.queda.map(function (x) { return '<li><div class="t10-l"><b>' + esc(x.nome) + '</b><span class="mini">' + esc(x.vend || '') + '</span></div><div class="t10-r"><b class="num delta-neg">−' + R(-x.dif) + '</b><span class="mini delta-neg">' + (x.atu ? R(x.atu) + ' de ' + R(x.ant) : 'não comprou (' + R(x.ant) + ' em ' + ma.slice(0, 3) + ')') + '</span></div>' +
+        '<div class="t10-barra"><b class="neg" style="width:' + (-x.dif / maxQ * 100) + '%"></b></div></li>'; }).join('') + '</ol>' : vazio('Nenhuma loja comprou menos.'));
+    /* ABC */
+    var A = c.abc, tA = c.totAbc || 1, nA = c.nAbc || 1;
+    h += card('c12', 'Curva ABC de clientes', 'Quanto cada faixa de lojas pesa no faturamento de ' + per + '/' + c.ym.slice(5) + '. A = lojas que somam 80% das vendas, B = os próximos 15%, C = o resto.',
+      '<div class="kpis kp3">' + ['A', 'B', 'C'].map(function (k) { return '<div class="kpi"><div class="rot">Classe ' + k + '</div><div class="val num">' + N(A[k].n) + ' lojas · ' + R(A[k].v) + '</div><div class="det">' + P(A[k].v / tA * 100) + ' do faturamento · ' + P(A[k].n / nA * 100) + ' das lojas</div></div>'; }).join('') + '</div>' +
+      '<div class="abc-barra">' + ['A', 'B', 'C'].map(function (k, i) { return '<b style="width:' + (A[k].v / tA * 100) + '%;background:' + ['var(--c-total)', '#9a7b63', '#c8b6a6'][i] + '"></b>'; }).join('') + '</div>');
+    /* RFV */
+    var segSel = estadoCart.seg;
+    h += card('c12', 'Análise RFV · recência, frequência e valor', 'Classifica as lojas pelo comportamento de compra até ' + BASE.br(rf.ref) + ' (última nota). ' + N(rf.ativos12) + ' lojas compraram nos últimos 12 meses (' + R(rf.tot12) + '). Clique num segmento para ver as lojas.',
+      '<div class="rfv-grade">' + rf.segs.map(function (s) { return '<button class="rfv-seg seg-' + s.id + (segSel === s.id ? ' on' : '') + '" data-seg="' + s.id + '"><b>' + esc(s.nome) + '</b><span class="rfv-n num">' + N(s.n) + ' <small>lojas</small></span><span class="mini">' + P(s.pct, 1) + ' do faturamento 12m · última compra há ' + s.dias + ' dias (média)</span><span class="mini acao">' + esc(s.acao) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="rfv-barra"><input id="buscaRfv" class="busca" placeholder="Buscar loja ou vendedor…" value="' + esc(estadoCart.rfvBusca) + '"><button class="btn" id="btRfvCsv">Baixar lista (CSV)</button>' + (segSel ? '<button class="btn" id="btRfvTodos">Ver todos os segmentos</button>' : '') + '<span class="mini" id="rfvConta"></span></div>' +
+      '<div class="tab-wrap rfv-tab"><table><thead><tr><th>Loja</th><th>Vendedor</th><th>Segmento</th><th class="r">R-F-V</th><th class="r">Dias sem comprar</th><th class="r">Última compra</th><th class="r">Pedidos 12m</th><th class="r">Valor 12m</th></tr></thead><tbody id="rfvCorpo"></tbody></table></div>' +
+      '<p class="nota"><b>Como ler.</b> Nota de 1 a 5 em cada letra. R = dias desde a última compra (até 15 = 5; 16–30 = 4; 31–60 = 3; 61–90 = 2; mais de 90 = 1). F = pedidos nos últimos 12 meses (24 ou mais = 5; 12–23 = 4; 6–11 = 3; 3–5 = 2; 1–2 = 1). V = faturamento em 12 meses comparado com a carteira (20% maiores = 5 … 20% menores = 1). Novos = primeira compra nos últimos 60 dias. Vendedor = quem fez a última venda.</p>');
+    /* por vendedor */
+    h += card('c12', 'Por vendedor', 'Vendedor = quem atendeu a loja no mês atual; se ainda não comprou, quem atendeu no mês anterior. Faturamento = todas as notas do vendedor no período.',
+      '<div class="tab-wrap"><table><thead><tr><th>Vendedor</th><th class="r">' + ma.slice(0, 3) + ' (' + per + ')</th><th class="r">' + mm.slice(0, 3) + '</th><th class="r">Var.</th><th class="r">Lojas ant.</th><th class="r">Lojas atual</th><th class="r">Não compraram</th><th class="r">R$ deles</th><th class="r">Comprando menos</th><th class="r">Queda R$</th><th class="r">Novas</th><th class="r">R$ novas</th></tr></thead><tbody>' +
+      c.vendRows.map(function (r) { return '<tr><td class="nome">' + esc(r.vend) + '</td><td class="r num">' + R(r.ant) + '</td><td class="r num">' + R(r.atu) + '</td><td class="r">' + pct1(r.pct, true) + '</td><td class="r num">' + r.cliAnt + '</td><td class="r num">' + r.cliAtu + '</td><td class="r num">' + r.nc_n + '</td><td class="r num delta-neg">' + (r.nc_rs ? R(r.nc_rs) : '—') + '</td><td class="r num">' + r.cm_n + '</td><td class="r num delta-neg">' + (r.cm_rs ? R(-r.cm_rs) : '—') + '</td><td class="r num">' + r.nv_n + '</td><td class="r num delta-pos">' + (r.nv_rs ? R(r.nv_rs) : '—') + '</td></tr>'; }).join('') +
+      '</tbody></table></div>');
     h += '</div>';
     el.innerHTML = h;
+
+    /* cascata */
+    var ini = Rs.ant, p1 = ini - Rs.nc_rs, p2 = p1 + Rs.cm_rs, p3 = p2 + Rs.cr_rs, p4 = p3 + Rs.nv_rs;
+    var oc = baseChart(); oc.plugins.tooltip.callbacks = { label: function (x) { var d = x.raw; return ' ' + R(Math.abs(d[1] - d[0])); } };
+    oc.scales.y.beginAtZero = false;
+    novoGrafico('gCascata', { type: 'bar', data: { labels: [ma + ' (período)', 'Não compraram', 'Compraram menos', 'Compraram mais', 'Novas', mm + ' (período)'],
+      datasets: [{ label: 'Carteira', data: [[0, ini], [p1, ini], [p2, p1], [p2, p3], [p3, p4], [0, p4]], backgroundColor: [cssVar('--c-meta'), cssVar('--critical'), cssVar('--critical'), cssVar('--good'), cssVar('--good'), cssVar('--c-total')], borderRadius: 4, maxBarThickness: 70 }] },
+      options: Object.assign(oc, { scales: Object.assign(oc.scales, { y: Object.assign(oc.scales.y, { min: Math.max(0, Math.floor(Math.min(p1, p2, p3) * 0.85 / 1e6) * 1e6) }) }) }),
+      plugins: [{ id: 'rotCasc', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center'; ctx.fillStyle = cssVar('--text-primary');
+        var txt = [compactoBRL(ini), '−' + compactoBRL(Rs.nc_rs), '−' + compactoBRL(-Rs.cm_rs), '+' + compactoBRL(Rs.cr_rs), '+' + compactoBRL(Rs.nv_rs), compactoBRL(p4)];
+        ch.getDatasetMeta(0).data.forEach(function (b, i) { ctx.fillText(txt[i], b.x, Math.min(b.y, b.base) - 6); }); ctx.restore(); } }] });
+
+    /* busca de cliente */
+    var idxCli = {}; M.itens.forEach(function (i) { if (!i.consumidor && !idxCli[i.cliK]) idxCli[i.cliK] = { k: i.cliK, nome: i.loja, emp: i.emp }; });
+    var listaCli = Object.keys(idxCli).map(function (k) { return idxCli[k]; });
+    function buscar() {
+      var q = QUESTOR.semAcento($('#buscaCli').value); estadoCart.busca = $('#buscaCli').value;
+      var res = q.length < 3 ? [] : listaCli.filter(function (x) { return QUESTOR.semAcento(x.nome).indexOf(q) >= 0; }).slice(0, 30);
+      $('#resCli').innerHTML = q.length < 3 ? '<p class="nota">Digite pelo menos 3 letras do nome ou o código.</p>' : res.length ? '<div class="chips">' + res.map(function (x) { return '<button class="chip" data-cli="' + esc(x.k) + '">' + esc(x.nome) + ' <small>' + CALC.NOME_EMP[x.emp] + '</small></button>'; }).join('') + '</div>' : '<p class="nota">Nenhuma loja encontrada.</p>';
+      el.querySelectorAll('[data-cli]').forEach(function (b) { b.onclick = function () { estadoCart.cli = b.dataset.cli; mostrarCli(); }; });
+    }
+    function mostrarCli() {
+      var k = estadoCart.cli; if (!k || !idxCli[k]) { $('#histCli').innerHTML = ''; return; }
+      var hc = CALC.historicoCliente(M, k, f), ult = hc.meses.filter(function (x) { return x.v > 0; });
+      $('#histCli').innerHTML = '<div class="hist-cab"><b>' + esc(idxCli[k].nome) + '</b> · ' + CALC.NOME_EMP[idxCli[k].emp] + ' · total ' + R(hc.tot) + ' em ' + hc.pedidos + ' pedidos · última compra ' + BASE.br(hc.ult) + '</div>' +
+        '<div class="graf" style="height:220px"><canvas id="gHistCli"></canvas></div><div class="kpis kp3" style="margin-top:10px"><div class="kpi"><div class="rot">Vendedores</div><div class="det">' + hc.vends.map(function (x) { return esc(x.nome) + ' ' + compactoBRL(x.v); }).join(' · ') + '</div></div><div class="kpi" style="grid-column:span 2"><div class="rot">Produtos que mais compra</div><div class="det">' + hc.prods.map(function (x) { return esc(x.nome) + ' ' + compactoBRL(x.v); }).join(' · ') + '</div></div></div>';
+      var o = baseChart(); o.plugins.tooltip.callbacks = { label: function (x) { return ' ' + R(x.parsed.y); } };
+      var ms = hc.meses.slice(-24);
+      novoGrafico('gHistCli', { type: 'bar', data: { labels: ms.map(function (x) { return CALC.curtoMes(x.ym); }), datasets: [{ label: 'Compras', data: ms.map(function (x) { return x.v; }), backgroundColor: cssVar('--c-total'), borderRadius: 3, maxBarThickness: 22 }] }, options: o });
+    }
+    $('#buscaCli').oninput = buscar; buscar(); mostrarCli();
+
+    /* tabela RFV */
+    var NSEG = {}; rf.segs.forEach(function (s) { NSEG[s.id] = s.nome; });
+    function filtroRfv() { var q = QUESTOR.semAcento(estadoCart.rfvBusca); return rf.lista.filter(function (x) { return (!estadoCart.seg || x.seg === estadoCart.seg) && (!q || QUESTOR.semAcento(x.nome + ' ' + x.vend).indexOf(q) >= 0); }); }
+    function tabelaRfv() {
+      var l = filtroRfv(); $('#rfvConta').textContent = N(l.length) + ' lojas' + (l.length > 300 ? ' (mostrando as 300 de maior valor)' : '');
+      $('#rfvCorpo').innerHTML = l.slice(0, 300).map(function (x) { return '<tr><td class="nome">' + esc(x.nome) + '<span class="mini">' + esc(x.emps) + '</span></td><td>' + esc(x.vend) + '</td><td><span class="pill-seg seg-' + x.seg + '">' + esc(NSEG[x.seg]) + '</span></td><td class="r num">' + x.r + '-' + x.f + '-' + x.v + '</td><td class="r num">' + x.dias + '</td><td class="r num">' + BASE.br(new Date(x.ult * 864e5).toISOString().slice(0, 10)) + '</td><td class="r num">' + x.f12 + '</td><td class="r num">' + R(x.v12) + '</td></tr>'; }).join('');
+    }
+    $('#buscaRfv').oninput = function (e) { estadoCart.rfvBusca = e.target.value; tabelaRfv(); };
+    el.querySelectorAll('[data-seg]').forEach(function (b) { b.onclick = function () { estadoCart.seg = estadoCart.seg === b.dataset.seg ? null : b.dataset.seg; desenhar(); }; });
+    var bt = $('#btRfvTodos'); if (bt) bt.onclick = function () { estadoCart.seg = null; desenhar(); };
+    $('#btRfvCsv').onclick = function () {
+      var L = [['Loja', 'Empresas', 'Vendedor', 'Segmento', 'R', 'F', 'V', 'Dias sem comprar', 'Pedidos 12m', 'Valor 12m']].concat(filtroRfv().map(function (x) { return [x.nome, x.emps, x.vend, NSEG[x.seg], x.r, x.f, x.v, x.dias, x.f12, (x.v12 / 100).toFixed(2).replace('.', ',')]; }));
+      baixar('rfv_' + rf.ref + '.csv', '\uFEFF' + L.map(function (l) { return l.map(function (c2) { return '"' + String(c2).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n'));
+    };
+    tabelaRfv();
   }
-  function tabelaCli(l, temAnt, classe) {
-    if (!l.length) return vazio('Nenhum cliente.');
-    return '<div class="tab-wrap"><table><thead><tr><th>Cliente</th><th>Vendedor</th><th class="r">Faturamento</th>' + (temAnt ? '<th class="r">vs. mês ant.</th>' : '') + (classe ? '<th>Classe</th>' : '') + '</tr></thead><tbody>' +
-      l.map(function (x) { return '<tr><td class="nome">' + esc(x.nome) + '<span class="mini">cód. ' + esc(x.cod) + '</span></td><td>' + esc(x.vend) + '</td><td class="r num">' + R(x.valor) + '</td>' + (temAnt ? '<td class="r">' + (x.ant ? delta(x.valor, x.ant) : '<span class="st neutral">novo no mês</span>') + '</td>' : '') + (classe ? '<td><span class="pill ' + x.classe + '">' + x.classe + '</span></td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
-  }
-  function tabelaCliQueda(l) {
-    if (!l.length) return vazio('Nenhum cliente comprou menos que no mês anterior.');
-    return '<div class="tab-wrap"><table><thead><tr><th>Cliente</th><th>Vendedor</th><th class="r">Mês ant.</th><th class="r">Este mês</th><th class="r">Diferença</th></tr></thead><tbody>' +
-      l.map(function (x) { return '<tr><td class="nome">' + esc(x.nome) + '</td><td>' + esc(x.vend) + '</td><td class="r num">' + R(x.ant) + '</td><td class="r num">' + R(x.valor) + '</td><td class="r num delta-neg">−' + R(Math.abs(x.dif)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-  }
+  function pct1(p, cor) { if (p == null || !isFinite(p)) return '—'; var t = (p > 0 ? '+' : '') + p.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'; return cor ? '<span class="' + (p >= 0 ? 'delta-pos' : 'delta-neg') + '">' + t + '</span>' : t; }
 
   /* ================= REMUNERAÇÃO ================= */
   function vRemuneracao(el) {
