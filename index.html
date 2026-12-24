@@ -458,7 +458,8 @@ var QUESTOR = (function () {
       var doc = so_digitos(r[c + 3]), k = doc + '|' + r[c];
       if (!doc || vistos[k]) return;
       vistos[k] = 1;
-      out.push({ emp: emp, doc: doc, cfop: String(r[c]).trim(), data: data(r[c + 4]), valor: cent(r[c + 7]), valorNF: cent(r[c + 12]) });
+      var cm = /^\s*(\d+)\s*-?\s*(.*)$/.exec(String(r[c + 5] == null ? '' : r[c + 5]));
+      out.push({ emp: emp, doc: doc, cfop: String(r[c]).trim(), data: data(r[c + 4]), codCli: cm ? cm[1] : '', fantasia: cm ? cm[2].replace(/\s+/g, ' ').trim() : '', valor: cent(r[c + 7]), valorNF: cent(r[c + 12]) });
     });
     return out;
   }
@@ -568,12 +569,26 @@ var BASE = (function () {
   function reais(c) { return 'R$ ' + (c / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 
   /* ---------- formato compacto que vai para o painel ---------- */
+  /* cadastro de lojas (nome fantasia) a partir do relatório "Faturamento por Documento".
+     linhas = [[EMPRESA, CÓDIGO, NOME FANTASIA, ÚLTIMA NOTA (aaaa-mm-dd)]]; o nome da nota mais recente vale. */
+  function mesclarClientes(linhas, rel) {
+    var m = {};
+    (linhas || []).forEach(function (r) { if (r && r[0] && r[1]) m[String(r[0]).trim() + ':' + String(r[1]).trim()] = [String(r[0]).trim(), String(r[1]).trim(), String(r[2] || '').trim(), String(r[3] || '').trim()]; });
+    var n = 0;
+    if (rel && rel.tipo === 'DOCUMENTO') rel.linhas.forEach(function (l) {
+      if (!l.codCli || !l.fantasia) return;
+      var k = rel.empresa + ':' + l.codCli, o = m[k];
+      if (!o || !o[3] || (l.data || '') >= o[3]) { if (!o || o[2] !== l.fantasia) n++; m[k] = [rel.empresa, l.codCli, l.fantasia, l.data || (o && o[3]) || '']; }
+    });
+    var out = Object.keys(m).sort().map(function (k) { return m[k]; });
+    out.novos = n; return out;
+  }
   function compactar(base, extras) {
     var cli = [], cliIdx = {}, prod = [], prodIdx = {}, org = [], orgIdx = {}, vq = [], vqIdx = {};
     function idx(lista, mapa, chave, valor) { if (!(chave in mapa)) { mapa[chave] = lista.length; lista.push(valor); } return mapa[chave]; }
     var itens = base.itens.map(function (it) {
       return [EMPRESAS.indexOf(it.emp), +it.data.replace(/-/g, ''), it.doc, idx(org, orgIdx, it.origem, it.origem),
-        idx(cli, cliIdx, it.codCli || it.cli, [it.codCli, it.cli]), idx(prod, prodIdx, it.codProd || it.prod, [it.codProd, it.prod]),
+        idx(cli, cliIdx, it.emp + '|' + (it.codCli || it.cli), [it.codCli, it.cli]), idx(prod, prodIdx, it.codProd || it.prod, [it.codProd, it.prod]),
         it.qtde, it.valor, it.valorNF];
     });
     var notas = Object.keys(base.notas).map(function (k) {
@@ -594,7 +609,7 @@ var BASE = (function () {
     return { itens: itens, notas: notas };
   }
 
-  return { nova: nova, mesclar: mesclar, ordenar: ordenar, compactar: compactar, expandir: expandir,
+  return { nova: nova, mesclar: mesclar, ordenar: ordenar, compactar: compactar, mesclarClientes: mesclarClientes, expandir: expandir,
     VENDEDORES_PADRAO: VENDEDORES_PADRAO, CONFIG_PADRAO: CONFIG_PADRAO, EMPRESAS: EMPRESAS, br: br, reais: reais };
 })();
 
@@ -631,9 +646,12 @@ var CALC = (function () {
     return new Date(Date.UTC(y, mes - 1, dia));
   }
 
+  function chaveNome(n) { return S(n).toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim(); }
   function montar(base, cad) {
     var cfg = {};
     BASE.CONFIG_PADRAO.forEach(function (r) { cfg[r[0]] = r[1]; });
+    var clientes = {};
+    (cad.clientes || []).forEach(function (r) { if (r && r[0] && r[1] && r[2]) clientes[String(r[0]).trim() + ':' + String(r[1]).trim()] = String(r[2]).trim(); });
     (cad.config || []).forEach(function (r) { if (r && r[0]) cfg[String(r[0]).trim()] = r[1] == null ? '' : String(r[1]); });
 
     var vend = {};
@@ -687,8 +705,13 @@ var CALC = (function () {
       var nomeV = v.nome.replace(/\{EMP\}/g, it.emp), grupoV = v.grupo;
       divisoes.forEach(function (d) { if (S(nomeV) === d.de && l.tipo === d.tipo) { nomeV = d.nome; grupoV = d.grupo; } });
       o.vend = nomeV; o.grupo = grupoV; o.ym = it.data.slice(0, 7); o.dia = +it.data.slice(8, 10);
-      o.linha = l.linha; o.tipo = l.tipo; o.cliK = it.codCli ? it.emp + ':' + it.codCli : S(it.cli); // loja = código do cliente em cada empresa (o nome no Questor é a razão social, igual para todas as lojas de uma rede)
-      o.loja = it.cli + (it.codCli ? ' · ' + it.codCli : '');
+      o.linha = l.linha; o.tipo = l.tipo;
+      /* loja = nome fantasia (relatório "Faturamento por Documento"), como no painel da consultoria:
+         a mesma loja na Naturalle e na Selecto vira um cliente só. Sem nome fantasia, fica o código em cada empresa. */
+      o.codK = it.codCli || S(it.cli); // código do cliente (a aba Produtos da consultoria conta lojas pelo código)
+      var fant = it.codCli ? clientes[it.emp + ':' + it.codCli] : null;
+      if (fant) { o.cliK = 'N:' + chaveNome(fant); o.loja = fant; }
+      else { o.cliK = it.codCli ? it.emp + ':' + it.codCli : S(it.cli); o.loja = it.cli + (it.codCli ? ' · ' + it.codCli : ''); }
       o.consumidor = CONSUMIDOR.test(S(it.cli));
       return o;
     });
@@ -1429,7 +1452,7 @@ var CALC = (function () {
       lista.forEach(function (i) {
         var k = i.emp + '|' + (i.codProd || i.prod), ip = infoProd(i.prod);
         var p = P[k] || (P[k] = { k: k, nome: ip.curto, prod: i.prod, emp: i.emp, linha: ip.linha, outro: ip.outro, valor: 0, qtde: 0, lojas: {} });
-        p.valor += i.valor; p.qtde += i.qtde; p.lojas[i.cliK] = 1;
+        p.valor += i.valor; p.qtde += i.qtde; p.lojas[i.codK] = 1;
       });
       return P;
     }
@@ -1468,7 +1491,7 @@ var CALC = (function () {
     var V = {};
     atu.forEach(function (i) {
       var pv = pessoaDe(i.vend), x = V[pv] || (V[pv] = { vend: pv, valor: 0, lojas: {}, prods: {}, zf: 0 }), ip = infoProd(i.prod);
-      x.valor += i.valor; x.lojas[i.cliK] = 1; if (ip.outro) return;
+      x.valor += i.valor; x.lojas[i.codK] = 1; if (ip.outro) return;
       x.prods[i.prod] = (x.prods[i.prod] || 0) + i.valor; if (ip.zf) x.zf += i.valor;
     });
     var mix = Object.keys(V).map(function (k) {
@@ -1476,7 +1499,7 @@ var CALC = (function () {
       return { vend: x.vend, valor: x.valor, lojas: nl, skus: ps.length, porLoja: nl ? ps.length / nl : 0, top: ps[0] ? infoProd(ps[0]).curto : '—', topSh: ps[0] && x.valor ? x.prods[ps[0]] / x.valor * 100 : 0, zfSh: x.valor ? x.zf / x.valor * 100 : 0 };
     }).sort(function (a, b) { return b.valor - a.valor; });
     /* mix por loja */
-    function mixLoja(l) { var m = {}; l.forEach(function (i) { if (infoProd(i.prod).outro) return; (m[i.cliK] || (m[i.cliK] = {}))[i.prod] = 1; }); var ks = Object.keys(m); return { n: ks.length, media: ks.length ? soma(ks, function (k) { return Object.keys(m[k]).length; }) / ks.length : 0 }; }
+    function mixLoja(l) { var m = {}; l.forEach(function (i) { if (infoProd(i.prod).outro) return; (m[i.codK] || (m[i.codK] = {}))[i.prod] = 1; }); var ks = Object.keys(m); return { n: ks.length, media: ks.length ? soma(ks, function (k) { return Object.keys(m[k]).length; }) / ks.length : 0 }; }
     var mlA = mixLoja(atu), mlP = mixLoja(pas);
     return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, fechado: fechado, temAnt: pas.length > 0, medida: med,
       tot: tot, totAnt: totAnt, un: un, unAnt: unAnt, preco: un ? totProd / un : 0, precoAnt: unAnt ? soma(prods, function (p) { return p.ant; }) / unAnt : 0,
@@ -1658,7 +1681,7 @@ var CALC = (function () {
     return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
   }
 
-  var estado = { base: null, cad: { vendedores: [], metas: [], corridinha: [], config: [], log: [] }, M: null, ym: null, emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor', aba: 'geral', modo: 'arquivos', gerado: null };
+  var estado = { base: null, cad: { vendedores: [], metas: [], corridinha: [], config: [], log: [], clientes: [] }, M: null, ym: null, emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor', aba: 'geral', modo: 'arquivos', gerado: null };
   var graficos = [];
   var raiz = document.getElementById('app');
 
@@ -1743,6 +1766,7 @@ var CALC = (function () {
       lidos.filter(function (x) { return !x.rel; }).forEach(function (x) { msgs.push(x.nome + ': não reconheci este relatório'); });
       BASE.ordenar(lidos.filter(function (x) { return x.rel; }), function (x) { return x.rel; }).forEach(function (x) {
         var r = BASE.mesclar(estado.base, x.rel);
+        if (x.rel.tipo === 'DOCUMENTO') estado.cad.clientes = BASE.mesclarClientes(estado.cad.clientes, x.rel);
         estado.cad.log.unshift([new Date().toLocaleString('pt-BR'), x.nome, x.rel.tipo, x.rel.empresa, BASE.br(x.rel.cobreIni) + ' a ' + BASE.br(x.rel.cobreFim), x.rel.linhas.length, r.msg]);
       });
       estado.gerado = new Date().toISOString();
@@ -1753,7 +1777,7 @@ var CALC = (function () {
   /* dados prontos (API ou embutidos) */
   function receber(d) {
     estado.base = BASE.expandir(d);
-    estado.cad = { vendedores: d.vendedores || [], metas: d.metas || [], corridinha: d.corridinha || [], config: d.config || [], log: d.log || [] };
+    estado.cad = { vendedores: d.vendedores || [], metas: d.metas || [], corridinha: d.corridinha || [], config: d.config || [], log: d.log || [], clientes: d.clientes || [] };
     estado.gerado = d.gerado;
     prepararModelo();
     desenhar();
@@ -2312,7 +2336,7 @@ var CALC = (function () {
       kpi('Compraram em ' + ma.slice(0, 3) + ' e não em ' + mm.slice(0, 3), '<span class="delta-neg">' + N(Rs.nc_n) + '</span>', R(Rs.nc_rs) + ' faturados em ' + ma) +
       kpi('Venda por loja · ' + per, R(Rs.cliAtu ? Rs.atu / Rs.cliAtu : 0), pct1(Rs.cliAtu && Rs.cliAnt ? (Rs.atu / Rs.cliAtu) / (Rs.ant / Rs.cliAnt) * 100 - 100 : null, true) + ' vs ' + R(Rs.cliAnt ? Rs.ant / Rs.cliAnt : 0) + ' em ' + ma.slice(0, 3)) +
       kpi('Lojas novas no mês', '<span class="delta-pos">' + N(Rs.nv_n) + '</span>', R(Rs.nv_rs) + ' vendidos; não compraram de ' + per + '/' + c.ant.slice(5)) + '</div>' +
-      '<p class="nota">Loja = código do cliente em cada empresa. Os relatórios do Questor trazem a razão social, igual para todas as lojas de uma rede; por isso o nome vem com o código.</p>');
+      '<p class="nota">Loja = nome fantasia do relatório "Faturamento por Documento" do Questor, juntando Naturalle e Selecto pelo nome (como no painel da consultoria). Loja que ainda não apareceu nesse relatório fica com a razão social e o código.</p>');
     /* análise por cliente */
     h += card('c12', 'Análise por cliente', 'Digite parte do nome ou o código. Clique numa loja para ver o histórico desde ' + CALC.curtoMes(M.meses[0]) + '.',
       '<input id="buscaCli" class="busca" placeholder="Ex.: Fartura, São Luiz, 1829…" value="' + esc(estadoCart.busca) + '" autocomplete="off"><div id="resCli"></div><div id="histCli"></div>');
@@ -2359,18 +2383,19 @@ var CALC = (function () {
         ch.getDatasetMeta(0).data.forEach(function (b, i) { ctx.fillText(txt[i], b.x, Math.min(b.y, b.base) - 6); }); ctx.restore(); } }] });
 
     /* busca de cliente */
-    var idxCli = {}; M.itens.forEach(function (i) { if (!i.consumidor && !idxCli[i.cliK]) idxCli[i.cliK] = { k: i.cliK, nome: i.loja, emp: i.emp }; });
+    var idxCli = {}; M.itens.forEach(function (i) { if (i.consumidor) return; var x = idxCli[i.cliK] || (idxCli[i.cliK] = { k: i.cliK, nome: i.loja, emps: {}, cods: {} }); x.emps[i.emp] = 1; x.cods[i.codCli] = 1; });
+    Object.keys(idxCli).forEach(function (k) { var x = idxCli[k]; x.emp = Object.keys(x.emps).map(function (e) { return CALC.NOME_EMP[e]; }).join(' + '); x.busca = QUESTOR.semAcento(x.nome + ' ' + Object.keys(x.cods).join(' ')); });
     var listaCli = Object.keys(idxCli).map(function (k) { return idxCli[k]; });
     function buscar() {
       var q = QUESTOR.semAcento($('#buscaCli').value); estadoCart.busca = $('#buscaCli').value;
-      var res = q.length < 3 ? [] : listaCli.filter(function (x) { return QUESTOR.semAcento(x.nome).indexOf(q) >= 0; }).slice(0, 30);
-      $('#resCli').innerHTML = q.length < 3 ? '<p class="nota">Digite pelo menos 3 letras do nome ou o código.</p>' : res.length ? '<div class="chips">' + res.map(function (x) { return '<button class="chip" data-cli="' + esc(x.k) + '">' + esc(x.nome) + ' <small>' + CALC.NOME_EMP[x.emp] + '</small></button>'; }).join('') + '</div>' : '<p class="nota">Nenhuma loja encontrada.</p>';
+      var res = q.length < 3 ? [] : listaCli.filter(function (x) { return x.busca.indexOf(q) >= 0; }).slice(0, 30);
+      $('#resCli').innerHTML = q.length < 3 ? '<p class="nota">Digite pelo menos 3 letras do nome ou o código.</p>' : res.length ? '<div class="chips">' + res.map(function (x) { return '<button class="chip" data-cli="' + esc(x.k) + '">' + esc(x.nome) + ' <small>' + x.emp + '</small></button>'; }).join('') + '</div>' : '<p class="nota">Nenhuma loja encontrada.</p>';
       el.querySelectorAll('[data-cli]').forEach(function (b) { b.onclick = function () { estadoCart.cli = b.dataset.cli; mostrarCli(); }; });
     }
     function mostrarCli() {
       var k = estadoCart.cli; if (!k || !idxCli[k]) { $('#histCli').innerHTML = ''; return; }
       var hc = CALC.historicoCliente(M, k, f), ult = hc.meses.filter(function (x) { return x.v > 0; });
-      $('#histCli').innerHTML = '<div class="hist-cab"><b>' + esc(idxCli[k].nome) + '</b> · ' + CALC.NOME_EMP[idxCli[k].emp] + ' · total ' + R(hc.tot) + ' em ' + hc.pedidos + ' pedidos · última compra ' + BASE.br(hc.ult) + '</div>' +
+      $('#histCli').innerHTML = '<div class="hist-cab"><b>' + esc(idxCli[k].nome) + '</b> · ' + idxCli[k].emp + ' · total ' + R(hc.tot) + ' em ' + hc.pedidos + ' pedidos · última compra ' + BASE.br(hc.ult) + '</div>' +
         '<div class="graf" style="height:220px"><canvas id="gHistCli"></canvas></div><div class="kpis kp3" style="margin-top:10px"><div class="kpi"><div class="rot">Vendedores</div><div class="det">' + hc.vends.map(function (x) { return esc(x.nome) + ' ' + compactoBRL(x.v); }).join(' · ') + '</div></div><div class="kpi" style="grid-column:span 2"><div class="rot">Produtos que mais compra</div><div class="det">' + hc.prods.map(function (x) { return esc(x.nome) + ' ' + compactoBRL(x.v); }).join(' · ') + '</div></div></div>';
       var o = baseChart(); o.plugins.tooltip.callbacks = { label: function (x) { return ' ' + R(x.parsed.y); } };
       var ms = hc.meses.slice(-24);
