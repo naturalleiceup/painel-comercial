@@ -1287,12 +1287,12 @@ var CALC = (function () {
         var l0 = L[i.cliK]; if (!ehCons) { l0 = L[i.cliK] || (L[i.cliK] = novoCli(i)); l0.antMes += i[campo]; }
         return;
       }
-      var vk = i.vend + '|' + per; vendNotas[vk] = (vendNotas[vk] || 0) + i[campo];
+      var pv = pessoaDe(i.vend), vk = pv + '|' + per; vendNotas[vk] = (vendNotas[vk] || 0) + i[campo];
       if (per === 'atu') totAtu += i[campo]; else totAnt += i[campo];
       if (ehCons) return;
       var l = L[i.cliK] || (L[i.cliK] = novoCli(i));
       l[per] += i[campo]; l[per + i.emp] += i[campo]; l.ped[per][i.emp + i.doc] = 1; if (per === 'ant') l.antMes += i[campo];
-      l.v[per][i.vend] = (l.v[per][i.vend] || 0) + i[campo];
+      l.v[per][pv] = (l.v[per][pv] || 0) + i[campo];
       if (per === 'atu' && i.dia > l.ultAtu) l.ultAtu = i.dia; if (per === 'ant' && i.dia > l.ultAnt) l.ultAnt = i.dia;
     });
     function novoCli(i) { return { nome: i.loja, atu: 0, ant: 0, antMes: 0, atuJMJ: 0, atuJSM: 0, antJMJ: 0, antJSM: 0, ped: { atu: {}, ant: {} }, v: { atu: {}, ant: {} }, ultAtu: 0, ultAnt: 0 }; }
@@ -1309,7 +1309,8 @@ var CALC = (function () {
         pedAtu: Object.keys(l.ped.atu).length, pedAnt: Object.keys(l.ped.ant).length, emps: (l.atuJMJ || l.antJMJ ? 'Naturalle' : '') + ((l.atuJMJ || l.antJMJ) && (l.atuJSM || l.antJSM) ? ' + ' : '') + (l.atuJSM || l.antJSM ? 'Selecto' : ''), obs: obs.join(' · ') };
     }).filter(function (c) { return c.atu > 0 || c.ant > 0 || c.antMes > 0; });
     var doGrupo = clientes.filter(function (c) { return f.grupo === 'todos' || c.grupo === f.grupo; });
-    var escopo = doGrupo.filter(function (c) { return f.vend === 'todos' || c.vend === f.vend; });
+    var fv = f.vend === 'todos' ? 'todos' : pessoaDe(f.vend);
+    var escopo = doGrupo.filter(function (c) { return fv === 'todos' || c.vend === fv; });
     var resumo = function (arr) {
       var r = { ant: 0, atu: 0, cliAnt: 0, cliAtu: 0, nc_n: 0, nc_rs: 0, cm_n: 0, cm_rs: 0, cr_n: 0, cr_rs: 0, nv_n: 0, nv_rs: 0 };
       arr.forEach(function (c) { r.ant += c.ant; r.atu += c.atu; if (c.ant > 0) r.cliAnt++; if (c.atu > 0) r.cliAtu++;
@@ -1319,7 +1320,7 @@ var CALC = (function () {
     var hj = hojeLocal(), corteEhHoje = hj.ym === ym && hj.dia === corte;
     var duAtu = uteis(M, ym, 1, corteEhHoje ? corte - 1 : corte), duAnt = uteis(M, ant, 1, corteAnt);
     var R = resumo(escopo);
-    if (f.vend !== 'todos') { R.atu = vendNotas[f.vend + '|atu'] || 0; R.ant = vendNotas[f.vend + '|ant'] || 0; R.pct = R.ant ? (R.atu / R.ant - 1) * 100 : null; }
+    if (fv !== 'todos') { R.atu = vendNotas[fv + '|atu'] || 0; R.ant = vendNotas[fv + '|ant'] || 0; R.pct = R.ant ? (R.atu / R.ant - 1) * 100 : null; }
     R.ritmo = R.ant && duAtu && duAnt ? ((R.atu / duAtu) / (R.ant / duAnt) - 1) * 100 : null;
     var porV = {}; doGrupo.forEach(function (c) { (porV[c.vend] = porV[c.vend] || []).push(c); });
     var vendRows = Object.keys(porV).map(function (v) { var r = resumo(porV[v]); r.vend = v; r.atu = vendNotas[v + '|atu'] || 0; r.ant = vendNotas[v + '|ant'] || 0; r.pct = r.ant ? (r.atu / r.ant - 1) * 100 : null; return r; })
@@ -1351,11 +1352,11 @@ var CALC = (function () {
       var c = C[i.cliK] || (C[i.cliK] = { nome: i.loja, ult: 0, ped12: {}, v12: 0, v24: 0, vendUlt: '', dUltV: 0, JMJ: 0, JSM: 0 });
       c.v24 += i[f.campo || 'valor']; c[i.emp] = 1;
       if (d > ini12) { c.ped12[i.emp + i.doc] = 1; c.v12 += i[f.campo || 'valor']; }
-      if (d >= c.ult) { c.ult = d; c.vendUlt = i.vend; }
+      if (d >= c.ult) { c.ult = d; c.vendUlt = pessoaDe(i.vend); }
     });
     var lista = Object.keys(C).map(function (k) { var c = C[k]; return { id: k, nome: c.nome, dias: Math.round(ref - c.ult), diasPrimeira: Math.round(ref - primeira[k]), f12: Object.keys(c.ped12).length, v12: c.v12, vend: c.vendUlt, grupo: (M.vendPorNome[c.vendUlt] || {}).grupo || '',
       emps: (c.JMJ ? 'Naturalle' : '') + (c.JMJ && c.JSM ? ' + ' : '') + (c.JSM ? 'Selecto' : ''), ult: c.ult }; })
-      .filter(function (c) { return (f.grupo === 'todos' || c.grupo === f.grupo) && (f.vend === 'todos' || c.vend === f.vend); });
+      .filter(function (c) { return (f.grupo === 'todos' || c.grupo === f.grupo) && (f.vend === 'todos' || c.vend === pessoaDe(f.vend)); });
     var comV = lista.filter(function (c) { return c.v12 > 0; }).sort(function (a, b) { return a.v12 - b.v12; });
     comV.forEach(function (c, i) { c.v = 1 + Math.min(4, Math.floor(i * 5 / comV.length)); });
     var rR = function (d) { return d <= 15 ? 5 : d <= 30 ? 4 : d <= 60 ? 3 : d <= 90 ? 2 : 1; }, rF = function (n) { return n >= 24 ? 5 : n >= 12 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : 1; };
@@ -1410,7 +1411,7 @@ var CALC = (function () {
   }
   function filtroItem(f) {
     return function (i) {
-      return (!f.emp || f.emp === 'todas' || i.emp === f.emp) && (!f.grupo || f.grupo === 'todos' || i.grupo === f.grupo) && (!f.vend || f.vend === 'todos' || i.vend === f.vend);
+      return (!f.emp || f.emp === 'todas' || i.emp === f.emp) && (!f.grupo || f.grupo === 'todos' || i.grupo === f.grupo) && (!f.vend || f.vend === 'todos' || i.vend === f.vend || pessoaDe(i.vend) === pessoaDe(f.vend));
     };
   }
   function produtos2(M, ym, f, o) {
@@ -1466,7 +1467,7 @@ var CALC = (function () {
     /* mix por vendedor */
     var V = {};
     atu.forEach(function (i) {
-      var x = V[i.vend] || (V[i.vend] = { vend: i.vend, valor: 0, lojas: {}, prods: {}, zf: 0 }), ip = infoProd(i.prod);
+      var pv = pessoaDe(i.vend), x = V[pv] || (V[pv] = { vend: pv, valor: 0, lojas: {}, prods: {}, zf: 0 }), ip = infoProd(i.prod);
       x.valor += i.valor; x.lojas[i.cliK] = 1; if (ip.outro) return;
       x.prods[i.prod] = (x.prods[i.prod] || 0) + i.valor; if (ip.zf) x.zf += i.valor;
     });
@@ -1526,7 +1527,7 @@ var CALC = (function () {
     var ymC = comp === 'ano' ? (+ym.slice(0, 4) - 1) + ym.slice(4) : mesAnterior(ym, 1);
     var lim = mesAnterior(ult, 2), ativos = {}, cache = {};
     var canal = function (v) { return cache[v] || (cache[v] = canalDe(M, v)); };
-    M.itens.forEach(function (i) { if (i.ym >= lim && canal(i.vend) === CANAIS[0]) ativos[i.vend] = 1; });
+    M.itens.forEach(function (i) { if (i.ym >= lim && canal(i.vend) === CANAIS[0]) ativos[pessoaDe(i.vend)] = 1; });
     function no(id, nome, nivel) { return { id: id, nome: nome, nivel: nivel, v: 0, c: 0, un: 0, unC: 0, filhos: {} }; }
     var T = no('T', 'Faturamento total', 0), temC = false;
     function filho(pai, id, nome, nivel) { return pai.filhos[id] || (pai.filhos[id] = no(id, nome, nivel)); }
@@ -1538,8 +1539,8 @@ var CALC = (function () {
       var e = filho(T, 'T|' + i.emp, NOME_EMP[i.emp], 1);
       var c = filho(e, e.id + '|' + cn, cn, 2), alvo = c;
       T[k] += val; e[k] += val; c[k] += val;
-      if (cn === CANAIS[0] && !ativos[i.vend]) { alvo = filho(c, c.id + '|antigos', 'Vendedores antigos (fora dos últimos 3 meses)', 3); alvo[k] += val; }
-      if (cn !== CANAIS[4]) { var v = filho(alvo, alvo.id + '|v|' + i.vend, i.vend, alvo.nivel + 1); v[k] += val; }
+      if (cn === CANAIS[0] && !ativos[pessoaDe(i.vend)]) { alvo = filho(c, c.id + '|antigos', 'Vendedores antigos (fora dos últimos 3 meses)', 3); alvo[k] += val; }
+      if (cn !== CANAIS[4]) { var pv = pessoaDe(i.vend), v = filho(alvo, alvo.id + '|v|' + pv, pv, alvo.nivel + 1); v[k] += val; }
       var cat = filho(e, e.id + '|cat', 'Por categoria de produto', 2); cat.ehCat = true; cat[k] += val;
       var cc = filho(cat, cat.id + '|' + ip.cat, ip.cat, 3); cc.cat = ip.cat; cc[k] += val; if (!ip.outro) cc[uk] += i.qtde;
     });
