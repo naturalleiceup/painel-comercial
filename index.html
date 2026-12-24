@@ -687,11 +687,11 @@ var CALC = (function () {
     var anterior = mesAnterior(ym, 1), anoAnt = mesAnterior(ym, 12);
     var realAnt = (porMesEmp[anterior + '|JMJ'] || 0) + (porMesEmp[anterior + '|JSM'] || 0);
     var realAnoAnt = (porMesEmp[anoAnt + '|JMJ'] || 0) + (porMesEmp[anoAnt + '|JSM'] || 0);
-    /* mês anterior até o mesmo dia útil, para comparar ritmo justo */
-    var duHoje = sit.decorridos, realAntMesmoPonto = null;
+    /* mês anterior até o MESMO DIA do calendário (igual ao painel da consultoria):
+       com dados até o dia 24, compara com os dias 1 a 24 do mês anterior */
+    var realAntMesmoPonto = null, diaCorte = sit.ultimo;
     if (realAnt && sit.aberto) {
-      var duAnt = 0, limite = 0, dn = diasNoMes(anterior);
-      for (var dd = 1; dd <= dn; dd++) { if (ehUtil(M, anterior, dd)) duAnt++; if (duAnt <= duHoje) limite = dd; }
+      var limite = diaCorte;
       realAntMesmoPonto = M.itens.filter(function (i) { return i.ym === anterior && i.dia <= limite && (emp === 'todas' || i.emp === emp); }).reduce(function (s, i) { return s + i[campo]; }, 0);
     }
 
@@ -701,7 +701,7 @@ var CALC = (function () {
       notas: notas, clientes: clientes, ticket: notas ? real / notas : 0,
       porEmp: { JMJ: soma(L.filter(function (i) { return i.emp === 'JMJ'; }), campo), JSM: soma(L.filter(function (i) { return i.emp === 'JSM'; }), campo) },
       dia: { labels: labels, acum: acum, meta: metaLin, proj: projLin, JMJ: barras.JMJ, JSM: barras.JSM },
-      vendedores: vendedores, grupos: grupos, mm: mm, realAnt: realAnt, realAntMesmoPonto: realAntMesmoPonto, realAnoAnt: realAnoAnt,
+      vendedores: vendedores, grupos: grupos, mm: mm, realAnt: realAnt, realAntMesmoPonto: realAntMesmoPonto, diaCorte: diaCorte, realAnoAnt: realAnoAnt,
     };
   }
 
@@ -1097,7 +1097,7 @@ var CALC = (function () {
     var h = '<div class="grade">';
     if (M.avisos.length && estado.aba === 'geral') h += '<div class="c12">' + avisos(M.avisos) + '</div>';
     h += '<div class="kpis">';
-    h += kpi('Faturamento ' + nomeCampo, R(v.real), v.realAntMesmoPonto ? delta(v.real, v.realAntMesmoPonto) + ' vs. mesmo ponto do mês anterior' : (v.realAnt && !sit.aberto ? delta(v.real, v.realAnt) + ' vs. mês anterior' : (sit.aberto ? sit.decorridos + ' de ' + sit.du + ' dias úteis' : 'mês fechado')), true);
+    h += kpi('Faturamento ' + nomeCampo, R(v.real), v.realAntMesmoPonto ? delta(v.real, v.realAntMesmoPonto) + ' vs. mesmo período do mês anterior (dias 1 a ' + v.diaCorte + ')' : (v.realAnt && !sit.aberto ? delta(v.real, v.realAnt) + ' vs. mês anterior' : (sit.aberto ? sit.decorridos + ' de ' + sit.du + ' dias úteis' : 'mês fechado')), true);
     h += v.meta ? kpi('Atingimento da meta', P(v.pct, 1), 'Meta ' + R(v.meta) + ' · ' + status(v.pct, sit)) :
       kpi('Meta do mês', '—', v.metaTotal && (estado.emp !== 'todas' || estado.campo !== 'valor') ? 'A meta vale para as duas empresas, sem imposto' : 'Cadastre as metas em "Dados e metas"');
     h += kpi(sit.aberto ? 'Projeção do mês' : 'Resultado do mês', R(v.proj), sit.aberto ? (v.meta ? P(v.proj / v.meta * 100) + ' da meta no ritmo atual' : 'no ritmo de ' + R(sit.decorridos ? v.real / sit.decorridos : 0) + ' por dia útil') : (v.meta ? P(v.pct) + ' da meta' : ''));
