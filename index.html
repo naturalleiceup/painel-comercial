@@ -2381,7 +2381,7 @@ var CALC = (function () {
     var og = baseChart(); og.scales.x.ticks.autoSkip = false; og.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + R(c.parsed.y); } };
     novoGrafico('gGrupos', { type: 'bar', data: { labels: labelsG, datasets: [
       { label: 'Meta', data: gs.map(function (g) { return g.meta || null; }), backgroundColor: cssVar('--c-meta'), borderRadius: 4, maxBarThickness: 36 },
-      { label: 'Realizado (com meta)', data: gs.map(function (g) { return g.meta ? g.comMeta : null; }), backgroundColor: cssVar('--c-total'), borderRadius: 4, maxBarThickness: 36 }] }, options: og });
+      { label: 'Realizado (com meta)', data: gs.map(function (g) { return g.meta ? g.comMeta : null; }), backgroundColor: cssVar('--c-total'), borderRadius: 4, maxBarThickness: 36 }] }, options: Object.assign(og, { layout: { padding: { top: 20 } } }), plugins: [rotulosK] });
     var oa = baseChart(); oa.scales.x.ticks.autoSkip = false; oa.scales.y.ticks.callback = function (x) { return x + '%'; }; oa.plugins.tooltip.callbacks = { label: function (c) { return ' ' + P(c.parsed.y, 1) + ' da meta'; } };
     oa.scales.y.suggestedMax = 110;
     novoGrafico('gAting', { type: 'bar', data: { labels: labelsG, datasets: [{ label: 'Atingimento', data: gs.map(function (g) { return g.pct; }), backgroundColor: gs.map(function (g) { return corStatus(g.pct); }), borderRadius: 4, maxBarThickness: 48 }] }, options: oa, plugins: [linha100, rotulosPct] });
@@ -2409,6 +2409,9 @@ var CALC = (function () {
   function baseChartRotulo() { var o = baseChart(); o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.y); } }; return o; }
   var rotulosBarra = { id: 'rotulosBarra', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '700 11px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center';
     ch.getDatasetMeta(0).data.forEach(function (b, i) { var val = ch.data.datasets[0].data[i]; if (val != null) ctx.fillText(R(val), b.x, b.y - 6); }); ctx.restore(); } };
+  /* valor resumido no topo de cada coluna, em todas as séries (ex.: R$ 320 K) */
+  var rotulosK = { id: 'rotulosK', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '700 11.5px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center';
+    ch.data.datasets.forEach(function (ds, di) { var m = ch.getDatasetMeta(di); if (m.hidden) return; m.data.forEach(function (b, i) { var val = ds.data[i]; if (val == null || !val) return; ctx.fillText('R$ ' + Math.round(val / 100000).toLocaleString('pt-BR') + ' K', b.x, b.y - 6); }); }); ctx.restore(); } };
   var rotulosLinha = { id: 'rotulosLinha', afterDatasetsDraw: function (ch) { var ctx = ch.ctx, ds = ch.data.datasets[1], meta = ch.getDatasetMeta(1); if (!ds) return; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center';
     meta.data.forEach(function (pt, i) { var val = ds.data[i]; if (val == null) return; var t = compactoBRL(val), w = ctx.measureText(t).width + 10; ctx.fillStyle = cssVar('--c-total'); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(pt.x - w / 2, pt.y - 24, w, 17, 5); else ctx.rect(pt.x - w / 2, pt.y - 24, w, 17); ctx.fill(); ctx.fillStyle = cssVar('--accent-ink'); ctx.fillText(t, pt.x, pt.y - 12); });
     var pj = ch.data.datasets[2], pm = ch.getDatasetMeta(2); if (pj && !pm.hidden) { var last = pj.data.length - 1; if (pj.data[last] != null && pm.data[last]) { ctx.fillStyle = cssVar('--c-proj'); ctx.textAlign = 'right'; ctx.fillText('projeção ' + compactoBRL(pj.data[last]), pm.data[last].x - 6, pm.data[last].y - 10); } } ctx.restore(); } };
