@@ -470,6 +470,27 @@ body.exportando .graf canvas { image-rendering: auto; }
 /* grupos, vendedores e produtos sempre na linha de baixo */
 .filtros .linha-filtros { flex-basis: 100%; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
+/* tabela "Evolução por empresa e canal" */
+table.tab-evol { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-variant-numeric: tabular-nums; min-width: 980px; }
+table.tab-evol col.ev-c1 { width: 285px; } table.tab-evol col.ev-cv { width: 128px; }
+table.tab-evol thead th { font-size: 13px; text-transform: uppercase; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .02em; text-align: right; padding: 8px 8px 10px; border-bottom: 2px solid var(--line); white-space: nowrap; vertical-align: bottom; }
+table.tab-evol thead th small { font-size: 11px; font-weight: 600; opacity: .75; }
+table.tab-evol thead th:first-child { text-align: left; }
+table.tab-evol thead th.ev-var small { display: block; text-transform: none; letter-spacing: 0; }
+table.tab-evol tbody th { text-transform: none; letter-spacing: 0; text-align: left; font-weight: 500; font-size: 15px; padding: 11px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.tab-evol tbody td { text-align: right; font-size: 15.5px; padding: 11px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.tab-evol tbody tr:hover td, table.tab-evol tbody tr:hover th { box-shadow: inset 0 0 0 9999px rgba(0,0,0,.03); }
+table.tab-evol tr.ev-emp th, table.tab-evol tr.ev-emp td { font-weight: 700; font-size: 16.5px; border-top: 2px solid var(--line); padding-top: 13px; padding-bottom: 13px; }
+table.tab-evol tr.ev-canal th { padding-left: 34px; color: var(--text-secondary); }
+table.tab-evol tr.ev-canal td { color: var(--text-primary, inherit); }
+table.tab-evol tr.ev-total th, table.tab-evol tr.ev-total td { font-weight: 800; font-size: 17px; border-top: 2px solid var(--text-secondary); border-bottom: none; padding-top: 14px; }
+table.tab-evol td.ev-aberto { font-style: italic; opacity: .8; }
+table.tab-evol .ev-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 9px; vertical-align: 1px; }
+table.tab-evol td.ev-var, table.tab-evol th.ev-var { text-align: right; padding-left: 14px; }
+.ev-pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+.ev-pill.pos { background: rgba(31,138,76,.13); color: #17703d; }
+.ev-pill.neg { background: rgba(196,48,43,.12); color: #b02a25; }
+
 </style>
 </head>
 <body>
@@ -2589,10 +2610,24 @@ var CALC = (function () {
     var ctl = '<div class="alterna"><button data-comp="mes" class="' + (estadoArv.comp === 'mes' ? 'on' : '') + '">vs mês anterior</button><button data-comp="ano" class="' + (estadoArv.comp === 'ano' ? 'on' : '') + '">vs mesmo mês do ano anterior</button></div>';
     h += card('c12', 'Árvore de representatividade · ' + per, 'Faturamento sem imposto por empresa → canal → vendedor, e por categoria de produto. <b>% do grupo</b> = peso dentro do nível de cima; <b>% do total</b> = peso no faturamento total. ' + (a.temC ? 'Comparação com <b>' + esc(perC) + '</b>.' : 'Sem vendas de ' + CALC.curtoMes(a.ymC) + ' na base para comparar.') + ' Clique numa linha para abrir ou fechar.', tab, ctl);
     var fk = function (x) { return x ? N(x / 100000) + 'k' : '—'; };
-    h += card('c12', 'Evolução por empresa e canal', 'Últimos 12 meses, em R$ mil sem imposto.',
-      '<div class="tab-wrap"><table class="tab-cat"><thead><tr><th>R$ sem imposto</th>' + ev.meses.map(function (m, i) { return '<th class="r">' + CALC.curtoMes(m) + (ev.aberto && i === ev.meses.length - 1 ? '*' : '') + '</th>'; }).join('') + '<th class="r">Últ. 3 vs 3 anteriores</th></tr></thead><tbody>' +
-      ev.linhas.map(function (l) { return '<tr class="' + (l.forte ? 'forte' : '') + '"><td>' + (l.forte ? '' : '<span style="padding-left:14px"></span>') + esc(l.nome) + '</td>' + l.s.map(function (x) { return '<td class="r num">' + fk(x) + '</td>'; }).join('') + '<td class="r">' + pct1(l.var3, true) + '</td></tr>'; }).join('') +
-      '</tbody></table></div><p class="nota">' + (ev.aberto ? '* mês em andamento. ' : '') + 'Crescimento: soma dos 3 últimos meses fechados contra os 3 anteriores. Canal "Outros" = vendedores listados em <b>canal_outros</b> na aba Config (hoje: ' + esc(M.cfg.canal_outros == null ? 'Fernanda; Jackson' : M.cfg.canal_outros) + ').</p>');
+    /* tabela de evolução: números em R$ mil, maiores e alinhados; fundo de cada mês mais forte quanto maior a venda na linha (comparação visual rápida) */
+    var fmil = function (x) { if (!x) return '—'; var v = x / 100000; return v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 ? 1 : 0 }); };
+    var rgbDe = function (hex) { hex = String(hex || '').trim().replace('#', ''); if (hex.length === 3) hex = hex.replace(/(.)/g, '$1$1'); var n = parseInt(hex, 16); return isNaN(n) ? '120,110,100' : [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(','); };
+    var corEmp = { Naturalle: rgbDe(cssVar('--c-jmj')), Selecto: rgbDe(cssVar('--c-jsm')), Total: rgbDe(cssVar('--c-total')) }, corAtual = corEmp.Total;
+    var nM = ev.meses.length;
+    var corpoEv = ev.linhas.map(function (l) {
+      if (l.forte) corAtual = corEmp[l.nome] || corEmp.Total;
+      var mx = Math.max.apply(null, l.s.map(function (x) { return x || 0; })) || 1;
+      var cls = l.total ? 'ev-total' : l.forte ? 'ev-emp' : 'ev-canal';
+      var nome = l.forte && !l.total ? '<span class="ev-dot" style="background:rgb(' + corAtual + ')"></span>' + esc(l.nome) : esc(l.nome);
+      return '<tr class="' + cls + '"><th scope="row">' + nome + '</th>' + l.s.map(function (x, k) {
+        var al = x ? (0.05 + 0.23 * (x / mx)).toFixed(3) : 0;
+        return '<td class="' + (ev.aberto && k === nM - 1 ? 'ev-aberto' : '') + '"' + (x && !l.total ? ' style="background:rgba(' + corAtual + ',' + al + ')"' : '') + ' title="' + esc(l.nome + ' · ' + CALC.curtoMes(ev.meses[k]) + ': ' + R(x / 100)) + '">' + fmil(x) + '</td>';
+      }).join('') + '<td class="ev-var">' + (l.var3 == null || !isFinite(l.var3) ? '—' : '<span class="ev-pill ' + (l.var3 >= 0 ? 'pos' : 'neg') + '">' + (l.var3 >= 0 ? '▲ ' : '▼ ') + pct1(Math.abs(l.var3)).replace('+', '') + '</span>') + '</td></tr>';
+    }).join('');
+    h += card('c12', 'Evolução por empresa e canal', 'Últimos 12 meses, <b>em R$ mil</b>, sem imposto. Quanto mais forte o fundo, maior a venda daquela linha no mês.',
+      '<div class="tab-wrap"><table class="tab-evol"><colgroup><col class="ev-c1">' + ev.meses.map(function () { return '<col>'; }).join('') + '<col class="ev-cv"></colgroup><thead><tr><th>R$ mil</th>' + ev.meses.map(function (m, i) { var t = CALC.curtoMes(m).split('/'); return '<th>' + t[0] + '<small>/' + (t[1] || '') + '</small>' + (ev.aberto && i === nM - 1 ? '*' : '') + '</th>'; }).join('') + '<th class="ev-var">Últ. 3 meses<small>vs 3 anteriores</small></th></tr></thead><tbody>' +
+      corpoEv + '</tbody></table></div><p class="nota">' + (ev.aberto ? '* mês em andamento. ' : '') + 'Crescimento: soma dos 3 últimos meses fechados contra os 3 anteriores. Canal "Outros" = vendedores listados em <b>canal_outros</b> na aba Config (hoje: ' + esc(M.cfg.canal_outros == null ? 'Fernanda; Jackson' : M.cfg.canal_outros) + ').</p>');
     h += '</div>';
     el.innerHTML = h;
     el.querySelectorAll('tr.arv-pode').forEach(function (tr) { tr.onclick = function () { var id = tr.dataset.arv; if (estadoArv.abertos[id]) delete estadoArv.abertos[id]; else estadoArv.abertos[id] = 1; desenhar(); }; });
