@@ -495,6 +495,11 @@ table.grade-dia td.nome { padding-right: 8px; }
 /* título do quadro de faturamento (Visão geral): negrito e maior */
 .heroi .heroi-top .rot { font-size: 14px; font-weight: 800; color: var(--text-primary); margin-bottom: 10px; }
 
+/* cartões por canal (Visão geral): 4 lado a lado */
+.kpis.kp4c { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.pilha .kpis.kp4c { grid-template-columns: repeat(4, 1fr); }
+.pilha .kpis.kp4c .val { font-size: 18px; }
+
 </style>
 </head>
 <body>
@@ -725,6 +730,7 @@ var BASE = (function () {
     ['supervisor', 'Rodrigo', 'Nome do supervisor no painel. Vazio = não calcula'],
     ['supervisor_linhas', 'RODRIGO; RODRIGO · GELATOS', 'Linhas de venda do supervisor (picolé e sorvete dele): ficam fora da régua dos vendedores'],
     ['dividir_vendedor', 'RODRIGO: sorvete = RODRIGO · GELATOS / Representantes', 'Divide um vendedor pelo tipo de produto: NOME: tipo = Nome novo / Grupo'],
+    ['distribuidores', 'FOCO DISTRIBUIDORA; NATURAL MOSSORO DISTRIBUIDORA', 'Clientes que contam como "Distribuidores" (parte do nome do cliente, separe com ;). O resto da venda direta fica em "iFood e venda direta"'],
     ['canal_outros', 'FERNANDA; JACKSON', 'Vendedores que entram no canal "Outros" da aba Representatividade (separe com ;)'],
     ['supervisor_base', 'picole', 'Atingimento da equipe para a faixa do supervisor: picole  ou  picole+sorvete'],
     ['faixas_supervisor', '0=3/0,2/0,2; 85=4/1,05/1; 100=4,5/1,45/1,45', 'Supervisor: a partir de X% da equipe = % sorvete / % picolé / % representantes'],
@@ -1301,12 +1307,20 @@ var CALC = (function () {
     return out;
   }
   function dow(ym, d) { var p = ym.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, d)).getUTCDay(); }
+  /* cliente distribuidor (Config "distribuidores": parte do nome do cliente) */
+  function ehDistribuidor(M, i) {
+    var lista = M._dist || (M._dist = String(M.cfg.distribuidores == null ? 'FOCO DISTRIBUIDORA; NATURAL MOSSORO DISTRIBUIDORA' : M.cfg.distribuidores).split(';').map(function (x) { return S(x).trim(); }).filter(Boolean));
+    if (!lista.length) return false;
+    var c = i._distC; if (c == null) c = i._distC = S(String(i.cli || '') + ' | ' + String(i.cliK || ''));
+    return lista.some(function (d) { return c.indexOf(d) >= 0; });
+  }
   function linhasMes(M, ym, f) {
     var L = {}, campo = f.campo || 'valor';
     M.itens.forEach(function (i) {
       if (i.ym !== ym || (f.emp !== 'todas' && i.emp !== f.emp)) return;
-      var l = L[i.vend] || (L[i.vend] = { vend: i.vend, grupo: i.grupo, venda: 0, meta: null, dias: {}, JMJ: 0, JSM: 0 });
+      var l = L[i.vend] || (L[i.vend] = { vend: i.vend, grupo: i.grupo, venda: 0, meta: null, dias: {}, JMJ: 0, JSM: 0, dist: 0, distDias: {} });
       l.venda += i[campo]; l.dias[i.dia] = (l.dias[i.dia] || 0) + i[campo]; l[i.emp] += i[campo];
+      if (ehDistribuidor(M, i)) { l.dist += i[campo]; l.distDias[i.dia] = (l.distDias[i.dia] || 0) + i[campo]; }
     });
     if (f.emp === 'todas' && campo === 'valor') {
       var vistos = {};
@@ -1314,7 +1328,7 @@ var CALC = (function () {
       Object.keys(M.vendPorNome).forEach(function (n) {
         var m = metaVend(M, ym, n); if (!m) return;
         if (vistos[S(n)] && vistos[S(n)] !== n) n = vistos[S(n)]; vistos[S(n)] = n;
-        var l = L[n] || (L[n] = { vend: n, grupo: M.vendPorNome[n].grupo, venda: 0, meta: null, dias: {}, JMJ: 0, JSM: 0 });
+        var l = L[n] || (L[n] = { vend: n, grupo: M.vendPorNome[n].grupo, venda: 0, meta: null, dias: {}, JMJ: 0, JSM: 0, dist: 0, distDias: {} });
         l.meta = m;
       });
     }
@@ -1426,9 +1440,10 @@ var CALC = (function () {
     /* cartões por canal */
     /* "vendedores" = linhas fora de Outros canais que têm meta no mês; o resto vai para canais (igual à consultoria) */
     var grupoDe = function (l) { return l.grupo !== G3 && l.meta ? 'vend' : 'canais'; };
-    var canais = { vend: 0, canais: 0, vendAnt: 0, canaisAnt: 0 };
-    ls.forEach(function (l) { canais[grupoDe(l)] += l.venda; });
-    lsAnt.forEach(function (l) { canais[grupoDe(l) + 'Ant'] += ateDia(l.dias, corteAnt); });
+    /* canais: Distribuidores = clientes da chave "distribuidores"; iFood e venda direta = o resto (iFood, venda direta e Outros canais) */
+    var canais = { vend: 0, canais: 0, dist: 0, ifvd: 0, vendAnt: 0, canaisAnt: 0, distAnt: 0, ifvdAnt: 0 };
+    ls.forEach(function (l) { var g = grupoDe(l); canais[g] += l.venda; if (g === 'canais') { canais.dist += l.dist || 0; canais.ifvd += l.venda - (l.dist || 0); } });
+    lsAnt.forEach(function (l) { var g = grupoDe(l), t = ateDia(l.dias, corteAnt); canais[g + 'Ant'] += t; if (g === 'canais') { var dd = ateDia(l.distDias || {}, corteAnt); canais.distAnt += dd; canais.ifvdAnt += t - dd; } });
 
     /* semana a semana (mesmos dias nos dois meses) */
     var faixas = [[1, 7], [8, 14], [15, 21], [22, 28], [29, 31]];
@@ -1767,15 +1782,15 @@ var CALC = (function () {
   }
 
   /* ================= REPRESENTATIVIDADE ================= */
-  var CANAIS = ['Vendedores', 'Distribuidores e venda direta', 'iFood e delivery', 'Outros', 'Sem vendedor identificado'];
-  function canalDe(M, vend) {
+  var CANAIS = ['Vendedores', 'Distribuidores', 'iFood e venda direta', 'Outros', 'Sem vendedor identificado'];
+  function canalDe(M, vend, item) {
     var s = S(vend || '').trim();
     if (!s || /^(SEM VENDEDOR|DOC NAO ENCONTRADO|SEM CADASTRO)/.test(s)) return CANAIS[4];
-    if (/IFOOD|99 ?FOOD|DELIVERY/.test(s)) return CANAIS[2];
-    if (/VENDA DIRETA|DISTRIBUID|^JMJ\b|^JSM\b|RE TORRES/.test(s)) return CANAIS[1];
     var outros = String(M.cfg.canal_outros == null ? 'Fernanda; Jackson' : M.cfg.canal_outros).split(';').map(function (x) { return S(x).trim(); }).filter(Boolean);
-    if (outros.some(function (o) { return s === o || s.indexOf(o + ' ') === 0; })) return CANAIS[3];
-    return CANAIS[0];
+    var base = /IFOOD|99 ?FOOD|DELIVERY|VENDA DIRETA|DISTRIBUID|^JMJ\b|^JSM\b|RE TORRES/.test(s) ? CANAIS[2] : outros.some(function (o) { return s === o || s.indexOf(o + ' ') === 0; }) ? CANAIS[3] : CANAIS[0];
+    /* venda a um cliente distribuidor fora da carteira de um vendedor = Distribuidores */
+    if (item && base !== CANAIS[0] && ehDistribuidor(M, item)) return CANAIS[1];
+    return base;
   }
   function arvore(M, ym, f, comp) {
     var naEmp = function (i) { return !f.emp || f.emp === 'todas' || i.emp === f.emp; };
@@ -1784,7 +1799,7 @@ var CALC = (function () {
     if (!aberto) corte = 31;
     var ymC = comp === 'ano' ? (+ym.slice(0, 4) - 1) + ym.slice(4) : mesAnterior(ym, 1);
     var lim = mesAnterior(ult, 2), ativos = {}, cache = {};
-    var canal = function (v) { return cache[v] || (cache[v] = canalDe(M, v)); };
+    var canal = function (v, i) { var d = i && ehDistribuidor(M, i), k = v + (d ? '|D' : ''); return cache[k] || (cache[k] = canalDe(M, v, d ? i : null)); };
     M.itens.forEach(function (i) { if (i.ym >= lim && canal(i.vend) === CANAIS[0]) ativos[pessoaDe(i.vend)] = 1; });
     function no(id, nome, nivel) { return { id: id, nome: nome, nivel: nivel, v: 0, c: 0, un: 0, unC: 0, filhos: {} }; }
     var T = no('T', 'Faturamento total', 0), temC = false;
@@ -1793,7 +1808,7 @@ var CALC = (function () {
       if (!naEmp(i) || i.dia > corte) return;
       var k = i.ym === ym ? 'v' : i.ym === ymC ? 'c' : null; if (!k) return;
       if (k === 'c') temC = true;
-      var val = i.valor, ip = infoProd(i.prod), cn = canal(i.vend), uk = k === 'v' ? 'un' : 'unC';
+      var val = i.valor, ip = infoProd(i.prod), cn = canal(i.vend, i), uk = k === 'v' ? 'un' : 'unC';
       var e = filho(T, 'T|' + i.emp, NOME_EMP[i.emp], 1);
       var c = filho(e, e.id + '|' + cn, cn, 2), alvo = c;
       T[k] += val; e[k] += val; c[k] += val;
@@ -1816,7 +1831,7 @@ var CALC = (function () {
     var aberto = ym === M.meses[M.meses.length - 1], V = {}, cache = {};
     M.itens.forEach(function (i) {
       var ix = meses.indexOf(i.ym); if (ix < 0 || !naEmp(i)) return;
-      var cn = cache[i.vend] || (cache[i.vend] = canalDe(M, i.vend));
+      var dz = ehDistribuidor(M, i), ck = i.vend + (dz ? '|D' : ''), cn = cache[ck] || (cache[ck] = canalDe(M, i.vend, dz ? i : null));
       [i.emp, i.emp + '|' + cn, '*'].forEach(function (key) { (V[key] || (V[key] = meses.map(function () { return 0; })))[ix] += i.valor; });
     });
     var linhas = [];
@@ -2227,9 +2242,10 @@ var CALC = (function () {
 
     /* ---- canais ---- */
     var C = v.canais, tot = S.realizado || 1;
-    h += '<div class="kpis kp3">' +
+    h += '<div class="kpis kp4c">' +
       kpiC('Faturamento dos vendedores', C.vend, P(C.vend / tot * 100) + ' do total' + (S.meta ? ' · <b>' + P(C.vend / S.meta * 100) + '</b> da meta (' + R(S.meta) + ')' : ''), C.vendAnt) +
-      kpiC('Distribuidores, iFood e venda direta', C.canais, P(C.canais / tot * 100) + ' do total', C.canaisAnt) +
+      kpiC('Distribuidores', C.dist, P(C.dist / tot * 100) + ' do total', C.distAnt) +
+      kpiC('iFood e venda direta', C.ifvd, P(C.ifvd / tot * 100) + ' do total', C.ifvdAnt) +
       kpiC('Faturamento total', S.realizado, '100%' + (S.meta ? ' · <b>' + P(S.realizado / S.meta * 100) + '</b> da meta (' + R(S.meta) + ')' : ''), C.vendAnt + C.canaisAnt) + '</div>';
     function kpiC(rot, val, det, ant) { return '<div class="kpi centro"><div class="rot">' + rot + '</div><div class="val num">' + R(val) + '</div><div class="det">' + det + '</div><div class="det">' + (ant ? delta(val, ant) + ' vs ' + mAnt + ' até o dia ' + v.corteAnt : '') + '</div></div>'; }
 
@@ -2614,7 +2630,7 @@ var CALC = (function () {
     h += card('c12', 'Evolução por empresa e canal', 'Últimos 12 meses, em R$ mil sem imposto.',
       '<div class="tab-wrap"><table class="tab-cat tab-ev"><thead><tr><th>R$ sem imposto</th>' + ev.meses.map(function (m, i) { return '<th class="r">' + CALC.curtoMes(m) + (ev.aberto && i === ev.meses.length - 1 ? '*' : '') + '</th>'; }).join('') + '<th class="r">Últ. 3 vs 3 anteriores</th></tr></thead><tbody>' +
       ev.linhas.map(function (l) { return '<tr class="' + (l.forte ? 'forte' : '') + '"><td>' + (l.forte ? '' : '<span style="padding-left:14px"></span>') + esc(l.nome) + '</td>' + l.s.map(function (x) { return '<td class="r num">' + fk(x) + '</td>'; }).join('') + '<td class="r">' + pct1(l.var3, true) + '</td></tr>'; }).join('') +
-      '</tbody></table></div><p class="nota">' + (ev.aberto ? '* mês em andamento. ' : '') + 'Crescimento: soma dos 3 últimos meses fechados contra os 3 anteriores. Canal "Outros" = vendedores listados em <b>canal_outros</b> na aba Config (hoje: ' + esc(M.cfg.canal_outros == null ? 'Fernanda; Jackson' : M.cfg.canal_outros) + ').</p>');
+      '</tbody></table></div><p class="nota">' + (ev.aberto ? '* mês em andamento. ' : '') + 'Crescimento: soma dos 3 últimos meses fechados contra os 3 anteriores. Canal "Distribuidores" = clientes listados em <b>distribuidores</b> na aba Config (hoje: ' + esc(M.cfg.distribuidores == null ? 'FOCO DISTRIBUIDORA; NATURAL MOSSORO DISTRIBUIDORA' : M.cfg.distribuidores) + '); "iFood e venda direta" = iFood, 99 Food e demais notas lançadas em nome da empresa. Canal "Outros" = vendedores listados em <b>canal_outros</b> na aba Config (hoje: ' + esc(M.cfg.canal_outros == null ? 'Fernanda; Jackson' : M.cfg.canal_outros) + ').</p>');
     h += '</div>';
     el.innerHTML = h;
     el.querySelectorAll('tr.arv-pode').forEach(function (tr) { tr.onclick = function () { var id = tr.dataset.arv; if (estadoArv.abertos[id]) delete estadoArv.abertos[id]; else estadoArv.abertos[id] = 1; desenhar(); }; });
@@ -3686,7 +3702,7 @@ var CALC = (function () {
     var bat = v.ranking.filter(function (x) { return x.pct >= 100; }), comMeta = v.ranking.filter(function (x) { return x.meta; });
     leitura(s4, 8.75, 1.45, 4.0, 5.45, [bat.length + ' de ' + comMeta.length + ' vendedores bateram a meta' + (bat.length ? ': ' + bat.map(function (x) { return x.nome; }).join(', ') : ''),
       comMeta[0] ? 'Melhor atingimento: ' + comMeta.slice().sort(function (a, b) { return b.pct - a.pct; })[0].nome + ' (' + P(comMeta.slice().sort(function (a, b) { return b.pct - a.pct; })[0].pct, 1) + ')' : '',
-      'Vendedores com meta: ' + Rr(v.canais.vend) + ' · outros canais: ' + Rr(v.canais.canais),
+      'Vendedores com meta: ' + Rr(v.canais.vend) + ' · distribuidores: ' + Rr(v.canais.dist) + ' · iFood e venda direta: ' + Rr(v.canais.ifvd),
       comMeta.filter(function (x) { return x.pct < 85; }).length ? 'Abaixo de 85%: ' + comMeta.filter(function (x) { return x.pct < 85; }).map(function (x) { return x.nome; }).join(', ') : 'Ninguém abaixo de 85% da meta'].filter(Boolean));
 
     /* 5. desempenho diário */
