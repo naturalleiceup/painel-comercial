@@ -2208,7 +2208,7 @@ var CALC = (function () {
   }
 
   /* ================= VISÃO GERAL ================= */
-  var NOME_GRUPO = { 'Vendedores da casa': 'Grupo 1 — Vendedores da Casa', 'Representantes': 'Grupo 2 — Representantes / Food Service', 'Outros canais': 'Outros Canais' };
+  var NOME_GRUPO = { 'Vendedores da casa': 'Grupo 1 — Vendedores', 'Representantes': 'Grupo 2 — Representantes / Food Service', 'Outros canais': 'Outros Canais' };
   var DIA_SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   var DIA_PL = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
   function corStatus(pct) { return pct == null ? cssVar('--meter-bg') : pct >= 100 ? cssVar('--good') : pct >= 80 ? cssVar('--warning') : cssVar('--critical'); }
@@ -2281,7 +2281,7 @@ var CALC = (function () {
 
     /* ---- roscas ---- */
     h += card('c6', 'Faturamento por empresa', 'Naturalle (JMJ) x Selecto (JSM) no mês e no filtro selecionados.', '<div class="graf"><canvas id="gEmp"></canvas></div>', legEmp);
-    h += card('c6', 'Faturamento por grupo', 'Grupo 1 (casa) x Grupo 2 (representantes) x Outros canais, no mês selecionado.', '<div class="graf"><canvas id="gGrupoPizza"></canvas></div>',
+    h += card('c6', 'Faturamento por grupo', 'Grupo 1 (vendedores) x Grupo 2 (representantes) x Outros canais, no mês selecionado.', '<div class="graf"><canvas id="gGrupoPizza"></canvas></div>',
       '<div class="legenda">' + CALC.GRUPOS.map(function (g, i) { return '<span><i class="dot" style="background:var(--c-g' + (i + 1) + ')"></i>' + NOME_GRUPO[g] + '</span>'; }).join('') + '</div>');
 
     h += '<section class="card c12"><h2>Como ler este painel</h2><ul class="como">' +
@@ -2358,7 +2358,7 @@ var CALC = (function () {
     novoGrafico('gYoy', { type: 'bar', data: { labels: v.yoy.map(function (y) { return CALC.curtoMes(y.ym); }), datasets: [{ label: 'Faturamento', data: v.yoy.map(function (y) { return y.venda; }), backgroundColor: corBarras(v.yoy), borderRadius: 4, maxBarThickness: 64 }] }, options: oy, plugins: [rotulosBarra] });
     if (v.mom) novoGrafico('gMom', { type: 'bar', data: { labels: [CALC.curtoMes(v.mom.ym), CALC.curtoMes(v.ym)], datasets: [{ label: 'Faturamento', data: [v.mom.venda, S.realizado], backgroundColor: [cssVar('--c-meta'), cssVar('--c-total')], borderRadius: 4, maxBarThickness: 64 }] }, options: baseChartRotulo(), plugins: [rotulosBarra] });
     /* grupos */
-    var gs = v.grupos.concat([v.totalG]), CURTO = { 'Vendedores da casa': ['Grupo 1', 'Casa'], 'Representantes': ['Grupo 2', 'Representantes'], 'Outros canais': ['Outros', 'canais'], 'Total': ['Total', ''] }, labelsG = gs.map(function (g) { return CURTO[g.grupo]; });
+    var gs = v.grupos.concat([v.totalG]), CURTO = { 'Vendedores da casa': ['Grupo 1', 'Vendedores'], 'Representantes': ['Grupo 2', 'Representantes'], 'Outros canais': ['Outros', 'canais'], 'Total': ['Total', ''] }, labelsG = gs.map(function (g) { return CURTO[g.grupo]; });
     var og = baseChart(); og.scales.x.ticks.autoSkip = false; og.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + R(c.parsed.y); } };
     novoGrafico('gGrupos', { type: 'bar', data: { labels: labelsG, datasets: [
       { label: 'Meta', data: gs.map(function (g) { return g.meta || null; }), backgroundColor: cssVar('--c-meta'), borderRadius: 4, maxBarThickness: 36 },
