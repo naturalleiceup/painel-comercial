@@ -7,20 +7,24 @@
 <title>Painel Comercial</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Nunito:wght@500;600;700;800;900&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
 <style>
 :root {
   color-scheme: light;
-  --bg: #f6f4f1; --surface-1: #ffffff; --surface-2: #faf8f6; --line: #e8e4df; --grid: #eeebe7;
-  --text-primary: #1d1b19; --text-secondary: #6b655e; --text-faint: #9a938b;
+  /* paleta do painel da consultoria (cores, linhas e grade) */
+  --bg: #FBF7F1; --surface-1: #ffffff; --surface-2: #FBF7F1; --line: #EAE0D2; --grid: #F2EBDE;
+  --text-primary: #2E2420; --text-secondary: #7A6A62; --text-faint: #9a8d84;
   --accent: #3b2a20; --accent-ink: #ffffff;
-  --c-jmj: #f47230; --c-jsm: #257de0; --c-total: #3b2a20; --c-meta: #9a938b; --c-proj: #6b655e;
-  --good: #0aac23; --good-ink: #0b6b1c; --warning: #fbb315; --warning-ink: #8a5a00; --critical: #dc3c3d; --critical-ink: #b02a2b;
-  --meter-bg: #efebe6; --shadow: 0 1px 2px rgba(40, 30, 20, .06), 0 4px 16px rgba(40, 30, 20, .04);
-  --c-g1: #00b894; --c-g2: #6a4ce2; --c-g3: #f2a600;
+  --c-jmj: #C97A2C; --c-jsm: #8C6469; --c-total: #C97A2C; --c-meta: #E7D6D8; --c-proj: #C98A26;
+  --c-total-ink: #A15F1D; --c-meta-ink: #6E4C50; --c-orange-l: #F3D9B8; --c-mauve: #8C6469; --c-tooltip: #2E2420; --neutral: #C9BEB3;
+  --good: #3F7D52; --good-ink: #3F7D52; --warning: #C98A26; --warning-ink: #8a5a1a; --critical: #B0492F; --critical-ink: #B0492F;
+  --meter-bg: #F1E7DA; --shadow: 0 1px 2px rgba(46, 36, 32, .05), 0 6px 20px rgba(46, 36, 32, .06);
+  --c-g1: #C97A2C; --c-g2: #8C6469; --c-g3: #C98A26;
   --radius: 14px;
-  --topo-bg: rgba(246, 244, 241, .92); --hero-sub: rgba(255, 255, 255, .75);
+  --topo-bg: rgba(251, 247, 241, .92); --hero-sub: rgba(255, 255, 255, .75);
   --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-dados: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-titulo: "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -28,9 +32,10 @@
     --bg: #121110; --surface-1: #191919; --surface-2: #1f1e1d; --line: #2c2a28; --grid: #2a2826;
     --text-primary: #efefef; --text-secondary: #a8a29b; --text-faint: #7a746d;
     --accent: #e9ded4; --accent-ink: #191919;
-    --c-jmj: #e76624; --c-jsm: #338ced; --c-total: #e9ded4; --c-meta: #7a746d; --c-proj: #a8a29b;
+    --c-jmj: #d98b3d; --c-jsm: #a77c81; --c-total: #d98b3d; --c-meta: #5b4a4c; --c-proj: #d39a3a;
     --good-ink: #3fd25a; --warning-ink: #fbb315; --critical-ink: #f07a7b; --meter-bg: #2a2826;
-    --c-g1: #00a888; --c-g2: #9887ef; --c-g3: #d28e05;
+    --c-g1: #d98b3d; --c-g2: #a77c81; --c-g3: #d39a3a;
+    --c-total-ink: #e3a35f; --c-meta-ink: #d9bfc3; --c-orange-l: #5a3d22; --c-mauve: #a77c81; --c-tooltip: #2E2420; --neutral: #6e655e;
     --shadow: none;
     --topo-bg: rgba(18, 17, 16, .92); --hero-sub: rgba(25, 25, 25, .75);
   }
@@ -470,27 +475,7 @@ body.exportando .graf canvas { image-rendering: auto; }
 /* grupos, vendedores e produtos sempre na linha de baixo */
 .filtros .linha-filtros { flex-basis: 100%; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
-/* tabela "Evolução por empresa e canal": fonte maior, espaçamento menor */
-table.tab-cat.tab-ev { font-size: 15px; }
-table.tab-cat.tab-ev th { font-size: 12.5px; }
-table.tab-cat.tab-ev td, table.tab-cat.tab-ev th { padding: 7px 5px; }
-table.tab-cat.tab-ev th:nth-last-child(-n+2) { min-width: 0; }
-table.tab-cat.tab-ev td:first-child, table.tab-cat.tab-ev th:first-child { padding-left: 4px; }
 
-/* todas as tabelas: fonte maior e menos espaço em branco (mesmo ajuste da tabela de evolução) */
-table { font-size: 15px; }
-th { font-size: 12.5px; padding: 6px 6px; white-space: normal; vertical-align: bottom; }
-td { padding: 6px 6px; }
-td .mini { font-size: 13px; }
-.grupo-row td { font-size: 12.5px; padding: 5px 6px; }
-td.mini-lista { font-size: 13.5px; }
-table.tab-cat { font-size: 15px; }
-table.tab-cat td, table.tab-cat th { padding: 6px 4px; }
-table.tab-cat tbody td:first-child { white-space: normal; min-width: 120px; }
-table.tab-cat th:nth-last-child(-n+2) { min-width: 0; }
-table.grade-dia { font-size: 13.5px; }
-table.grade-dia th, table.grade-dia td { padding: 4px 2px; }
-table.grade-dia td.nome { padding-right: 8px; }
 
 /* título do quadro de faturamento (Visão geral): negrito e maior */
 .heroi .heroi-top .rot { font-size: 14px; font-weight: 800; color: var(--text-primary); margin-bottom: 10px; }
@@ -499,6 +484,28 @@ table.grade-dia td.nome { padding-right: 8px; }
 .kpis.kp4c { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .pilha .kpis.kp4c { grid-template-columns: repeat(4, 1fr); }
 .pilha .kpis.kp4c .val { font-size: 18px; }
+
+/* ===== gráficos e tabelas no padrão do painel da consultoria (fontes, tamanhos, linhas) ===== */
+.card h2 { font: 800 17px/1.2 var(--font-titulo); letter-spacing: -.01em; color: #6E3F12; }
+.card .desc { font-size: 12px; color: var(--text-secondary); }
+@media (prefers-color-scheme: dark) { .card h2 { color: #f0c79a; } }
+table { font-family: var(--font-dados); font-size: 13px; }
+th { font-size: 11px; letter-spacing: .03em; text-transform: uppercase; color: var(--text-secondary); font-weight: 700; padding: 7px 10px; border-bottom: 2px solid var(--line); white-space: normal; vertical-align: bottom; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--grid); }
+tr:last-child td { border-bottom: 0; }
+td .mini { font-size: 11.5px; }
+.grupo-row td { font-size: 11px; padding: 6px 10px; }
+table.tab-cat { font-size: 13px; }
+table.tab-cat td, table.tab-cat th { white-space: nowrap; padding: 7px 5px; }
+table.tab-cat th { white-space: normal; }
+table.tab-cat tbody td:first-child { white-space: normal; min-width: 120px; }
+table.tab-cat th:nth-last-child(-n+2) { min-width: 0; }
+table.grade-dia { font-size: 12px; }
+table.grade-dia th, table.grade-dia td { padding: 6px 7px; border-bottom: 1px solid var(--line); }
+table.grade-dia thead th { font-size: 11px; background: var(--bg); }
+table.arv tr.arv-n1 td { background: #FFF9F1; }
+@media (prefers-color-scheme: dark) { table.arv tr.arv-n1 td { background: var(--surface-2); } }
+table.dias-sem td { border: 0; padding: 4px 6px; }
 
 </style>
 </head>
@@ -1935,8 +1942,9 @@ var CALC = (function () {
     if (Math.abs(v) >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mil';
     return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
   }
-  function compactoEixo(c) { /* rótulos dos eixos dos gráficos, sem casa decimal */
+  function compactoEixo(c) { /* rótulos dos eixos, como no painel da consultoria: R$320k */
     var v = (c || 0) / 100;
+    if (Math.abs(v) >= 1e3) return 'R$' + (v / 1e3).toFixed(0) + 'k';
     if (Math.abs(v) >= 1e6) return 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
     if (Math.abs(v) >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
     return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
@@ -2199,29 +2207,32 @@ var CALC = (function () {
 
   /* ================= gráficos ================= */
   function baseChart() {
-    var txt = cssVar('--text-secondary'), grid = cssVar('--grid');
-    Chart.defaults.font.family = cssVar('--font') || 'system-ui';
-    Chart.defaults.font.size = 12;
+    /* mesmo padrão dos gráficos da consultoria: Nunito 600, eixos 11 px, grade #F2EBDE, dica escura */
+    var txt = cssVar('--text-secondary'), grid = cssVar('--grid'), ink = cssVar('--text-primary');
+    Chart.defaults.font.family = cssVar('--font-dados') || 'system-ui';
+    Chart.defaults.font.weight = '600';
+    Chart.defaults.font.size = 11;
     Chart.defaults.color = txt;
+    Chart.defaults.elements.bar.borderRadius = 6;
     return {
       responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: { display: false },
-        tooltip: { backgroundColor: cssVar('--surface-1'), titleColor: cssVar('--text-primary'), bodyColor: cssVar('--text-primary'), borderColor: cssVar('--line'), borderWidth: 1, padding: 10, boxPadding: 4, usePointStyle: true,
+        tooltip: { backgroundColor: cssVar('--c-tooltip') || '#2E2420', titleColor: '#fff', bodyColor: '#fff', borderWidth: 0, padding: 10, cornerRadius: 8, boxPadding: 4, usePointStyle: true,
           callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + (c.parsed.y == null && c.parsed.x != null && c.chart.options.indexAxis === 'y' ? R(c.parsed.x) : R(c.parsed.y != null && c.chart.options.indexAxis !== 'y' ? c.parsed.y : c.parsed.x)); } } },
       },
       scales: {
-        x: { grid: { display: false }, border: { color: grid }, ticks: { maxRotation: 0, autoSkipPadding: 10 } },
-        y: { grid: { color: grid }, border: { display: false }, ticks: { callback: function (v) { return compactoEixo(v); }, maxTicksLimit: 6 }, beginAtZero: true },
+        x: { grid: { display: false }, border: { color: grid }, ticks: { maxRotation: 0, autoSkipPadding: 10, color: ink, font: { size: 12, weight: '600' } } },
+        y: { grid: { color: grid }, border: { display: false }, ticks: { color: txt, font: { size: 11 }, callback: function (v) { return compactoEixo(v); }, maxTicksLimit: 6 }, beginAtZero: true },
       },
     };
   }
   function novoGrafico(id, cfg) { var el = document.getElementById(id); if (!el || !window.Chart) return; graficos.push(new Chart(el, cfg)); }
   function barrasEmp(dsJMJ, dsJSM) {
     var ds = [];
-    if (estado.emp !== 'JSM') ds.push({ label: 'Naturalle', data: dsJMJ, backgroundColor: cssVar('--c-jmj'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 26, borderColor: cssVar('--surface-1'), borderWidth: { top: 2 } });
-    if (estado.emp !== 'JMJ') ds.push({ label: 'Selecto', data: dsJSM, backgroundColor: cssVar('--c-jsm'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 26, borderColor: cssVar('--surface-1'), borderWidth: { top: 2 } });
+    if (estado.emp !== 'JSM') ds.push({ label: 'Naturalle', data: dsJMJ, backgroundColor: cssVar('--c-jmj'), borderRadius: 6, borderSkipped: 'start', maxBarThickness: 26, borderColor: '#fff', borderWidth: { top: 2 } });
+    if (estado.emp !== 'JMJ') ds.push({ label: 'Selecto', data: dsJSM, backgroundColor: cssVar('--c-jsm'), borderRadius: 6, borderSkipped: 'start', maxBarThickness: 26, borderColor: '#fff', borderWidth: { top: 2 } });
     return ds;
   }
 
@@ -2229,7 +2240,7 @@ var CALC = (function () {
   var NOME_GRUPO = { 'Vendedores da casa': 'Grupo 1 — Vendedores', 'Representantes': 'Grupo 2 — Representantes / Food Service', 'Outros canais': 'Outros Canais' };
   var DIA_SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   var DIA_PL = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
-  function corStatus(pct) { return pct == null ? cssVar('--meter-bg') : pct >= 100 ? cssVar('--good') : pct >= 80 ? cssVar('--warning') : cssVar('--critical'); }
+  function corStatus(pct) { return pct == null ? cssVar('--neutral') : pct >= 100 ? cssVar('--good') : pct >= 85 ? cssVar('--warning') : cssVar('--critical'); }
   function vGeral(el) {
     var M = estado.M, ym = estado.ym;
     var v = CALC.visao(M, ym, { emp: estado.emp, grupo: estado.grupo, vend: estado.vend, campo: estado.campo });
@@ -2282,7 +2293,7 @@ var CALC = (function () {
     /* ---- ranking ---- */
     h += card('c12', 'Ranking de vendedores · mês', 'Faturamento do mês. A cor mostra o atingimento da meta individual.',
       v.ranking.length ? '<div class="graf" style="height:' + Math.max(260, v.ranking.length * 26 + 40) + 'px"><canvas id="gRank"></canvas></div>' : vazio('Sem vendas neste filtro.'),
-      '<div class="legenda"><span><i class="dot" style="background:var(--good)"></i>≥ 100%</span><span><i class="dot" style="background:var(--warning)"></i>80 a 99%</span><span><i class="dot" style="background:var(--critical)"></i>&lt; 80%</span><span><i class="dot" style="background:var(--meter-bg);border:1px solid var(--line)"></i>sem meta</span></div>');
+      '<div class="legenda"><span><i class="dot" style="background:var(--good)"></i>≥ 100%</span><span><i class="dot" style="background:var(--warning)"></i>85 a 99%</span><span><i class="dot" style="background:var(--critical)"></i>&lt; 85%</span><span><i class="dot" style="background:var(--neutral)"></i>sem meta</span></div>');
 
     /* ---- desempenho diário ---- */
     if (v.diario.length) {
@@ -2296,7 +2307,7 @@ var CALC = (function () {
 
     /* ---- evolução mensal ---- */
     h += card('c12', 'Evolução mensal · ' + v.evol.map(function (e) { return e.ano; }).join(', '), 'Faturamento total por mês, ano sobre ano. O ano do mês selecionado aparece em destaque.', '<div class="graf"><canvas id="gEvol"></canvas></div>',
-      '<div class="legenda">' + v.evol.map(function (e, i) { return '<span><i class="ln" style="background:' + corAno(i, v.evol.length) + ';height:' + (e.ano === ym.slice(0, 4) ? 3 : 2) + 'px"></i>' + e.ano + '</span>'; }).join('') + '</div>');
+      '<div class="legenda">' + v.evol.map(function (e, i) { return '<span><i class="ln" style="background:' + corDoAno(+e.ano) + ';height:' + (e.ano === ym.slice(0, 4) ? 3 : 2) + 'px"></i>' + e.ano + '</span>'; }).join('') + '</div>');
 
     /* ---- roscas ---- */
     h += card('c6', 'Faturamento por empresa', 'Naturalle (JMJ) x Selecto (JSM) no mês e no filtro selecionados.', '<div class="graf"><canvas id="gEmp"></canvas></div>', legEmp);
@@ -2358,67 +2369,69 @@ var CALC = (function () {
     return h;
   }
   function mini(rot, val, det) { return '<div class="mini-kpi"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
+  /* cor fixa por ano, como no painel da consultoria: 2024 malva, 2025 âmbar, 2026 laranja, 2027 verde, 2028 tijolo */
+  function corDoAno(ano) { var pal = ['#8C6469', '#C98A26', '#C97A2C', '#3F7D52', '#B0492F']; return pal[(((ano - 2024) % 5) + 5) % 5]; }
   function corAno(i, n) { var c = ['#c8b6a6', '#9a7b63', cssVar('--c-total')]; return c[c.length - n + i] || c[i]; }
 
   function desenharGeral(v) {
     var S = v.S, txt = cssVar('--text-secondary');
     /* acumulado por semana */
-    var o = baseChart();
+    var o = baseChart(); o.scales.x.ticks.color = txt; o.scales.x.ticks.font = { size: 11 }; o.layout = { padding: { top: 28, right: 56 } };
     o.plugins.tooltip.callbacks = { label: function (c) { return c.parsed.y == null ? null : ' ' + c.dataset.label + ': ' + R(c.parsed.y); } };
     o.plugins.tooltip.filter = function (i) { return i.parsed.y != null; };
     novoGrafico('gHeroi', { type: 'line', data: { labels: v.heroi.labels, datasets: [
-      { label: 'Meta acumulada', data: v.heroi.meta, borderColor: cssVar('--c-meta'), backgroundColor: cssVar('--meter-bg'), fill: 'origin', borderWidth: 1, pointRadius: 0, tension: 0, hidden: !S.meta, order: 3 },
-      { label: 'Realizado', data: v.heroi.real, borderColor: cssVar('--c-total'), backgroundColor: cssVar('--c-total'), borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6, tension: 0, order: 1 },
-      { label: 'Projeção', data: v.heroi.proj, borderColor: cssVar('--c-proj'), borderDash: [6, 4], borderWidth: 2, pointRadius: 3, tension: 0, hidden: !v.aberto, order: 2 },
+      { label: 'Meta acumulada', data: v.heroi.meta, borderColor: cssVar('--c-meta'), backgroundColor: 'rgba(140,100,105,.10)', fill: 'origin', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, tension: 0.05, hidden: !S.meta, order: 3 },
+      { label: 'Realizado', data: v.heroi.real, borderColor: cssVar('--c-total'), backgroundColor: cssVar('--c-total'), pointBackgroundColor: cssVar('--c-total'), borderWidth: 3, pointRadius: 2, pointHoverRadius: 5, tension: 0.15, order: 1 },
+      { label: 'Projeção', data: v.heroi.proj, borderColor: cssVar('--c-proj'), borderDash: [6, 4], borderWidth: 2, pointRadius: 0, tension: 0.15, hidden: !v.aberto, order: 2 },
     ] }, options: Object.assign(o, { plugins: Object.assign(o.plugins, { filler: { drawTime: 'beforeDatasetsDraw' } }) }), plugins: [rotulosLinha] });
     /* ano a ano / mês a mês */
     var oy = baseChart(); oy.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.y); } };
-    var corBarras = function (arr) { return arr.map(function (x, i) { return i === arr.length - 1 ? cssVar('--c-total') : cssVar('--c-meta'); }); };
-    novoGrafico('gYoy', { type: 'bar', data: { labels: v.yoy.map(function (y) { return CALC.curtoMes(y.ym); }), datasets: [{ label: 'Faturamento', data: v.yoy.map(function (y) { return y.venda; }), backgroundColor: corBarras(v.yoy), borderRadius: 4, maxBarThickness: 64 }] }, options: oy, plugins: [rotulosBarra] });
-    if (v.mom) novoGrafico('gMom', { type: 'bar', data: { labels: [CALC.curtoMes(v.mom.ym), CALC.curtoMes(v.ym)], datasets: [{ label: 'Faturamento', data: [v.mom.venda, S.realizado], backgroundColor: [cssVar('--c-meta'), cssVar('--c-total')], borderRadius: 4, maxBarThickness: 64 }] }, options: baseChartRotulo(), plugins: [rotulosBarra] });
+    var corBarras = function (arr) { return arr.map(function (x) { return corDoAno(+x.ym.slice(0, 4)); }); };
+    novoGrafico('gYoy', { type: 'bar', data: { labels: v.yoy.map(function (y) { return CALC.curtoMes(y.ym); }), datasets: [{ label: 'Faturamento', data: v.yoy.map(function (y) { return y.venda; }), backgroundColor: corBarras(v.yoy), borderRadius: 6, maxBarThickness: 52 }] }, options: Object.assign(oy, { layout: { padding: { top: 22 } } }), plugins: [rotulosBarra] });
+    if (v.mom) novoGrafico('gMom', { type: 'bar', data: { labels: [CALC.curtoMes(v.mom.ym), CALC.curtoMes(v.ym)], datasets: [{ label: 'Faturamento', data: [v.mom.venda, S.realizado], backgroundColor: [cssVar('--c-meta'), cssVar('--c-total')], borderRadius: 6, maxBarThickness: 52 }] }, options: Object.assign(baseChartRotulo(), { layout: { padding: { top: 22 } } }), plugins: [rotulosBarra] });
     /* grupos */
     var gs = v.grupos.concat([v.totalG]), CURTO = { 'Vendedores da casa': ['Grupo 1', 'Vendedores'], 'Representantes': ['Grupo 2', 'Representantes'], 'Outros canais': ['Outros', 'canais'], 'Total': ['Total', ''] }, labelsG = gs.map(function (g) { return CURTO[g.grupo]; });
     var og = baseChart(); og.scales.x.ticks.autoSkip = false; og.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + R(c.parsed.y); } };
     novoGrafico('gGrupos', { type: 'bar', data: { labels: labelsG, datasets: [
-      { label: 'Meta', data: gs.map(function (g) { return g.meta || null; }), backgroundColor: cssVar('--c-meta'), borderRadius: 4, maxBarThickness: 36 },
-      { label: 'Realizado (com meta)', data: gs.map(function (g) { return g.meta ? g.comMeta : null; }), backgroundColor: cssVar('--c-total'), borderRadius: 4, maxBarThickness: 36 }] }, options: Object.assign(og, { layout: { padding: { top: 20 } } }), plugins: [rotulosK] });
+      { label: 'Meta', data: gs.map(function (g) { return g.meta || null; }), backgroundColor: cssVar('--c-meta'), borderRadius: 6, maxBarThickness: 46, corRotulo: cssVar('--c-meta-ink') },
+      { label: 'Realizado (com meta)', data: gs.map(function (g) { return g.meta ? g.comMeta : null; }), backgroundColor: cssVar('--c-total'), borderRadius: 6, maxBarThickness: 46, corRotulo: cssVar('--c-total-ink') }] }, options: Object.assign(og, { layout: { padding: { top: 22 } } }), plugins: [rotulosK] });
     var oa = baseChart(); oa.scales.x.ticks.autoSkip = false; oa.scales.y.ticks.callback = function (x) { return x + '%'; }; oa.plugins.tooltip.callbacks = { label: function (c) { return ' ' + P(c.parsed.y, 1) + ' da meta'; } };
-    oa.scales.y.suggestedMax = 110;
-    novoGrafico('gAting', { type: 'bar', data: { labels: labelsG, datasets: [{ label: 'Atingimento', data: gs.map(function (g) { return g.pct; }), backgroundColor: gs.map(function (g) { return corStatus(g.pct); }), borderRadius: 4, maxBarThickness: 48 }] }, options: oa, plugins: [linha100, rotulosPct] });
+    oa.scales.y.suggestedMax = Math.max(120, Math.max.apply(null, gs.map(function (g) { return g.pct || 0; })));
+    novoGrafico('gAting', { type: 'bar', data: { labels: labelsG, datasets: [{ label: 'Atingimento', data: gs.map(function (g) { return g.pct; }), backgroundColor: gs.map(function (g) { return corStatus(g.pct); }), borderRadius: 6, maxBarThickness: 46 }] }, options: Object.assign(oa, { layout: { padding: { top: 22 } } }), plugins: [linha100, rotulosPct] });
     /* ranking */
     if (v.ranking.length) {
       var orr = baseChart(); orr.indexAxis = 'y';
-      orr.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { callback: function (x) { return compactoEixo(x); }, maxTicksLimit: 6 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false } } };
+      orr.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { color: cssVar('--text-secondary'), font: { size: 11 }, callback: function (x) { return compactoEixo(x); }, maxTicksLimit: 6 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false, color: cssVar('--text-primary'), font: { size: 12, weight: '600' } } } };
       orr.interaction = { mode: 'nearest', axis: 'y', intersect: false };
       orr.plugins.tooltip.callbacks = { label: function (c) { var x = v.ranking[c.dataIndex]; return ' ' + R(x.venda) + (x.meta ? ' · ' + P(x.pct) + ' da meta de ' + R(x.meta) : ' · sem meta'); } };
       orr.layout = { padding: { right: 110 } };
-      novoGrafico('gRank', { type: 'bar', data: { labels: v.ranking.map(function (x) { return x.nome; }), datasets: [{ label: 'Faturamento', data: v.ranking.map(function (x) { return x.venda; }), backgroundColor: v.ranking.map(function (x) { return corStatus(x.pct); }), borderRadius: 4, maxBarThickness: 18 }] }, options: orr, plugins: [{ id: 'rotRank', afterDatasetsDraw: function (ch) {
-        var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '600 11px ' + (cssVar('--font') || 'sans-serif'); ctx.textBaseline = 'middle';
-        ch.getDatasetMeta(0).data.forEach(function (b, i) { var x = v.ranking[i]; ctx.fillText(compactoBRL(x.venda) + (x.pct != null ? ' (' + P(x.pct) + ')' : ''), b.x + 6, b.y); }); ctx.restore(); } }] });
+      novoGrafico('gRank', { type: 'bar', data: { labels: v.ranking.map(function (x) { return x.nome; }), datasets: [{ label: 'Faturamento', data: v.ranking.map(function (x) { return x.venda; }), backgroundColor: v.ranking.map(function (x) { return corStatus(x.pct); }), borderRadius: 6, maxBarThickness: 26 }] }, options: orr, plugins: [{ id: 'rotRank', afterDatasetsDraw: function (ch) {
+        var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textBaseline = 'middle';
+        ch.getDatasetMeta(0).data.forEach(function (b, i) { var x = v.ranking[i]; ctx.fillText(R(x.venda) + (x.pct != null ? '  (' + P(x.pct) + ')' : ''), b.x + 6, b.y); }); ctx.restore(); } }] });
     }
     /* evolução */
-    var oe = baseChart(); oe.plugins.tooltip.callbacks = { label: function (c) { return c.parsed.y == null ? null : ' ' + c.dataset.label + ': ' + R(c.parsed.y); } };
+    var oe = baseChart(); oe.scales.x.ticks.color = txt; oe.scales.x.ticks.font = { size: 11 }; oe.layout = { padding: { top: 18 } }; oe.plugins.tooltip.callbacks = { label: function (c) { return c.parsed.y == null ? null : ' ' + c.dataset.label + ': ' + R(c.parsed.y); } };
     novoGrafico('gEvol', { type: 'line', data: { labels: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], datasets: v.evol.map(function (e, i) {
-      var atual = e.ano === v.ym.slice(0, 4); return { label: e.ano, data: e.valores, borderColor: corAno(i, v.evol.length), backgroundColor: corAno(i, v.evol.length), borderWidth: atual ? 3 : 2, borderDash: atual ? [] : [4, 3], pointRadius: atual ? 3 : 2, tension: 0.25, spanGaps: false };
+      var atual = e.ano === v.ym.slice(0, 4); var cor = corDoAno(+e.ano); return { label: e.ano, data: e.valores, borderColor: cor, backgroundColor: cor, pointBackgroundColor: cor, borderWidth: atual ? 3.5 : 2, borderDash: atual ? [] : [5, 4], pointRadius: atual ? 3 : 2.5, tension: 0.15, spanGaps: false };
     }) }, options: oe });
     /* roscas */
-    var od = { responsive: true, maintainAspectRatio: false, cutout: '58%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var t = c.dataset.data.reduce(function (a, b) { return a + b; }, 0); return ' ' + c.label + ': ' + R(c.parsed) + ' (' + P(t ? c.parsed / t * 100 : 0) + ')'; } } } } };
-    novoGrafico('gEmp', { type: 'doughnut', data: { labels: ['Naturalle', 'Selecto'], datasets: [{ data: [v.porEmp.JMJ, v.porEmp.JSM], backgroundColor: [cssVar('--c-jmj'), cssVar('--c-jsm')], borderColor: cssVar('--surface-1'), borderWidth: 2 }] }, options: od, plugins: [rotulosRosca] });
-    novoGrafico('gGrupoPizza', { type: 'doughnut', data: { labels: CALC.GRUPOS.map(function (g) { return NOME_GRUPO[g]; }), datasets: [{ data: v.grupos.map(function (g) { return g.venda; }), backgroundColor: [cssVar('--c-g1'), cssVar('--c-g2'), cssVar('--c-g3')], borderColor: cssVar('--surface-1'), borderWidth: 2 }] }, options: od, plugins: [rotulosRosca] });
+    var od = { responsive: true, maintainAspectRatio: false, cutout: '58%', plugins: { legend: { display: false }, tooltip: { backgroundColor: cssVar('--c-tooltip') || '#2E2420', padding: 10, cornerRadius: 8, callbacks: { label: function (c) { var t = c.dataset.data.reduce(function (a, b) { return a + b; }, 0); return ' ' + c.label + ': ' + R(c.parsed) + ' (' + P(t ? c.parsed / t * 100 : 0) + ')'; } } } } };
+    novoGrafico('gEmp', { type: 'doughnut', data: { labels: ['Naturalle', 'Selecto'], datasets: [{ data: [v.porEmp.JMJ, v.porEmp.JSM], backgroundColor: [cssVar('--c-jmj'), cssVar('--c-jsm')], borderColor: '#fff', borderWidth: 2 }] }, options: od, plugins: [rotulosRosca] });
+    novoGrafico('gGrupoPizza', { type: 'doughnut', data: { labels: CALC.GRUPOS.map(function (g) { return NOME_GRUPO[g]; }), datasets: [{ data: v.grupos.map(function (g) { return g.venda; }), backgroundColor: [cssVar('--c-g1'), cssVar('--c-g2'), cssVar('--c-g3')], borderColor: '#fff', borderWidth: 2 }] }, options: od, plugins: [rotulosRosca] });
   }
   function baseChartRotulo() { var o = baseChart(); o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.y); } }; return o; }
-  var rotulosBarra = { id: 'rotulosBarra', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '700 11px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center';
+  var rotulosBarra = { id: 'rotulosBarra', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center';
     ch.getDatasetMeta(0).data.forEach(function (b, i) { var val = ch.data.datasets[0].data[i]; if (val != null) ctx.fillText(R(val), b.x, b.y - 6); }); ctx.restore(); } };
   /* valor resumido no topo de cada coluna, em todas as séries (ex.: R$ 320 K) */
-  var rotulosK = { id: 'rotulosK', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '700 11.5px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center';
-    ch.data.datasets.forEach(function (ds, di) { var m = ch.getDatasetMeta(di); if (m.hidden) return; m.data.forEach(function (b, i) { var val = ds.data[i]; if (val == null || !val) return; ctx.fillText('R$ ' + Math.round(val / 100000).toLocaleString('pt-BR') + ' K', b.x, b.y - 6); }); }); ctx.restore(); } };
-  var rotulosLinha = { id: 'rotulosLinha', afterDatasetsDraw: function (ch) { var ctx = ch.ctx, ds = ch.data.datasets[1], meta = ch.getDatasetMeta(1); if (!ds) return; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center';
-    meta.data.forEach(function (pt, i) { var val = ds.data[i]; if (val == null) return; var t = compactoBRL(val), w = ctx.measureText(t).width + 10; ctx.fillStyle = cssVar('--c-total'); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(pt.x - w / 2, pt.y - 24, w, 17, 5); else ctx.rect(pt.x - w / 2, pt.y - 24, w, 17); ctx.fill(); ctx.fillStyle = cssVar('--accent-ink'); ctx.fillText(t, pt.x, pt.y - 12); });
+  var rotulosK = { id: 'rotulosK', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center';
+    ch.data.datasets.forEach(function (ds, di) { var m = ch.getDatasetMeta(di); if (m.hidden) return; ctx.fillStyle = ds.corRotulo || cssVar('--text-primary'); m.data.forEach(function (b, i) { var val = ds.data[i]; if (val == null || !val) return; ctx.fillText('R$ ' + Math.round(val / 100000).toLocaleString('pt-BR') + ' K', b.x, b.y - 6); }); }); ctx.restore(); } };
+  var rotulosLinha = { id: 'rotulosLinha', afterDatasetsDraw: function (ch) { var ctx = ch.ctx, ds = ch.data.datasets[1], meta = ch.getDatasetMeta(1); if (!ds) return; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center';
+    meta.data.forEach(function (pt, i) { var val = ds.data[i]; if (val == null) return; var t = compactoBRL(val), w = ctx.measureText(t).width + 14; ctx.fillStyle = cssVar('--c-total'); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(pt.x - w / 2, pt.y - 26, w, 19, 6); else ctx.rect(pt.x - w / 2, pt.y - 26, w, 19); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, pt.x, pt.y - 12); });
     var pj = ch.data.datasets[2], pm = ch.getDatasetMeta(2); if (pj && !pm.hidden) { var last = pj.data.length - 1; if (pj.data[last] != null && pm.data[last]) { ctx.fillStyle = cssVar('--c-proj'); ctx.textAlign = 'right'; ctx.fillText('projeção ' + compactoBRL(pj.data[last]), pm.data[last].x - 6, pm.data[last].y - 10); } } ctx.restore(); } };
-  var rotulosPct = { id: 'rotulosPct', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center';
+  var rotulosPct = { id: 'rotulosPct', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.font = '700 12px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center';
     ch.getDatasetMeta(0).data.forEach(function (b, i) { var val = ch.data.datasets[0].data[i]; ctx.fillStyle = val == null ? cssVar('--text-faint') : cssVar('--text-primary'); ctx.fillText(val == null ? 'sem meta' : P(val), b.x, val == null ? ch.chartArea.bottom - 8 : b.y - 6); }); ctx.restore(); } };
-  var linha100 = { id: 'linha100', afterDraw: function (ch) { var y = ch.scales.y.getPixelForValue(100), ctx = ch.ctx; ctx.save(); ctx.strokeStyle = cssVar('--text-secondary'); ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ch.chartArea.left, y); ctx.lineTo(ch.chartArea.right, y); ctx.stroke(); ctx.restore(); } };
-  var rotulosRosca = { id: 'rotulosRosca', afterDatasetsDraw: function (ch) { var ctx = ch.ctx, ds = ch.data.datasets[0], t = ds.data.reduce(function (a, b) { return a + b; }, 0); ctx.save(); ctx.font = '700 12px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  var linha100 = { id: 'linha100', afterDraw: function (ch) { var y = ch.scales.y.getPixelForValue(100), ctx = ch.ctx; ctx.save(); ctx.strokeStyle = cssVar('--text-primary'); ctx.globalAlpha = .35; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ch.chartArea.left, y); ctx.lineTo(ch.chartArea.right, y); ctx.stroke(); ctx.restore(); } };
+  var rotulosRosca = { id: 'rotulosRosca', afterDatasetsDraw: function (ch) { var ctx = ch.ctx, ds = ch.data.datasets[0], t = ds.data.reduce(function (a, b) { return a + b; }, 0); ctx.save(); ctx.font = '700 12px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ch.getDatasetMeta(0).data.forEach(function (a, i) { var p = t ? ds.data[i] / t * 100 : 0; if (p < 4) return; var pos = a.tooltipPosition(); ctx.fillStyle = '#fff'; ctx.fillText(P(p), pos.x, pos.y); }); ctx.restore(); } };
 
 
@@ -2515,16 +2528,16 @@ var CALC = (function () {
     ligarProd(el);
     /* linhas */
     var oL = baseChart(); oL.indexAxis = 'y'; oL.plugins.legend.display = false;
-    oL.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { callback: function (x) { return Q ? N(x) : compactoEixo(x); }, maxTicksLimit: 5 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false } } };
+    oL.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { color: cssVar('--text-secondary'), font: { size: 11 }, callback: function (x) { return Q ? N(x) : compactoEixo(x); }, maxTicksLimit: 5 }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false, color: cssVar('--text-primary'), font: { size: 11.5, weight: '700' } } } };
     oL.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + fmtM(c.parsed.x); } };
     novoGrafico('gLinhas', { type: 'bar', data: { labels: p.linhas.map(function (l) { return l.linha; }), datasets: [
-      { label: per, data: p.linhas.map(function (l) { return l.atu; }), backgroundColor: cssVar('--c-total'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 14, borderColor: cssVar('--surface-1'), borderWidth: 1 },
-      { label: perAnt, data: p.linhas.map(function (l) { return l.ant; }), backgroundColor: cssVar('--c-meta'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 14, borderColor: cssVar('--surface-1'), borderWidth: 1 }] }, options: oL });
+      { label: per, data: p.linhas.map(function (l) { return l.atu; }), backgroundColor: cssVar('--c-total'), borderRadius: 5, maxBarThickness: 16 },
+      { label: perAnt, data: p.linhas.map(function (l) { return l.ant; }), backgroundColor: cssVar('--c-meta'), borderRadius: 5, maxBarThickness: 16 }] }, options: oL });
     /* campeões */
-    var cores = ['--c-g1', '--c-g2', '--c-jmj', '--c-jsm', '--c-g3'].map(cssVar);
-    var oC = baseChart(); oC.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + fmtM(c.parsed.y); } };
+    var cores = ['#C97A2C', '#8C6469', '#3F7D52', '#3E7CB1', '#B0492F']; /* mesmas cores da evolução de produtos da consultoria */
+    var oC = baseChart(); oC.scales.x.ticks.font = { size: 11.5, weight: '700' }; oC.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + fmtM(c.parsed.y); } };
     if (Q) oC.scales.y.ticks.callback = function (x) { return N(x); };
-    novoGrafico('gCampeoes', { type: 'line', data: { labels: p.evMeses.map(CALC.curtoMes), datasets: p.campeoes.map(function (c, i) { return { label: c.nome, data: c.serie, borderColor: cores[i], backgroundColor: cores[i], borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, tension: 0.25 }; }) }, options: oC });
+    novoGrafico('gCampeoes', { type: 'line', data: { labels: p.evMeses.map(CALC.curtoMes), datasets: p.campeoes.map(function (c, i) { return { label: c.nome, data: c.serie, borderColor: cores[i], backgroundColor: cores[i], borderWidth: 2.5, pointRadius: 3.5, pointHoverRadius: 5, cubicInterpolationMode: 'monotone', segment: { borderDash: function (ctx) { return p.evMeses.length && ctx.p1DataIndex === p.evMeses.length - 1 && (estado.M.ultimoDia[p.evMeses[p.evMeses.length - 1]] || 0) < new Date(+p.evMeses[p.evMeses.length - 1].slice(0, 4), +p.evMeses[p.evMeses.length - 1].slice(5), 0).getDate() ? [5, 4] : undefined; } } }; }) }, options: oC });
     $('#legCamp').innerHTML = p.campeoes.map(function (c, i) { return '<span><i class="dot" style="background:' + cores[i] + '"></i>' + esc(c.nome) + '</span>'; }).join('');
   }
   function ligarProd(el) {
@@ -2694,12 +2707,12 @@ var CALC = (function () {
 
     /* cascata */
     var ini = Rs.ant, p1 = ini - Rs.nc_rs, p2 = p1 + Rs.cm_rs, p3 = p2 + Rs.cr_rs, p4 = p3 + Rs.nv_rs;
-    var oc = baseChart(); oc.plugins.tooltip.callbacks = { label: function (x) { var d = x.raw; return ' ' + R(Math.abs(d[1] - d[0])); } };
+    var oc = baseChart(); oc.scales.x.ticks.font = { size: 11.5, weight: '600' }; oc.layout = { padding: { top: 24 } }; oc.plugins.tooltip.callbacks = { label: function (x) { var d = x.raw; return ' ' + R(Math.abs(d[1] - d[0])); } };
     oc.scales.y.beginAtZero = false;
     novoGrafico('gCascata', { type: 'bar', data: { labels: [ma + ' (período)', 'Não compraram', 'Compraram menos', 'Compraram mais', 'Novas', mm + ' (período)'],
-      datasets: [{ label: 'Carteira', data: [[0, ini], [p1, ini], [p2, p1], [p2, p3], [p3, p4], [0, p4]], backgroundColor: [cssVar('--c-meta'), cssVar('--critical'), cssVar('--critical'), cssVar('--good'), cssVar('--good'), cssVar('--c-total')], borderRadius: 4, maxBarThickness: 70 }] },
+      datasets: [{ label: 'Carteira', data: [[0, ini], [p1, ini], [p2, p1], [p2, p3], [p3, p4], [0, p4]], backgroundColor: [cssVar('--c-total'), cssVar('--critical'), cssVar('--critical'), cssVar('--good'), cssVar('--good'), cssVar('--c-total')], borderRadius: 6, borderSkipped: false, maxBarThickness: 70 }] },
       options: Object.assign(oc, { scales: Object.assign(oc.scales, { y: Object.assign(oc.scales.y, { min: Math.max(0, Math.floor(Math.min(p1, p2, p3) * 0.85 / 1e6) * 1e6) }) }) }),
-      plugins: [{ id: 'rotCasc', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font') || 'sans-serif'); ctx.textAlign = 'center'; ctx.fillStyle = cssVar('--text-primary');
+      plugins: [{ id: 'rotCasc', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center'; ctx.fillStyle = cssVar('--text-primary');
         var txt = [compactoBRL(ini), '−' + compactoBRL(Rs.nc_rs), '−' + compactoBRL(-Rs.cm_rs), '+' + compactoBRL(Rs.cr_rs), '+' + compactoBRL(Rs.nv_rs), compactoBRL(p4)];
         ch.getDatasetMeta(0).data.forEach(function (b, i) { ctx.fillText(txt[i], b.x, Math.min(b.y, b.base) - 6); }); ctx.restore(); } }] });
 
@@ -2720,7 +2733,7 @@ var CALC = (function () {
         '<div class="graf" style="height:220px"><canvas id="gHistCli"></canvas></div><div class="kpis kp3" style="margin-top:10px"><div class="kpi"><div class="rot">Vendedores</div><div class="det">' + hc.vends.map(function (x) { return esc(x.nome) + ' ' + compactoBRL(x.v); }).join(' · ') + '</div></div><div class="kpi" style="grid-column:span 2"><div class="rot">Produtos que mais compra</div><div class="det">' + hc.prods.map(function (x) { return esc(x.nome) + ' ' + compactoBRL(x.v); }).join(' · ') + '</div></div></div>';
       var o = baseChart(); o.plugins.tooltip.callbacks = { label: function (x) { return ' ' + R(x.parsed.y); } };
       var ms = hc.meses.slice(-24);
-      novoGrafico('gHistCli', { type: 'bar', data: { labels: ms.map(function (x) { return CALC.curtoMes(x.ym); }), datasets: [{ label: 'Compras', data: ms.map(function (x) { return x.v; }), backgroundColor: cssVar('--c-total'), borderRadius: 3, maxBarThickness: 22 }] }, options: o });
+      novoGrafico('gHistCli', { type: 'bar', data: { labels: ms.map(function (x) { return CALC.curtoMes(x.ym); }), datasets: [{ label: 'Compras', data: ms.map(function (x) { return x.v; }), backgroundColor: ms.map(function (x, i) { return i === ms.length - 1 && x.ym === estado.M.meses[estado.M.meses.length - 1] ? cssVar('--c-orange-l') : cssVar('--c-total'); }), borderRadius: 4, maxBarThickness: 22 }] }, options: o });
     }
     $('#buscaCli').oninput = buscar; buscar(); mostrarCli();
 
@@ -3415,10 +3428,10 @@ var CALC = (function () {
         setTimeout(function () { vMetasEmpresa(el); }, 50);
       };
     });
-    var o = baseChart(); o.plugins.legend.display = true; o.plugins.legend.position = 'bottom'; o.plugins.legend.labels = { usePointStyle: true, boxHeight: 8 };
+    var o = baseChart(); o.plugins.legend.display = true; o.plugins.legend.position = 'bottom'; o.plugins.legend.labels = { color: cssVar('--text-secondary'), boxWidth: 12, font: { size: 11 }, usePointStyle: true };
     novoGrafico('gMetasEmp', { type: 'bar', data: { labels: linhas.map(function (l) { return CALC.curtoMes(l.ym).slice(0, 3); }), datasets: [
-      { type: 'line', label: 'Meta', data: linhas.map(function (l) { return l.meta || l.soma || null; }), borderColor: cssVar('--text-primary'), backgroundColor: cssVar('--text-primary'), borderDash: [6, 4], borderWidth: 2, pointRadius: 3, spanGaps: true },
-      { label: 'Realizado', data: linhas.map(function (l) { return l.real || null; }), backgroundColor: cssVar('--c-total'), borderRadius: 4, maxBarThickness: 34 }] }, options: o });
+      { type: 'line', label: 'Meta', data: linhas.map(function (l) { return l.meta || l.soma || null; }), borderColor: cssVar('--c-meta-ink'), backgroundColor: cssVar('--c-meta-ink'), borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, spanGaps: true },
+      { label: 'Realizado', data: linhas.map(function (l) { return l.real || null; }), backgroundColor: cssVar('--c-total'), borderRadius: 6, maxBarThickness: 46 }] }, options: o });
   }
 
   /* =================== CONFIGURAÇÕES =================== */
