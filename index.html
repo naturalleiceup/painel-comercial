@@ -1899,13 +1899,16 @@ var CALC = (function () {
     return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
   }
 
-  var estado = { base: null, cad: { vendedores: [], metas: [], corridinha: [], config: [], log: [], clientes: [] }, M: null, ym: null, emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor', aba: 'geral', modo: 'arquivos', gerado: null, sec: 'inicio', sub: {}, remunServ: null };
+  var estado = { base: null, cad: { vendedores: [], metas: [], corridinha: [], config: [], log: [], clientes: [] }, M: null, ym: null, emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor', aba: 'geral', modo: 'arquivos', gerado: null, sec: 'vendas', sub: {}, remunServ: null };
   var graficos = [];
   var raiz = document.getElementById('app');
 
   /* ================= início ================= */
   function iniciar() {
     lerHash();
+    /* o painel sempre abre em Vendas (a aba de vendas do endereço é mantida, ex.: #vendas/rankings) */
+    if (estado.sec !== 'vendas') { estado.sec = 'vendas'; estado.aba = 'geral'; }
+    try { history.replaceState(null, '', '#vendas/' + estado.aba); } catch (e) { }
     if (window.DADOS_EMBUTIDOS) { estado.modo = 'previa'; receber(window.DADOS_EMBUTIDOS); return; }
     if (CFG.apiUrl) {
       estado.modo = 'api';
@@ -2902,7 +2905,7 @@ var CALC = (function () {
 
   /* ---------------- sessão ---------------- */
   function guardarSessao(token, me, lembrar) {
-    sessao.token = token; sessao.me = me;
+    sessao.token = token; sessao.me = me; estado.sec = 'vendas'; estado.aba = 'geral';
     var st = lembrar ? localStorage : sessionStorage;
     st.setItem('painel_token', token); st.setItem('painel_eu', JSON.stringify(me));
     localStorage.removeItem('painel_senha'); sessionStorage.removeItem('painel_senha');
@@ -2932,7 +2935,7 @@ var CALC = (function () {
   function secoesVisiveis() { return SECOES.filter(function (s) { return !(s.gestao && !podeGestao()); }); }
   function moldura() {
     var me = eu(), atual = estado.sec;
-    if (!secoesVisiveis().some(function (s) { return s.id === atual; })) atual = estado.sec = 'inicio';
+    if (!secoesVisiveis().some(function (s) { return s.id === atual; })) atual = estado.sec = 'vendas';
     raiz.innerHTML = '<div class="app' + (estado.menuFechado ? ' fechado' : '') + '"><aside class="lateral"><div class="lat-topo"><button class="lat-btn" id="btMenu" aria-label="Recolher menu">☰</button>' +
       '<div class="lat-marca"><b>' + esc((estado.M && estado.M.cfg.empresa_nome) || CFG.titulo || 'Naturalle · Selecto') + '</b><span>Plataforma comercial</span></div></div><nav>' +
       secoesVisiveis().map(function (s) {
