@@ -467,6 +467,9 @@ body.exportando .graf canvas { image-rendering: auto; }
 .per-sel label { font-size: 13px; color: var(--text-secondary); margin-left: 4px; }
 .per-sel select { padding: 6px 30px 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-1); font-weight: 600; }
 
+/* grupos, vendedores e produtos sempre na linha de baixo */
+.filtros .linha-filtros { flex-basis: 100%; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
 </style>
 </head>
 <body>
@@ -2066,9 +2069,11 @@ var CALC = (function () {
       '<div class="seg" role="group" aria-label="Valor">' + [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']].map(function (e) {
         return '<button data-campo="' + e[0] + '" class="' + ((fixo ? 'valor' : estado.campo) === e[0] ? 'on' : '') + '"' + (fixo ? ' disabled' : '') + '>' + e[1] + '</button>';
       }).join('') + '</div>' +
-      (/^(geral|rankings|carteira|produtos)$/.test(estado.aba) && !ehVendedor() ? filtrosGrupoVend() : '') +
-      (!fixo ? filtroCategoria() : '') +
-      (!fixo && estado.cat !== 'todas' ? '<span class="nota" style="margin:0">Mostrando só <b>' + esc(estado.cat) + '</b>. As metas continuam as do mês inteiro (todas as categorias).</span>' : '') +
+      (!fixo ? '<div class="linha-filtros">' +
+        (/^(geral|rankings|carteira|produtos)$/.test(estado.aba) && !ehVendedor() ? filtrosGrupoVend() : '') +
+        filtroCategoria() +
+        (estado.cat !== 'todas' ? '<span class="nota" style="margin:0">Mostrando só <b>' + esc(estado.cat) + '</b>. As metas continuam as do mês inteiro (todas as categorias).</span>' : '') +
+      '</div>' : '') +
       (fixo ? '<span class="nota" style="margin:0">Remuneração e campanha usam sempre o total das duas empresas, sem imposto.</span>' : '') +
       '</div>' +
       '<nav class="abas">' + abasVendas().map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
