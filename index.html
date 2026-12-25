@@ -1641,7 +1641,7 @@ var CALC = (function () {
 
   /* ================= PRODUTOS (aba nova) ================= */
   var P_OUTROS = /^(TAXA|EMBALAGEM|CARRINHO|FRETE|SACOLA|CAIXA)/;
-  var CATS = ['Picolés', 'Sorvetes 420g', 'Gelatos, Sorvetes e Sorbets'];
+  var CATS = ['Picolés', 'Sorvetes 420g', 'Gelatos, Sorvetes e Sorbets', 'Taxas e embalagens'];
   var cacheProd = {};
   function infoProd(nome) {
     if (cacheProd[nome]) return cacheProd[nome];
@@ -1653,7 +1653,7 @@ var CALC = (function () {
     }
     /* picolé lançado no Questor sem a palavra "PICOLÉ" (ex.: "NATURALLE CACAU COM COLAGENO"): a marca Naturalle é de picolé */
     if (!/PICOLE/.test(p) && /^NATURALLE /.test(p) && !/420\s*G|\d\s*LT?\b/.test(p) && !P_OUTROS.test(p)) p = 'PICOLE ' + p;
-    cat = /PICOLE/.test(p) ? CATS[0] : /420\s*G/.test(p) ? CATS[1] : CATS[2];
+    cat = P_OUTROS.test(p) ? CATS[3] : /PICOLE/.test(p) ? CATS[0] : /420\s*G/.test(p) ? CATS[1] : CATS[2];
     if (P_OUTROS.test(p)) linha = 'Outros (taxas, embalagens)';
     else if (/^GELATO/.test(p)) { var m = /^GELATO\s+([\d.,]+)\s*L\b/.exec(p); linha = 'Gelato ' + (m ? m[1] + ' L' : ''); }
     else if (/^SORBET/.test(p)) linha = 'Sorbet';
@@ -2045,7 +2045,7 @@ var CALC = (function () {
   var ABAS = [['geral', 'Visão geral'], ['rankings', 'Rankings'], ['carteira', 'Carteira de clientes'], ['produtos', 'Produtos'], ['representatividade', 'Representatividade'], ['corridinha', 'Campanhas'], ['semana', 'Resultado da semana'], ['remuneracao', 'Remuneração'], ['dados', 'Dados e metas']];
   function abasVendas() { return ehVendedor() ? ABAS.filter(function (a) { return /^(geral|carteira|produtos|corridinha|semana)$/.test(a[0]); }) : ABAS.filter(function (a) { return a[0] !== 'remuneracao' && a[0] !== 'dados'; }); }
   /* filtro de categoria de produto (mesma regra da tabela "Categorias mês a mês"): nas abas de vendas, os números usam só os itens da categoria */
-  var CATS_FILTRO = [['todas', 'Todos os Produtos'], ['Picolés', 'Picolés'], ['Sorvetes 420g', 'Sorvetes 420g'], ['Gelatos, Sorvetes e Sorbets', 'Gelatos, Sorvetes e Sorbets']];
+  var CATS_FILTRO = [['todas', 'Todos os Produtos'], ['Picolés', 'Picolés'], ['Sorvetes 420g', 'Sorvetes 420g'], ['Gelatos, Sorvetes e Sorbets', 'Gelatos, Sorvetes e Sorbets'], ['Taxas e embalagens', 'Taxas e embalagens']];
   function aplicarCategoria() {
     var Mb = estado.Mbase || estado.M; if (!Mb) return;
     if (!estado.cat) estado.cat = 'todas';
@@ -2454,8 +2454,8 @@ var CALC = (function () {
     h += card('c12', 'Produtos — ' + esc(quem) + ' · ' + CALC.nomeMes(p.ym) + (p.fechado ? '' : ' (até dia ' + p.corte + ')'), resumo, '', controles);
     /* categorias */
     var fmtK = function (x) { return Q ? N(x) : x >= 100000 ? (x / 100000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : N(x / 100); };
-    var corCat = { 'Picolés': 'var(--c-jmj)', 'Sorvetes 420g': 'var(--c-g3)', 'Gelatos, Sorvetes e Sorbets': 'var(--c-jsm)' };
-    h += card('c12', 'Categorias mês a mês · Naturalle x Selecto', (Q ? 'Unidades vendidas' : 'Faturamento sem imposto (R$)') + ' por categoria e empresa, mês a mês. O mês mais recente pode estar em andamento. Picolés = todos os picolés; Sorvetes 420g = todo item de 420 g; Gelatos, Sorvetes e Sorbets = o resto.',
+    var corCat = { 'Picolés': 'var(--c-jmj)', 'Sorvetes 420g': 'var(--c-g3)', 'Gelatos, Sorvetes e Sorbets': 'var(--c-jsm)', 'Taxas e embalagens': 'var(--c-meta)' };
+    h += card('c12', 'Categorias mês a mês · Naturalle x Selecto', (Q ? 'Unidades vendidas' : 'Faturamento sem imposto (R$)') + ' por categoria e empresa, mês a mês. O mês mais recente pode estar em andamento. Picolés = todos os picolés; Sorvetes 420g = todo item de 420 g; Gelatos, Sorvetes e Sorbets = os demais produtos; Taxas e embalagens = taxa de entrega, embalagem, frete, sacola, caixa e carrinho.',
       '<div class="tab-wrap"><table class="tab-cat"><thead><tr><th>Categoria</th><th>Empresa</th>' + cm.meses.map(function (m) { return '<th class="r">' + CALC.curtoMes(m) + '</th>'; }).join('') + '<th class="r">% da categoria em ' + CALC.curtoMes(cm.ult) + '</th><th class="r">' + CALC.curtoMes(cm.ult) + ' vs ' + CALC.curtoMes(cm.pen) + (cm.aberto ? ' (até dia ' + cm.corte + ')' : '') + '</th></tr></thead><tbody>' +
       cm.linhas.map(function (l) { var tot = l.emp === '*'; return '<tr class="' + (tot ? 'forte' : '') + '"><td>' + (tot ? '<i class="dot" style="background:' + corCat[l.cat] + '"></i>' + esc(l.cat) : '') + '</td><td>' + (tot ? (estado.emp === 'todas' ? 'As duas' : CALC.NOME_EMP[estado.emp]) : CALC.NOME_EMP[l.emp]) + '</td>' + l.serie.map(function (x) { return '<td class="r num">' + fmtK(x) + '</td>'; }).join('') + '<td class="r num">' + (l.sh == null ? '—' : P(l.sh)) + '</td><td class="r">' + pct1(l.pct, true) + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
@@ -2591,7 +2591,7 @@ var CALC = (function () {
     var h = '<div class="grade">';
     var linhas = [];
     (function vis(n, pai) { linhas.push({ n: n, pai: pai }); if (estadoArv.abertos[n.id]) (n.lista || []).forEach(function (x) { vis(x, n); }); })(a.T, null);
-    var tot = a.T.v || 1, corEmp = { 'Naturalle': 'var(--c-jmj)', 'Selecto': 'var(--c-jsm)' }, corCat = { 'Picolés': 'var(--c-jmj)', 'Sorvetes 420g': 'var(--c-g3)', 'Gelatos, Sorvetes e Sorbets': 'var(--c-jsm)' };
+    var tot = a.T.v || 1, corEmp = { 'Naturalle': 'var(--c-jmj)', 'Selecto': 'var(--c-jsm)' }, corCat = { 'Picolés': 'var(--c-jmj)', 'Sorvetes 420g': 'var(--c-g3)', 'Gelatos, Sorvetes e Sorbets': 'var(--c-jsm)', 'Taxas e embalagens': 'var(--c-meta)' };
     var tab = '<div class="tab-wrap"><table class="arv"><thead><tr><th>Origem</th><th class="r">Faturamento</th><th class="r">% do grupo</th><th class="r">% do total</th>' + (a.temC ? '<th class="r">' + esc(perC) + '</th><th class="r">Variação</th>' : '') + '</tr></thead><tbody>' +
       linhas.map(function (x) {
         var n = x.n, pai = x.pai, tem = n.lista && n.lista.length, dentroCat = n.ehCat || (pai && pai.ehCat);
