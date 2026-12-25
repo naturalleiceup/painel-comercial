@@ -2326,7 +2326,6 @@ var CALC = (function () {
     if (F) {
       var prox = F.prox, rel = prox && prox.media ? prox.vender / prox.media : null;
       var relTxt = rel == null ? '' : rel >= 1.25 ? 'bem acima do normal' : rel >= 1.05 ? 'acima do normal' : rel >= 0.95 ? 'no normal' : 'abaixo do normal';
-      var maxDia = Math.max.apply(null, F.semana.map(function (s) { return s.media; }).concat([1]));
       h += card('c12', 'Fechamento do mês', (S.meta ? 'Faltam <b>' + R(F.faltam) + '</b> para a meta de ' + compactoBRL(S.meta) + ', em <b>' + F.futuros + ' dias úteis</b>. ' : '') + 'Projeção feita com o jeito que cada dia da semana costuma vender (' + mAnt + ' + ' + CALC.curtoMes(ym) + ').',
         '<div class="kpis kp4">' +
         (prox ? kpi('Próximo dia útil · ' + DIA_SEM[prox.dow] + ' ' + ('0' + prox.dia).slice(-2) + '/' + ym.slice(5), S.meta ? R(prox.vender) : '—', 'a média das ' + DIA_PL[prox.dow] + ' é ' + R(prox.media) + (relTxt && S.meta ? ' · <b>' + relTxt + '</b>' : ''), true) : kpi('Próximo dia útil', '—', 'não há mais dias úteis', true)) +
@@ -2334,10 +2333,7 @@ var CALC = (function () {
         kpi('Fecha em (provável)', compactoBRL(F.provavel), (S.meta ? P(F.provavel / S.meta * 100) + ' da meta · ' : '') + 'entre ' + compactoBRL(F.p25) + ' e ' + compactoBRL(F.p75)) +
         kpi('Chance de bater a meta', F.chance == null ? '—' : P(F.chance * 100), 'em 3.000 simulações com dias reais') + '</div>' +
         (S.meta ? '<div class="barra-meta fina" style="margin-top:16px"><b style="width:' + Math.min(100, F.provavel / S.meta * 100) + '%;background:var(--c-proj)"></b><i class="marca-hoje" style="left:100%"><span>meta ' + R(S.meta) + '</span></i></div>' : '') +
-        '<h3 class="sub">Quanto cada dia da semana costuma vender</h3><table class="dias-sem">' + F.semana.map(function (s) {
-          return '<tr><td>' + DIA_SEM[s.dow].slice(0, 3) + '</td><td style="width:70%">' + meter(s.media / maxDia * 100, '') + '</td><td class="r num">' + compactoBRL(s.media) + '</td><td class="r mini">' + s.n + ' dias</td></tr>';
-        }).join('') + '</table>' +
-        '<p class="nota">Feriados deste mês: ' + (v.feriados.length ? v.feriados.join(', ') : 'nenhum') + ' · ' + v.duTotal + ' dias úteis no mês, ' + v.duPassados + ' decorridos até ontem. Para mudar, edite a chave <b>feriados</b> na aba Config da planilha.</p>');
+        '');
     }
 
     return h;
@@ -2409,7 +2405,7 @@ var CALC = (function () {
   function vRankings(el) {
     var f = { emp: estado.emp, grupo: estado.grupo, vend: estado.vend, campo: estado.campo };
     var v = CALC.visao(estado.M, estado.ym, f), r = CALC.rankings(estado.M, estado.ym, f);
-    var h = '<div class="grade">' + htmlCabecalho(v);
+    var h = '<div class="grade">';
     /* 1º */
     var top = r.ating.slice(0, 3), ordem = [1, 0, 2];
     h += card('c12', '1º Ranking · Atingimento da meta', 'Só entram vendedores com meta cadastrada no mês. Do maior para o menor atingimento.',
@@ -2443,7 +2439,7 @@ var CALC = (function () {
     var M = estado.M, f = { emp: estado.emp, grupo: estado.grupo, vend: estado.vend, campo: estado.campo };
     var v = CALC.visao(M, estado.ym, f), p = CALC.produtos2(M, estado.ym, f, estadoProd), cm = CALC.categoriasMes(M, f, estadoProd);
     var Q = estadoProd.metrica === 'qtde', fmtM = function (x) { return Q ? N(x) + ' un.' : R(x); };
-    var h = '<div class="grade">' + htmlCabecalho(v);
+    var h = '<div class="grade">';
     var quem = estado.vend !== 'todos' ? estado.vend : estado.grupo !== 'todos' ? estado.grupo : estado.emp === 'todas' ? 'Naturalle + Selecto' : CALC.NOME_EMP[estado.emp];
     var controles = '<div class="seg-ctl"><select id="pCat" aria-label="Categoria"><option value="todas">Todas as categorias</option>' + CALC.CATS.map(function (c) { return '<option' + (estadoProd.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
       '<div class="alterna"><button data-met="valor" class="' + (Q ? '' : 'on') + '">R$</button><button data-met="qtde" class="' + (Q ? 'on' : '') + '">Unidades</button></div></div>';
@@ -2592,7 +2588,7 @@ var CALC = (function () {
     var v = CALC.visao(M, estado.ym, f), a = CALC.arvore(M, estado.ym, f, estadoArv.comp), ev = CALC.evolCanal(M, estado.ym, f);
     var dd = function (n) { return ('0' + n).slice(-2); };
     var per = (a.aberto ? '01 a ' + dd(a.corte) + '/' : '') + CALC.curtoMes(a.ym), perC = (a.aberto ? '01 a ' + dd(a.corte) + '/' : '') + CALC.curtoMes(a.ymC);
-    var h = '<div class="grade">' + htmlCabecalho(v);
+    var h = '<div class="grade">';
     var linhas = [];
     (function vis(n, pai) { linhas.push({ n: n, pai: pai }); if (estadoArv.abertos[n.id]) (n.lista || []).forEach(function (x) { vis(x, n); }); })(a.T, null);
     var tot = a.T.v || 1, corEmp = { 'Naturalle': 'var(--c-jmj)', 'Selecto': 'var(--c-jsm)' }, corCat = { 'Picolés': 'var(--c-jmj)', 'Sorvetes 420g': 'var(--c-g3)', 'Gelatos, Sorvetes e Sorbets': 'var(--c-jsm)' };
@@ -2628,7 +2624,7 @@ var CALC = (function () {
     var M = estado.M, f = { emp: estado.emp, grupo: estado.grupo, vend: estado.vend, campo: estado.campo };
     var v = CALC.visao(M, estado.ym, f), c = CALC.carteira2(M, estado.ym, f), Rs = c.R, rf = CALC.rfv(M, f);
     var ma = CALC.curtoMes(c.ant), mm = CALC.curtoMes(c.ym), per = '01 a ' + ('0' + c.corte).slice(-2);
-    var h = '<div class="grade">' + htmlCabecalho(v);
+    var h = '<div class="grade">';
     /* resumo */
     h += card('c12', 'Carteira de clientes · ' + CALC.nomeMes(c.ant).split(' ')[0] + ' x ' + CALC.nomeMes(c.ym).split(' ')[0] + ' (' + per + ')',
       'A carteira faturou <b>' + R(Rs.atu) + '</b> de ' + per + '/' + c.ym.slice(5) + ', ' + pct1(Rs.pct) + ' contra o mesmo período de ' + ma + ' (por dia útil, ' + pct1(Rs.ritmo) + '). <b>' + Rs.nc_n + ' lojas</b> que compraram em ' + ma + ' ainda não compraram (' + R(Rs.nc_rs) + ' no período) e <b>' + Rs.cm_n + '</b> estão comprando menos (' + R(-Rs.cm_rs) + ' de queda). Consumidor final e clientes diversos não entram.',
