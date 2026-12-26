@@ -794,6 +794,26 @@ table.rank-table.arv td.sub { font-size: 15.5px; }
 table.rank-table.arv th.r, table.rank-table.arv td.r, table.rank-table.arv td.num, table.rank-table.arv td.sub { text-align: center; }
 table.rank-table.arv th:not(:first-child), table.rank-table.arv td:not(:first-child) { text-align: center; }
 
+/* ===== cartões com tamanho ajustável ===== */
+.grade > section.card { position: relative; }
+.rz-e, .rz-s { position: absolute; z-index: 5; opacity: 0; transition: opacity .15s; touch-action: none; }
+.rz-e { top: 14px; bottom: 14px; right: -6px; width: 12px; cursor: ew-resize; }
+.rz-s { left: 14px; right: 14px; bottom: -6px; height: 12px; cursor: ns-resize; }
+.rz-e::after { content: ""; position: absolute; top: 50%; left: 4px; width: 4px; height: 44px; margin-top: -22px; border-radius: 3px; background: #CDB89C; }
+.rz-s::after { content: ""; position: absolute; left: 50%; top: 4px; height: 4px; width: 44px; margin-left: -22px; border-radius: 3px; background: #CDB89C; }
+.grade > section.card:hover > .rz-e, .grade > section.card:hover > .rz-s, .rz-ativo > .rz-e, .rz-ativo > .rz-s { opacity: 1; }
+.rz-e:hover::after, .rz-s:hover::after, .rz-ativo > .rz-e::after, .rz-ativo > .rz-s::after { background: #A15F1D; }
+.grade > section.card.rz-ativo { outline: 2px dashed #CDB89C; outline-offset: 3px; }
+body.rz-arrastando { user-select: none; cursor: grabbing; }
+.grade > section.card.rz-h { display: flex; flex-direction: column; overflow: auto; }
+.grade > section.card.rz-h > .graf, .grade > section.card.rz-h .graf { flex: 1 1 auto; height: auto; min-height: 140px; }
+.grade > section.card.rz-h > .tab-wrap, .grade > section.card.rz-h > .diario-scroll { flex: 1 1 auto; max-height: none; overflow: auto; }
+.rz-reset-w { text-align: center; margin: 14px 0 4px; }
+.rz-reset { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font: 700 12.5px var(--font-dados); color: var(--text-secondary); cursor: pointer; }
+.rz-reset:hover { color: #6E3F12; border-color: #CDB89C; }
+@media (max-width: 960px) { .rz-e, .rz-s { display: none; } .grade > section.card.rz-h { height: auto !important; } }
+@media print { .rz-e, .rz-s, .rz-reset-w { display: none; } }
+
 </style>
 </head>
 <body>
@@ -2457,6 +2477,7 @@ var CALC = (function () {
     ligarBotoesVendas();
     var alvo = $('#conteudo');
     ({ geral: vGeral, rankings: vRankings, produtos: vProdutos, representatividade: vRepresentatividade, semana: vSemana, carteira: vCarteira, corridinha: vCorridinha })[estado.aba](alvo);
+    ligarTamanhos(alvo, estado.aba);
     alvo.insertAdjacentHTML('beforeend', '<div class="rodape">' + esc(CFG.rodape || 'Painel Comercial · dados do Questor') + '</div>');
   }
 
@@ -2472,6 +2493,69 @@ var CALC = (function () {
 
   /* ================= peças ================= */
   function kpi(rot, val, det, hero) { return '<div class="kpi' + (hero ? ' hero' : '') + '"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + (det || '&nbsp;') + '</div></div>'; }
+  /* ===== cartões com tamanho ajustável (puxar a borda direita = largura com encaixe 1/3, 1/2, 2/3, inteira; borda de baixo = altura livre).
+     O ajuste fica guardado neste navegador (localStorage), por aba e por cartão. ===== */
+  var TAM_CHAVE = 'painel.tamanhos.v1', TAM_COLS = [4, 6, 8, 12];
+  function tamLer() { try { return JSON.parse(localStorage.getItem(TAM_CHAVE) || '{}') || {}; } catch (e) { return {}; } }
+  function tamGravar(t) { try { localStorage.setItem(TAM_CHAVE, JSON.stringify(t)); } catch (e) {} }
+  function tamIdCartao(sec, i, vistos) {
+    var h = sec.querySelector('.card-cab h2, h2, .h2-t'), t = h ? h.textContent : '';
+    t = t.split(/ · | — | - /)[0].replace(/[0-9]+/g, '').replace(/\s+/g, ' ').trim().toLowerCase() || ('cartao-' + i);
+    if (sec.classList.contains('hero2')) t = 'faturamento do mês';
+    vistos[t] = (vistos[t] || 0) + 1; return vistos[t] > 1 ? t + '#' + vistos[t] : t;
+  }
+  function tamColsDe(sec) { var m = (sec.className.match(/\bc(4|5|6|7|8|12)\b/) || [])[1]; return m ? +m : 12; }
+  function tamPorCols(sec, n) { sec.className = sec.className.replace(/\bc(4|5|6|7|8|12)\b/g, '').replace(/\s+/g, ' ').trim() + ' c' + n; }
+  function tamAltura(sec, h) {
+    if (h) { sec.style.height = h + 'px'; sec.classList.add('rz-h'); } else { sec.style.height = ''; sec.classList.remove('rz-h'); }
+  }
+  function ligarTamanhos(alvo, aba) {
+    if (!alvo) return;
+    var aplicar = function () {
+      var T = tamLer(), daAba = T[aba] || {}, vistos = {}, algum = false;
+      alvo.querySelectorAll('.grade > section.card').forEach(function (sec, i) {
+        var id = tamIdCartao(sec, i, vistos); sec.dataset.tamId = id;
+        if (!sec.dataset.tamOrig) sec.dataset.tamOrig = tamColsDe(sec);
+        var g = daAba[id]; if (g) { algum = true; if (g.c) tamPorCols(sec, g.c); tamAltura(sec, g.h); }
+        if (!sec.querySelector(':scope > .rz-e')) {
+          sec.insertAdjacentHTML('beforeend', '<span class="rz-e" title="Arraste para mudar a largura (1/3, 1/2, 2/3 ou inteira)" aria-hidden="true"></span><span class="rz-s" title="Arraste para mudar a altura" aria-hidden="true"></span>');
+          ligarAlcas(sec, aba);
+        }
+      });
+      var bt = alvo.querySelector('.rz-reset');
+      if (algum && !bt) { alvo.insertAdjacentHTML('beforeend', '<div class="rz-reset-w"><button type="button" class="rz-reset">↺ Voltar os cartões desta aba ao tamanho padrão</button></div>'); alvo.querySelector('.rz-reset').onclick = function () { var T2 = tamLer(); delete T2[aba]; tamGravar(T2); desenhar(); }; }
+      if (!algum && bt) bt.parentNode.remove();
+    };
+    aplicar();
+    if (alvo._tamObs) alvo._tamObs.disconnect();
+    var agendado = false;
+    alvo._tamObs = new MutationObserver(function () { if (agendado) return; agendado = true; requestAnimationFrame(function () { agendado = false; aplicar(); }); });
+    alvo._tamObs.observe(alvo, { childList: true });
+  }
+  function ligarAlcas(sec, aba) {
+    var salvar = function (campo, valor) { var T = tamLer(), a = T[aba] || (T[aba] = {}), g = a[sec.dataset.tamId] || (a[sec.dataset.tamId] = {}); if (valor == null) delete g[campo]; else g[campo] = valor; if (!Object.keys(g).length) delete a[sec.dataset.tamId]; if (!Object.keys(a).length) delete T[aba]; tamGravar(T); };
+    var arrastar = function (ev, mover, fim) {
+      if (window.matchMedia('(max-width: 960px)').matches) return;
+      ev.preventDefault(); ev.stopPropagation(); document.body.classList.add('rz-arrastando');
+      var mv = function (e) { mover(e); }, up = function (e) { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.body.classList.remove('rz-arrastando'); fim(e); };
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+    };
+    sec.querySelector(':scope > .rz-e').addEventListener('pointerdown', function (ev) {
+      var grade = sec.parentNode, gr = grade.getBoundingClientRect(), esq = sec.getBoundingClientRect().left, colW = (gr.width + 16) / 12, atual = tamColsDe(sec);
+      sec.classList.add('rz-ativo');
+      arrastar(ev, function (e) {
+        var n = Math.max(1, Math.round((e.clientX - esq + 16) / colW)), melhor = TAM_COLS.reduce(function (a, b) { return Math.abs(b - n) < Math.abs(a - n) ? b : a; }, 12);
+        if (melhor !== atual) { atual = melhor; tamPorCols(sec, melhor); }
+      }, function () { sec.classList.remove('rz-ativo'); salvar('c', atual === +sec.dataset.tamOrig ? null : atual); ligarTamanhos(sec.closest('.grade').parentNode, aba); });
+    });
+    sec.querySelector(':scope > .rz-s').addEventListener('pointerdown', function (ev) {
+      var topo = sec.getBoundingClientRect().top, h = sec.offsetHeight;
+      sec.classList.add('rz-ativo');
+      arrastar(ev, function (e) { h = Math.max(160, Math.round(e.clientY - topo)); tamAltura(sec, h); }, function () { sec.classList.remove('rz-ativo'); salvar('h', h); ligarTamanhos(sec.closest('.grade').parentNode, aba); });
+    });
+    sec.querySelector(':scope > .rz-s').addEventListener('dblclick', function () { tamAltura(sec, null); salvar('h', null); ligarTamanhos(sec.closest('.grade').parentNode, aba); });
+  }
+
   function card(cls, titulo, desc, corpo, extraCab) {
     return '<section class="card ' + cls + '"><div class="card-cab"><div><h2>' + titulo + '</h2>' + (desc ? '<p class="desc">' + desc + '</p>' : '') + '</div>' + (extraCab || '') + '</div>' + corpo + '</section>';
   }
