@@ -1861,9 +1861,10 @@ var CALC = (function () {
     var fv = f.vend === 'todos' ? 'todos' : pessoaDe(f.vend);
     var escopo = doGrupo.filter(function (c) { return fv === 'todos' || c.vend === fv; });
     var resumo = function (arr) {
-      var r = { ant: 0, antP: 0, atu: 0, cliAnt: 0, cliAtu: 0, nc_n: 0, nc_rs: 0, cm_n: 0, cm_rs: 0, cr_n: 0, cr_rs: 0, nv_n: 0, nv_rs: 0 };
+      var r = { ant: 0, antP: 0, atu: 0, cliAnt: 0, cliAtu: 0, nc_n: 0, nc_rs: 0, cm_n: 0, cm_rs: 0, cr_n: 0, cr_rs: 0, nv_n: 0, nv_rs: 0, nvM_n: 0, nvM_rs: 0 };
       arr.forEach(function (c) { r.ant += c.ant; r.antP += c.antP || 0; r.atu += c.atu; if (c.ant > 0) r.cliAnt++; if (c.atu > 0) r.cliAtu++;
-        if (c.st === 'nc') { r.nc_n++; r.nc_rs += c.ant; } else if (c.st === 'cm') { r.cm_n++; r.cm_rs += c.dif; } else if (c.st === 'cr') { r.cr_n++; r.cr_rs += c.dif; } else if (c.st === 'nv') { r.nv_n++; r.nv_rs += c.atu; } });
+        if (c.st === 'nc') { r.nc_n++; r.nc_rs += c.ant; } else if (c.st === 'cm') { r.cm_n++; r.cm_rs += c.dif; } else if (c.st === 'cr') { r.cr_n++; r.cr_rs += c.dif; } else if (c.st === 'nv') { r.nv_n++; r.nv_rs += c.atu; }
+        if (c.atu > 0 && !(c.antMes > 0)) { r.nvM_n++; r.nvM_rs += c.atu; } }); // comprou no mês e não comprou em nenhum dia do mês anterior (cartão "Clientes que não compraram no mês anterior")
       r.pct = r.ant ? (r.atu / r.ant - 1) * 100 : null; return r;
     };
     var hj = hojeLocal(), corteEhHoje = hj.ym === ym && hj.dia === corte;
@@ -1905,7 +1906,7 @@ var CALC = (function () {
         var med = gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2, ultD = ords[ords.length - 1].fim, sem = hoje - ultD;
         if (sem > med) iv.push({ id: k, nome: x.nome, vend: x.vend, intervalo: med, diasSem: sem, atraso: sem - med, ult: ultD, ultTxt: dataTxt(ultD), nCompras: ords.length, ticket: x.v2 / ords.length }); }
     });
-    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, corteMesmo: corteMesmo, duAtu: duAtu, duAnt: duAnt, duAntP: duAntP, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot, ncm: ncm, iv: iv, m3: m3,
+    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, corteMesmo: corteMesmo, diasAnt: diasNoMes(ant), duAtu: duAtu, duAnt: duAnt, duAntP: duAntP, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot, ncm: ncm, iv: iv, m3: m3,
       top: escopo.filter(function (c) { return c.atu > 0; }).sort(function (a, b) { return b.atu - a.atu; }).slice(0, 10),
       queda: escopo.filter(function (c) { return c.dif < 0; }).sort(function (a, b) { return a.dif - b.dif; }).slice(0, 10) };
   }
@@ -3019,7 +3020,7 @@ var CALC = (function () {
       kpiCart('Clientes que compraram · ' + per, N(Rs.cliAtu), 'em ' + mm3 + ' x ' + N(Rs.cliAnt) + ' em ' + ma3) +
       kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + per + '/' + ma3, 'nc') +
       kpiCart('Ticket Médio - ' + per, R(vl), pct1(vl && vlA ? vl / vlA * 100 - 100 : null, true) + ' vs ' + R(vlA) + ' em ' + ma3) +
-      kpiCart('Lojas novas no mês', pos(N(Rs.nv_n)), '<b class="delta-pos">' + compactoBRL(Rs.nv_rs) + '</b> vendidos; não compraram de ' + per + '/' + ma3) + '</div>';
+      kpiCart('Clientes que não compraram no mês anterior', pos(N(Rs.nvM_n)), '<b class="delta-pos">' + compactoBRL(Rs.nvM_rs) + '</b> vendidos; não compraram de 01 a ' + ('0' + c.diasAnt).slice(-2) + '/' + ma3) + '</div>';
     function kpiCart(rot, val, det, lista) { return '<div class="kpi centro kc' + (lista ? ' clic" role="button" tabindex="0" title="Ver a lista destes clientes" data-ir-lista="' + lista : '') + '"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
     /* análise por cliente */
     h += card('c12', 'Análise por cliente', 'Digite parte do nome do cliente (como vem no Questor) ou o código. Clique numa loja para ver só ela. Usa o histórico de notas desde o primeiro mês importado.',
