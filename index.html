@@ -771,6 +771,8 @@ table.arv tr.arv-pode:hover td { background: #F2EBDE; }
 .diario-summary b { color: #B0492F; }
 @media (max-width: 640px) { .diario-table th, .diario-table td { padding: 5px; } .diario-cell { width: 20px; height: 20px; font-size: 11px; } }
 .card .diario-table td.vend-name { font-weight: 600; font-size: 12px; } .card .diario-table th { padding: 6px 7px; }
+.kpi.kc.clic { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.kpi.kc.clic:hover, .kpi.kc.clic:focus-visible { border-color: #CDB89C; box-shadow: 0 2px 10px rgba(110,63,18,.10); outline: none; }
 
 </style>
 </head>
@@ -3015,10 +3017,10 @@ var CALC = (function () {
       kpiCart('Faturamento da carteira · ' + per + '/' + mm3, compactoBRL(Rs.atu), pct1(Rs.pctP, true) + ' vs 01 a ' + ('0' + c.corteMesmo).slice(-2) + '/' + ma3 + ' (' + compactoBRL(Rs.antP) + ')') +
       kpiCart('Ritmo por dia útil', Rs.ritmoP == null ? '—' : (Rs.ritmoP < 0 ? neg(pct1(Rs.ritmoP)) : pos(pct1(Rs.ritmoP))), c.duAtu + ' dias úteis em ' + mm3 + ' x ' + c.duAntP + ' em ' + ma3) +
       kpiCart('Clientes que compraram · ' + per, N(Rs.cliAtu), 'em ' + mm3 + ' x ' + N(Rs.cliAnt) + ' em ' + ma3) +
-      kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + per + '/' + ma3) +
+      kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + per + '/' + ma3, 'nc') +
       kpiCart('Venda por loja · ' + per, R(vl), pct1(vl && vlA ? vl / vlA * 100 - 100 : null, true) + ' vs ' + R(vlA) + ' em ' + ma3) +
       kpiCart('Lojas novas no mês', pos(N(Rs.nv_n)), '<b class="delta-pos">' + compactoBRL(Rs.nv_rs) + '</b> vendidos; não compraram de ' + per + '/' + ma3) + '</div>';
-    function kpiCart(rot, val, det) { return '<div class="kpi centro kc"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
+    function kpiCart(rot, val, det, lista) { return '<div class="kpi centro kc' + (lista ? ' clic" role="button" tabindex="0" title="Ver a lista destes clientes" data-ir-lista="' + lista : '') + '"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
     /* análise por cliente */
     h += card('c12', 'Análise por cliente', 'Digite parte do nome do cliente (como vem no Questor) ou o código. Clique numa loja para ver só ela. Usa o histórico de notas desde o primeiro mês importado.',
       '<input id="buscaCli" class="busca" placeholder="Ex.: São Luiz, Fartura, 633…" value="' + esc(estadoCart.busca) + '" autocomplete="off"><div id="resCli"></div><div id="histCli"></div>');
@@ -3088,6 +3090,13 @@ var CALC = (function () {
       $('#listaWrap').querySelectorAll('th button').forEach(function (b) { b.onclick = function () { var cur = estadoCart.ord[tipo] || padrao; estadoCart.ord[tipo] = [b.dataset.f, cur[0] === b.dataset.f && cur[1] === 'desc' ? 'asc' : 'desc']; renderLista(); }; });
     }
     el.querySelectorAll('[data-lista]').forEach(function (b) { b.onclick = function () { estadoCart.lista = b.dataset.lista; el.querySelectorAll('[data-lista]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderLista(); }; });
+    /* cartão de resumo clicável: abre a lista correspondente e rola até ela */
+    el.querySelectorAll('[data-ir-lista]').forEach(function (k) {
+      var ir = function () { var b = el.querySelector('[data-lista="' + k.dataset.irLista + '"]'); if (!b) return; b.click(); var sec = b.closest('section'); if (!sec) return;
+        var fixo = 0; document.querySelectorAll('.topo, .abas').forEach(function (x) { var cs = getComputedStyle(x); if (cs.position === 'sticky' || cs.position === 'fixed') fixo = Math.max(fixo, x.getBoundingClientRect().bottom); });
+        window.scrollTo({ top: sec.getBoundingClientRect().top + window.scrollY - fixo - 12, behavior: 'smooth' }); };
+      k.onclick = ir; k.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } };
+    });
     $('#buscaLista').oninput = function (e) { estadoCart.lbusca = e.target.value; renderLista(); };
     renderLista();
 
