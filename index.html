@@ -754,6 +754,24 @@ table.arv tr.arv-pode:hover td { background: #F2EBDE; }
 .corpo.pl .sec-mini h2 { font: 800 18px var(--font-titulo); }
 .corpo.pl .sec-mini .desc { font-size: 13.5px; color: #76665A; margin: 2px 0 0; }
 
+/* ===== desempenho diário: igual ao da consultoria (selos arredondados por dia) ===== */
+.diario-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; }
+.diario-table { border-collapse: collapse; font-size: 12px; width: 100%; font-family: var(--font-dados); }
+.diario-table th, .diario-table td { padding: 6px 7px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.diario-table tbody tr:last-child td { border-bottom: 0; }
+.diario-table thead th { color: var(--text-secondary); font-weight: 700; font-size: 11px; background: #FBF7F1; border-bottom: 1px solid var(--line); text-transform: none; letter-spacing: 0; }
+.diario-table td.vend-name, .diario-table th.vend-name-h { text-align: left; font-weight: 600; color: var(--text-primary); position: sticky; left: 0; background: #fff; z-index: 1; box-shadow: 2px 0 4px rgba(0,0,0,.03); }
+.diario-table thead th.vend-name-h { background: #FBF7F1; }
+.diario-cell { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; font-size: 12px; font-weight: 800; }
+.diario-cell.ok { background: #DCEADD; color: #215532; }
+.diario-cell.warn { background: #F5E4C4; color: #8a5a1a; }
+.diario-cell.zero { background: #F5DCD4; color: #7a2b1a; }
+.diario-cell.future { background: transparent; color: #C9BEB3; font-weight: 400; }
+.diario-summary { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text-primary); line-height: 1.7; }
+.diario-summary b { color: #B0492F; }
+@media (max-width: 640px) { .diario-table th, .diario-table td { padding: 5px; } .diario-cell { width: 20px; height: 20px; font-size: 11px; } }
+.card .diario-table td.vend-name { font-weight: 600; font-size: 12px; } .card .diario-table th { padding: 6px 7px; }
+
 </style>
 </head>
 <body>
@@ -1736,8 +1754,9 @@ var CALC = (function () {
         var v = l.dias[d] || 0; if (!v) zeros++;
         return v === 0 ? 0 : v >= md ? 2 : 1;
       });
-      return { nome: l.vend, cel: cel, zeros: zeros, metaDia: md, venda: l.venda };
-    }).sort(function (a, b) { return b.zeros - a.zeros || b.venda - a.venda; });
+      var abaixo = cel.filter(function (c) { return c === 1; }).length;
+      return { nome: l.vend, cel: cel, zeros: zeros, abaixo: abaixo, metaDia: md, venda: l.venda };
+    }).sort(function (a, b) { return b.zeros - a.zeros || b.abaixo - a.abaixo || b.venda - a.venda; });
 
     /* evolução mensal dos anos na base (até 3) */
     var anos = Array.from(new Set(M.meses.map(function (m) { return m.slice(0, 4); }))).sort().slice(-3);
@@ -2567,11 +2586,14 @@ var CALC = (function () {
     /* ---- desempenho diário ---- */
     if (v.diario.length) {
       var zer = v.diario.filter(function (l) { return l.zeros; });
-      h += card('c12', 'Desempenho diário — quem não bateu a meta do dia', '✕ = dia útil sem nenhuma venda · ● âmbar = vendeu, abaixo da meta do dia · ● verde = bateu a meta do dia (meta do mês ÷ ' + v.duTotal + ' dias úteis). Fins de semana e feriados não entram.',
-        '<div class="tab-wrap"><table class="grade-dia"><thead><tr><th>Vendedor</th>' + v.diasUteis.map(function (d) { return '<th class="r">' + d + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        v.diario.map(function (l) { return '<tr><td class="nome">' + esc(l.nome) + '</td>' + l.cel.map(function (c, i) {
-          return '<td class="cel ' + (c == null ? 'fut' : c === 0 ? 'zero' : c === 1 ? 'abaixo' : 'ok') + '" title="' + v.diasUteis[i] + '/' + ym.slice(5) + '">' + (c == null ? '·' : c === 0 ? '✕' : '●') + '</td>'; }).join('') + '</tr>'; }).join('') +
-        '</tbody></table></div>' + (zer.length ? '<p class="nota"><b>' + zer.length + ' vendedor(es)</b> com dia(s) sem nenhuma venda este mês: ' + zer.map(function (l) { return esc(l.nome) + ' (' + l.zeros + ')'; }).join(', ') + '.</p>' : ''));
+      var brl = function (x) { return 'R$ ' + Math.round((x || 0) / 100).toLocaleString('pt-BR'); };
+      h += card('c12', 'Desempenho diário — quem não bateu a meta do dia', 'Vermelho = dia sem nenhuma venda. Âmbar = vendeu, mas abaixo da meta do dia. Verde = bateu a meta do dia. Fins de semana e feriados informados não entram na conta. Em "Todos", os canais (iFood, distribuidores) ficam de fora porque vendem por pedido; escolha o grupo "Outros Canais" para vê-los.',
+        '<div class="diario-scroll"><table class="diario-table"><thead><tr><th class="vend-name-h">Vendedor</th>' + v.diasUteis.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        v.diario.map(function (l) { return '<tr><td class="vend-name">' + esc(l.nome) + '</td>' + l.cel.map(function (c, i) {
+          if (c == null) return '<td><span class="diario-cell future">–</span></td>';
+          var cls = c === 0 ? 'zero' : c === 1 ? 'warn' : 'ok';
+          return '<td><span class="diario-cell ' + cls + '" title="Dia ' + v.diasUteis[i] + (l.metaDia ? ' · meta do dia: ' + brl(l.metaDia) : '') + '">' + (c === 0 ? '✕' : '●') + '</span></td>'; }).join('') + '</tr>'; }).join('') +
+        '</tbody></table></div>' + (zer.length ? '<div class="diario-summary"><b>' + zer.length + ' vendedor(es)</b> com dia(s) sem nenhuma venda este mês: ' + zer.map(function (l) { return esc(l.nome) + ' (' + l.zeros + ')'; }).join(', ') + '.</div>' : '<div class="diario-summary">Nenhum vendedor ficou um dia sem vender até agora neste mês.</div>'));
     }
 
     /* ---- evolução mensal ---- */
