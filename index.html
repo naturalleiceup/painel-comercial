@@ -794,24 +794,27 @@ table.rank-table.arv td.sub { font-size: 15.5px; }
 table.rank-table.arv th.r, table.rank-table.arv td.r, table.rank-table.arv td.num, table.rank-table.arv td.sub { text-align: center; }
 table.rank-table.arv th:not(:first-child), table.rank-table.arv td:not(:first-child) { text-align: center; }
 
-/* ===== cartões com tamanho ajustável ===== */
-.grade > section.card { position: relative; }
+/* ===== cartões com tamanho ajustável (todas as abas e páginas) ===== */
+.grade > .card, .kpis > .kpi { position: relative; }
 .rz-e, .rz-s { position: absolute; z-index: 5; opacity: 0; transition: opacity .15s; touch-action: none; }
 .rz-e { top: 14px; bottom: 14px; right: -6px; width: 12px; cursor: ew-resize; }
 .rz-s { left: 14px; right: 14px; bottom: -6px; height: 12px; cursor: ns-resize; }
-.rz-e::after { content: ""; position: absolute; top: 50%; left: 4px; width: 4px; height: 44px; margin-top: -22px; border-radius: 3px; background: #CDB89C; }
+.kpis > .kpi > .rz-e { top: 8px; bottom: 8px; } .kpis > .kpi > .rz-s { left: 8px; right: 8px; }
+.rz-e::after { content: ""; position: absolute; top: 50%; left: 4px; width: 4px; height: 44px; max-height: 70%; margin-top: -22px; border-radius: 3px; background: #CDB89C; }
+.kpis > .kpi > .rz-e::after { height: 28px; margin-top: -14px; }
 .rz-s::after { content: ""; position: absolute; left: 50%; top: 4px; height: 4px; width: 44px; margin-left: -22px; border-radius: 3px; background: #CDB89C; }
-.grade > section.card:hover > .rz-e, .grade > section.card:hover > .rz-s, .rz-ativo > .rz-e, .rz-ativo > .rz-s { opacity: 1; }
+.grade > .card:hover > .rz-e, .grade > .card:hover > .rz-s, .kpis > .kpi:hover > .rz-e, .kpis > .kpi:hover > .rz-s, .rz-ativo > .rz-e, .rz-ativo > .rz-s { opacity: 1; }
 .rz-e:hover::after, .rz-s:hover::after, .rz-ativo > .rz-e::after, .rz-ativo > .rz-s::after { background: #A15F1D; }
-.grade > section.card.rz-ativo { outline: 2px dashed #CDB89C; outline-offset: 3px; }
+.rz-ativo { outline: 2px dashed #CDB89C; outline-offset: 3px; }
 body.rz-arrastando { user-select: none; cursor: grabbing; }
-.grade > section.card.rz-h { display: flex; flex-direction: column; overflow: auto; }
-.grade > section.card.rz-h > .graf, .grade > section.card.rz-h .graf { flex: 1 1 auto; height: auto; min-height: 140px; }
-.grade > section.card.rz-h > .tab-wrap, .grade > section.card.rz-h > .diario-scroll { flex: 1 1 auto; max-height: none; overflow: auto; }
+.grade > .card.rz-h { display: flex; flex-direction: column; overflow: auto; }
+.grade > .card.rz-h .graf { flex: 1 1 auto; height: auto; min-height: 140px; }
+.grade > .card.rz-h > .tab-wrap, .grade > .card.rz-h > .diario-scroll, .grade > .card.rz-h > div > .tab-wrap { flex: 1 1 auto; max-height: none; overflow: auto; }
+.kpis > .kpi.rz-h { display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .rz-reset-w { text-align: center; margin: 14px 0 4px; }
 .rz-reset { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font: 700 12.5px var(--font-dados); color: var(--text-secondary); cursor: pointer; }
 .rz-reset:hover { color: #6E3F12; border-color: #CDB89C; }
-@media (max-width: 960px) { .rz-e, .rz-s { display: none; } .grade > section.card.rz-h { height: auto !important; } }
+@media (max-width: 960px) { .rz-e, .rz-s { display: none; } .grade > .card.rz-h, .kpis > .kpi.rz-h { height: auto !important; } .kpis > .kpi[data-tam-span] { grid-column: auto !important; } }
 @media print { .rz-e, .rz-s, .rz-reset-w { display: none; } }
 
 </style>
@@ -2436,6 +2439,7 @@ var CALC = (function () {
     if (estado.sec !== 'vendas') {
       ({ inicio: vInicio, encaminhamentos: vEncaminhamentos, planejamento: vPlanejamento, remuneracao: vSecRemuneracao, config: vConfig })[estado.sec](corpo);
       corpo.insertAdjacentHTML('beforeend', '<div class="rodape">' + esc(CFG.rodape || 'Painel Comercial · dados do Questor') + '</div>');
+      ligarTamanhos(corpo, 'pl:' + estado.sec);
       return;
     }
     if (!abasVendas().some(function (a) { return a[0] === estado.aba; })) estado.aba = 'geral';
@@ -2493,67 +2497,83 @@ var CALC = (function () {
 
   /* ================= peças ================= */
   function kpi(rot, val, det, hero) { return '<div class="kpi' + (hero ? ' hero' : '') + '"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + (det || '&nbsp;') + '</div></div>'; }
-  /* ===== cartões com tamanho ajustável (puxar a borda direita = largura com encaixe 1/3, 1/2, 2/3, inteira; borda de baixo = altura livre).
-     O ajuste fica guardado neste navegador (localStorage), por aba e por cartão. ===== */
-  var TAM_CHAVE = 'painel.tamanhos.v1', TAM_COLS = [4, 6, 8, 12];
+  /* ===== cartões com tamanho ajustável, em todas as abas e páginas.
+     Cartões grandes (.grade > .card): borda direita = largura com encaixe 1/3, 1/2, 2/3, inteira; borda de baixo = altura livre.
+     Cartões pequenos de números (.kpis > .kpi): borda direita = quantas colunas da faixa ocupam; borda de baixo = altura livre.
+     O ajuste fica guardado neste navegador (localStorage), por aba/página e por cartão. ===== */
+  var TAM_CHAVE = 'painel.tamanhos.v1', TAM_COLS = [4, 6, 8, 12], tamFimArraste = 0;
+  document.addEventListener('click', function (e) { if (Date.now() - tamFimArraste < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
   function tamLer() { try { return JSON.parse(localStorage.getItem(TAM_CHAVE) || '{}') || {}; } catch (e) { return {}; } }
   function tamGravar(t) { try { localStorage.setItem(TAM_CHAVE, JSON.stringify(t)); } catch (e) {} }
-  function tamIdCartao(sec, i, vistos) {
-    var h = sec.querySelector('.card-cab h2, h2, .h2-t'), t = h ? h.textContent : '';
-    t = t.split(/ · | — | - /)[0].replace(/[0-9]+/g, '').replace(/\s+/g, ' ').trim().toLowerCase() || ('cartao-' + i);
-    if (sec.classList.contains('hero2')) t = 'faturamento do mês';
+  function tamNome(t) { return String(t || '').split(/ · | — | - /)[0].replace(/[0-9]+/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function tamIdItem(el, i, vistos) {
+    var ehKpi = el.classList.contains('kpi'), t;
+    if (el.classList.contains('hero2')) t = 'faturamento do mês';
+    else if (ehKpi) { var r = el.querySelector('.rot, .t'); t = 'kpi:' + (tamNome(r && r.textContent) || i); }
+    else { var h = el.querySelector('.card-cab h2, h2, h3, .h2-t'); t = tamNome(h && h.textContent) || ('cartao-' + i); }
     vistos[t] = (vistos[t] || 0) + 1; return vistos[t] > 1 ? t + '#' + vistos[t] : t;
   }
-  function tamColsDe(sec) { var m = (sec.className.match(/\bc(4|5|6|7|8|12)\b/) || [])[1]; return m ? +m : 12; }
-  function tamPorCols(sec, n) { sec.className = sec.className.replace(/\bc(4|5|6|7|8|12)\b/g, '').replace(/\s+/g, ' ').trim() + ' c' + n; }
-  function tamAltura(sec, h) {
-    if (h) { sec.style.height = h + 'px'; sec.classList.add('rz-h'); } else { sec.style.height = ''; sec.classList.remove('rz-h'); }
-  }
+  function tamColsDe(el) { var m = (el.className.match(/\bc(4|5|6|7|8|12)\b/) || [])[1]; return m ? +m : 12; }
+  function tamPorCols(el, n) { el.className = el.className.replace(/\bc(4|5|6|7|8|12)\b/g, '').replace(/\s+/g, ' ').trim() + ' c' + n; }
+  function tamSpan(el, n) { if (n && n > 1) { el.style.gridColumn = 'span ' + n; el.dataset.tamSpan = n; } else { el.style.gridColumn = ''; delete el.dataset.tamSpan; } }
+  function tamAltura(el, h) { if (h) { el.style.height = h + 'px'; el.classList.add('rz-h'); } else { el.style.height = ''; el.classList.remove('rz-h'); } }
+  function tamColunasGrade(g) { var n = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length; return n || 1; }
   function ligarTamanhos(alvo, aba) {
     if (!alvo) return;
     var aplicar = function () {
       var T = tamLer(), daAba = T[aba] || {}, vistos = {}, algum = false;
-      alvo.querySelectorAll('.grade > section.card').forEach(function (sec, i) {
-        var id = tamIdCartao(sec, i, vistos); sec.dataset.tamId = id;
-        if (!sec.dataset.tamOrig) sec.dataset.tamOrig = tamColsDe(sec);
-        var g = daAba[id]; if (g) { algum = true; if (g.c) tamPorCols(sec, g.c); tamAltura(sec, g.h); }
-        if (!sec.querySelector(':scope > .rz-e')) {
-          sec.insertAdjacentHTML('beforeend', '<span class="rz-e" title="Arraste para mudar a largura (1/3, 1/2, 2/3 ou inteira)" aria-hidden="true"></span><span class="rz-s" title="Arraste para mudar a altura" aria-hidden="true"></span>');
-          ligarAlcas(sec, aba);
+      alvo.querySelectorAll('.grade > .card, .kpis > .kpi').forEach(function (el, i) {
+        var modo = el.parentNode.classList.contains('grade') ? 'grade' : 'faixa';
+        var id = tamIdItem(el, i, vistos); el.dataset.tamId = id; el.dataset.tamModo = modo;
+        if (modo === 'grade' && !el.dataset.tamOrig) el.dataset.tamOrig = tamColsDe(el);
+        var g = daAba[id];
+        if (g) { algum = true; if (g.c) { if (modo === 'grade') tamPorCols(el, g.c); else tamSpan(el, g.c); } if (g.h) tamAltura(el, g.h); }
+        if (!el.querySelector(':scope > .rz-e')) {
+          el.insertAdjacentHTML('beforeend', '<span class="rz-e" title="Arraste para mudar a largura" aria-hidden="true"></span><span class="rz-s" title="Arraste para mudar a altura (dois cliques voltam ao padrão)" aria-hidden="true"></span>');
+          ligarAlcas(el, aba, alvo);
         }
       });
-      var bt = alvo.querySelector('.rz-reset');
-      if (algum && !bt) { alvo.insertAdjacentHTML('beforeend', '<div class="rz-reset-w"><button type="button" class="rz-reset">↺ Voltar os cartões desta aba ao tamanho padrão</button></div>'); alvo.querySelector('.rz-reset').onclick = function () { var T2 = tamLer(); delete T2[aba]; tamGravar(T2); desenhar(); }; }
-      if (!algum && bt) bt.parentNode.remove();
+      var bt = alvo.querySelector(':scope > .rz-reset-w');
+      if (algum && !bt) { alvo.insertAdjacentHTML('beforeend', '<div class="rz-reset-w"><button type="button" class="rz-reset">↺ Voltar os cartões ' + (aba.indexOf('pl:') === 0 ? 'desta página' : 'desta aba') + ' ao tamanho padrão</button></div>'); alvo.querySelector(':scope > .rz-reset-w .rz-reset').onclick = function () { var T2 = tamLer(); delete T2[aba]; tamGravar(T2); desenhar(); }; }
+      if (!algum && bt) bt.remove();
     };
     aplicar();
     if (alvo._tamObs) alvo._tamObs.disconnect();
     var agendado = false;
-    alvo._tamObs = new MutationObserver(function () { if (agendado) return; agendado = true; requestAnimationFrame(function () { agendado = false; aplicar(); }); });
-    alvo._tamObs.observe(alvo, { childList: true });
+    alvo._tamObs = new MutationObserver(function (ms) {
+      if (agendado || !ms.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && !(n.classList && (n.classList.contains('rz-e') || n.classList.contains('rz-s') || n.classList.contains('rz-reset-w'))); }); })) return;
+      agendado = true; requestAnimationFrame(function () { agendado = false; aplicar(); });
+    });
+    alvo._tamObs.observe(alvo, { childList: true, subtree: true });
   }
-  function ligarAlcas(sec, aba) {
-    var salvar = function (campo, valor) { var T = tamLer(), a = T[aba] || (T[aba] = {}), g = a[sec.dataset.tamId] || (a[sec.dataset.tamId] = {}); if (valor == null) delete g[campo]; else g[campo] = valor; if (!Object.keys(g).length) delete a[sec.dataset.tamId]; if (!Object.keys(a).length) delete T[aba]; tamGravar(T); };
+  function ligarAlcas(el, aba, alvo) {
+    var salvar = function (campo, valor) { var T = tamLer(), a = T[aba] || (T[aba] = {}), g = a[el.dataset.tamId] || (a[el.dataset.tamId] = {}); if (valor == null) delete g[campo]; else g[campo] = valor; if (!Object.keys(g).length) delete a[el.dataset.tamId]; if (!Object.keys(a).length) delete T[aba]; tamGravar(T); };
+    var depois = function () { el.classList.remove('rz-ativo'); tamFimArraste = Date.now(); ligarTamanhos(alvo, aba); };
     var arrastar = function (ev, mover, fim) {
       if (window.matchMedia('(max-width: 960px)').matches) return;
-      ev.preventDefault(); ev.stopPropagation(); document.body.classList.add('rz-arrastando');
-      var mv = function (e) { mover(e); }, up = function (e) { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.body.classList.remove('rz-arrastando'); fim(e); };
+      ev.preventDefault(); ev.stopPropagation(); document.body.classList.add('rz-arrastando'); el.classList.add('rz-ativo');
+      var mv = function (e) { mover(e); }, up = function (e) { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.body.classList.remove('rz-arrastando'); fim(e); depois(); };
       document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
     };
-    sec.querySelector(':scope > .rz-e').addEventListener('pointerdown', function (ev) {
-      var grade = sec.parentNode, gr = grade.getBoundingClientRect(), esq = sec.getBoundingClientRect().left, colW = (gr.width + 16) / 12, atual = tamColsDe(sec);
-      sec.classList.add('rz-ativo');
-      arrastar(ev, function (e) {
-        var n = Math.max(1, Math.round((e.clientX - esq + 16) / colW)), melhor = TAM_COLS.reduce(function (a, b) { return Math.abs(b - n) < Math.abs(a - n) ? b : a; }, 12);
-        if (melhor !== atual) { atual = melhor; tamPorCols(sec, melhor); }
-      }, function () { sec.classList.remove('rz-ativo'); salvar('c', atual === +sec.dataset.tamOrig ? null : atual); ligarTamanhos(sec.closest('.grade').parentNode, aba); });
+    ['click', 'dblclick'].forEach(function (t) { el.querySelectorAll(':scope > .rz-e, :scope > .rz-s').forEach(function (a) { a.addEventListener(t, function (e) { e.stopPropagation(); }); }); });
+    el.querySelector(':scope > .rz-e').addEventListener('pointerdown', function (ev) {
+      var grade = el.parentNode, gr = grade.getBoundingClientRect(), esq = el.getBoundingClientRect().left, gap = parseFloat(getComputedStyle(grade).columnGap) || 16;
+      if (el.dataset.tamModo === 'grade') {
+        var colW = (gr.width + gap) / 12, atual = tamColsDe(el);
+        arrastar(ev, function (e) {
+          var n = Math.max(1, Math.round((e.clientX - esq + gap) / colW)), melhor = TAM_COLS.reduce(function (a, b) { return Math.abs(b - n) < Math.abs(a - n) ? b : a; }, 12);
+          if (melhor !== atual) { atual = melhor; tamPorCols(el, melhor); }
+        }, function () { salvar('c', atual === +el.dataset.tamOrig ? null : atual); });
+      } else {
+        var ncol = tamColunasGrade(grade), cw = (gr.width + gap) / ncol, sp = +(el.dataset.tamSpan || 1);
+        arrastar(ev, function (e) { var n = Math.max(1, Math.min(ncol, Math.round((e.clientX - esq + gap) / cw))); if (n !== sp) { sp = n; tamSpan(el, n); } }, function () { salvar('c', sp > 1 ? sp : null); });
+      }
     });
-    sec.querySelector(':scope > .rz-s').addEventListener('pointerdown', function (ev) {
-      var topo = sec.getBoundingClientRect().top, h = sec.offsetHeight;
-      sec.classList.add('rz-ativo');
-      arrastar(ev, function (e) { h = Math.max(160, Math.round(e.clientY - topo)); tamAltura(sec, h); }, function () { sec.classList.remove('rz-ativo'); salvar('h', h); ligarTamanhos(sec.closest('.grade').parentNode, aba); });
+    el.querySelector(':scope > .rz-s').addEventListener('pointerdown', function (ev) {
+      var topo = el.getBoundingClientRect().top, h = el.offsetHeight, min = el.classList.contains('kpi') ? 70 : 160;
+      arrastar(ev, function (e) { h = Math.max(min, Math.round(e.clientY - topo)); tamAltura(el, h); }, function () { salvar('h', h); });
     });
-    sec.querySelector(':scope > .rz-s').addEventListener('dblclick', function () { tamAltura(sec, null); salvar('h', null); ligarTamanhos(sec.closest('.grade').parentNode, aba); });
+    el.querySelector(':scope > .rz-s').addEventListener('dblclick', function () { tamAltura(el, null); salvar('h', null); ligarTamanhos(alvo, aba); });
   }
 
   function card(cls, titulo, desc, corpo, extraCab) {
