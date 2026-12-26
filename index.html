@@ -774,10 +774,14 @@ table.arv tr.arv-pode:hover td { background: #F2EBDE; }
 .kpi.kc.clic { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .kpi.kc.clic:hover, .kpi.kc.clic:focus-visible { border-color: #CDB89C; box-shadow: 0 2px 10px rgba(110,63,18,.10); outline: none; }
 /* categorias mês a mês: mais espaço entre as colunas dos meses */
-table.tab-cat.tab-cat-esp td, table.tab-cat.tab-cat-esp th { padding: 8px 8px; }
+table.tab-cat.tab-cat-esp td, table.tab-cat.tab-cat-esp th { padding: 8px 7px; }
 table.tab-cat.tab-cat-esp td:first-child, table.tab-cat.tab-cat-esp th:first-child { padding-left: 4px; }
 table.tab-cat.tab-cat-esp .col-var { padding-left: 12px; min-width: 84px; }
-table.tab-cat.tab-cat-esp tbody td:first-child { min-width: 110px; }
+table.tab-cat.tab-cat-esp tbody td:first-child { min-width: 96px; }
+table.tab-cat.tab-cat-esp th.col-var, table.tab-cat.tab-cat-esp td.col-var { text-align: center; padding-left: 8px; padding-right: 2px; }
+table.tab-cat.tab-cat-esp td.col-var { white-space: nowrap; }
+table.tab-cat.tab-cat-esp td.col-var .var-v { display: inline-block; margin-right: 5px; }
+table.tab-cat.tab-cat-esp .col-var { min-width: 0; }
 
 </style>
 </head>
@@ -2086,7 +2090,7 @@ var CALC = (function () {
         var x = T[c + '|' + e]; if (!x || (e !== '*' && f.emp !== 'todas' && f.emp)) return;
         if (e !== '*' && !x.s.some(function (v) { return v; })) return;
         var n = x.s.length;
-        linhas.push({ cat: c, emp: e, serie: x.s, sh: t.s[n - 1] ? x.s[n - 1] / t.s[n - 1] * 100 : null, pct: x.penAte ? (x.s[n - 1] / x.penAte - 1) * 100 : null });
+        linhas.push({ cat: c, emp: e, serie: x.s, sh: t.s[n - 1] ? x.s[n - 1] / t.s[n - 1] * 100 : null, pct: x.penAte ? (x.s[n - 1] / x.penAte - 1) * 100 : null, dif: x.s[n - 1] - x.penAte });
       });
     });
     return { meses: meses, linhas: linhas, ult: ult, pen: pen, corte: corte, aberto: aberto, medida: med };
@@ -2840,7 +2844,7 @@ var CALC = (function () {
     var corCat = { 'Picolés': '#C97A2C', 'Sorvetes 420g': '#8C6469', 'Gelatos, Sorvetes e Sorbets': '#3F7D52', 'Taxas e embalagens': '#C9BEB3' };
     h += card('c12', 'Categorias mês a mês · Naturalle x Selecto', (Q ? 'Unidades vendidas' : 'Faturamento sem imposto (R$)') + ' por categoria e empresa, mês a mês. O mês mais recente pode estar em andamento. Picolés = todos os picolés; Sorvetes 420g = todo item de 420 g; Gelatos, Sorvetes e Sorbets = os demais produtos; Taxas e embalagens = taxa de entrega, embalagem, frete, sacola, caixa e carrinho.',
       '<div class="tab-wrap"><table class="tab-cat tab-cat-esp"><thead><tr><th>Categoria</th><th>Empresa</th>' + cm.meses.map(function (m) { return '<th class="r">' + CALC.curtoMes(m) + '</th>'; }).join('') + '<th class="r col-var">' + CALC.curtoMes(cm.ult) + ' vs ' + CALC.curtoMes(cm.pen) + (cm.aberto ? ' (até dia ' + cm.corte + ')' : '') + '</th></tr></thead><tbody>' +
-      cm.linhas.map(function (l) { var tot = l.emp === '*'; return '<tr class="' + (tot ? 'forte' : '') + '"><td>' + (tot ? '<i class="dot" style="background:' + corCat[l.cat] + '"></i>' + esc(l.cat) : '') + '</td><td>' + (tot ? (estado.emp === 'todas' ? 'As duas' : CALC.NOME_EMP[estado.emp]) : CALC.NOME_EMP[l.emp]) + '</td>' + l.serie.map(function (x) { return '<td class="r num">' + fmtK(x) + '</td>'; }).join('') + '<td class="r col-var">' + pct1(l.pct, true) + '</td></tr>'; }).join('') +
+      cm.linhas.map(function (l) { var tot = l.emp === '*'; return '<tr class="' + (tot ? 'forte' : '') + '"><td>' + (tot ? '<i class="dot" style="background:' + corCat[l.cat] + '"></i>' + esc(l.cat) : '') + '</td><td>' + (tot ? (estado.emp === 'todas' ? 'As duas' : CALC.NOME_EMP[estado.emp]) : CALC.NOME_EMP[l.emp]) + '</td>' + l.serie.map(function (x) { return '<td class="r num">' + fmtK(x) + '</td>'; }).join('') + '<td class="r col-var">' + (l.dif == null || (!l.dif && l.pct == null) ? '' : '<span class="var-v ' + (l.dif >= 0 ? 'delta-pos' : 'delta-neg') + '">' + (l.dif > 0 ? '+' : l.dif < 0 ? '−' : '') + (Q ? '' : 'R$ ') + fmtK(Math.abs(l.dif)) + '</span>') + pct1(l.pct, true) + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
     /* KPIs */
     var kc = function (rot, val, det) { return '<div class="kpi centro kc"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; };
