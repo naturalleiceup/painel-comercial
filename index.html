@@ -1870,6 +1870,8 @@ var CALC = (function () {
     if (fv !== 'todos') { R.atu = vendNotas[fv + '|atu'] || 0; R.ant = vendNotas[fv + '|ant'] || 0; R.antP = vendNotas[fv + '|antP'] || 0; R.pct = R.ant ? (R.atu / R.ant - 1) * 100 : null; }
     R.pctP = R.antP ? (R.atu / R.antP - 1) * 100 : null;
     R.ritmo = R.ant && duAtu && duAnt ? ((R.atu / duAtu) / (R.ant / duAnt) - 1) * 100 : null;
+    var duAntP = uteis(M, ant, 1, corteMesmo); // mesmo período (como na consultoria), só para o cartão "Ritmo por dia útil"
+    R.ritmoP = R.antP && duAtu && duAntP ? ((R.atu / duAtu) / (R.antP / duAntP) - 1) * 100 : null;
     var porV = {}; doGrupo.forEach(function (c) { (porV[c.vend] = porV[c.vend] || []).push(c); });
     var vendRows = Object.keys(porV).map(function (v) { var r = resumo(porV[v]); r.vend = v; r.atu = vendNotas[v + '|atu'] || 0; r.ant = vendNotas[v + '|ant'] || 0; r.pct = r.ant ? (r.atu / r.ant - 1) * 100 : null; return r; })
       .filter(function (r) { return r.atu || r.ant; }).sort(function (a, b) { return b.ant - a.ant; });
@@ -1901,7 +1903,7 @@ var CALC = (function () {
         var med = gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2, ultD = ords[ords.length - 1].fim, sem = hoje - ultD;
         if (sem > med) iv.push({ id: k, nome: x.nome, vend: x.vend, intervalo: med, diasSem: sem, atraso: sem - med, ult: ultD, ultTxt: dataTxt(ultD), nCompras: ords.length, ticket: x.v2 / ords.length }); }
     });
-    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, corteMesmo: corteMesmo, duAtu: duAtu, duAnt: duAnt, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot, ncm: ncm, iv: iv, m3: m3,
+    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, corteMesmo: corteMesmo, duAtu: duAtu, duAnt: duAnt, duAntP: duAntP, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot, ncm: ncm, iv: iv, m3: m3,
       top: escopo.filter(function (c) { return c.atu > 0; }).sort(function (a, b) { return b.atu - a.atu; }).slice(0, 10),
       queda: escopo.filter(function (c) { return c.dif < 0; }).sort(function (a, b) { return a.dif - b.dif; }).slice(0, 10) };
   }
@@ -3011,7 +3013,7 @@ var CALC = (function () {
       '<span class="cart-intro">A carteira faturou <b>' + compactoBRL(Rs.atu) + '</b> de ' + per + '/' + mm3 + ', ' + pct1(Rs.pct, true) + ' contra ' + ma3 + ' inteiro, ' + perAnt + '/' + ma3 + ' (por dia útil, ' + pct1(Rs.ritmo) + '). <b>' + Rs.nc_n + '</b> clientes que compraram em ' + ma3 + ' ainda não compraram (' + compactoBRL(Rs.nc_rs) + ' em ' + ma3 + ') e <b>' + Rs.cm_n + '</b> estão comprando menos (' + compactoBRL(-Rs.cm_rs) + ' de queda).</span>', '');
     h += '<div class="kpis kp6c">' +
       kpiCart('Faturamento da carteira · ' + per + '/' + mm3, compactoBRL(Rs.atu), pct1(Rs.pctP, true) + ' vs 01 a ' + ('0' + c.corteMesmo).slice(-2) + '/' + ma3 + ' (' + compactoBRL(Rs.antP) + ')') +
-      kpiCart('Ritmo por dia útil', Rs.ritmo == null ? '—' : (Rs.ritmo < 0 ? neg(pct1(Rs.ritmo)) : pos(pct1(Rs.ritmo))), c.duAtu + ' dias úteis em ' + mm3 + ' x ' + c.duAnt + ' em ' + ma3) +
+      kpiCart('Ritmo por dia útil', Rs.ritmoP == null ? '—' : (Rs.ritmoP < 0 ? neg(pct1(Rs.ritmoP)) : pos(pct1(Rs.ritmoP))), c.duAtu + ' dias úteis em ' + mm3 + ' x ' + c.duAntP + ' em ' + ma3) +
       kpiCart('Clientes que compraram · ' + per, N(Rs.cliAtu), 'em ' + mm3 + ' x ' + N(Rs.cliAnt) + ' em ' + ma3) +
       kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + perAnt + '/' + ma3) +
       kpiCart('Venda por loja · ' + per, R(vl), pct1(vl && vlA ? vl / vlA * 100 - 100 : null, true) + ' vs ' + R(vlA) + ' em ' + ma3) +
