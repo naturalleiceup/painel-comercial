@@ -1104,7 +1104,7 @@ var CALC = (function () {
   var GRUPOS = ['Vendedores da casa', 'Representantes', 'Outros canais'];
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var MESES_C = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-  var CONSUMIDOR = /CONSUMIDOR FINAL|CLIENTES DIVERSOS/;
+  var CONSUMIDOR = /^CONSUMIDOR( FINAL)?$|CONSUMIDOR FINAL|CLIENTES DIVERSOS/; /* "CONSUMIDOR" (cód. 1928) é o consumidor final com o nome curto */
 
   /* ---------- leitura dos cadastros ---------- */
   function numBR(s) { return QUESTOR.num(String(s == null ? '' : s).replace(/%/g, '').trim()); }
