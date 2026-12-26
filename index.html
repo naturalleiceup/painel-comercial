@@ -628,6 +628,132 @@ table.arv tr.arv-pode:hover td { background: #F2EBDE; }
 .si-b small { display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-top: 2px; }
 .si-bar { margin-top: 10px; height: 22px; } .si-bar em { line-height: 22px; font-size: 12px; }
 
+/* ===== cartão do faturamento do mês: igual ao da consultoria (hero2) ===== */
+.card.hero2 { background: #FFFDFA; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 1px 2px rgba(110,63,18,.06), 0 6px 18px rgba(110,63,18,.05); padding: 20px 22px 18px; color: var(--text-primary); }
+.hero2 .h2-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.hero2 .h2-t { font: 900 12px/1 var(--font-dados); letter-spacing: .07em; text-transform: uppercase; color: var(--text-secondary); }
+.hero2 .h2-pct { font: 800 18px/1 var(--font-titulo); color: #6E3F12; white-space: nowrap; }
+.hero2 .h2-val { font: 800 clamp(38px, 8.5vw, 64px)/1.02 var(--font-titulo); letter-spacing: -.035em; margin: 8px 0 4px; }
+.hero2 .bar2 { position: relative; height: 24px; background: #F1E7DA; border-radius: 99px; margin: 38px 0 30px; }
+.hero2 .bar2 .fill { position: relative; height: 100%; border-radius: 99px; overflow: hidden; transition: width 1.1s cubic-bezier(.22,1,.36,1); }
+.hero2 .bar2 .fill::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.35) 50%, transparent 80%); animation: h2sheen 2.8s 1.2s cubic-bezier(.22,1,.36,1) infinite; }
+@keyframes h2sheen { 60%, 100% { transform: translateX(100%); } }
+.hero2 .fill.f-marca { background: #A15F1D; } .hero2 .fill.f-ok { background: #2F8A4F; } .hero2 .fill.f-bad { background: #D2492E; }
+.hero2 .mk { position: absolute; top: -6px; bottom: -6px; width: 3px; margin-left: -1.5px; border-radius: 2px; }
+.hero2 .mk.meta { background: var(--text-primary); }
+.hero2 .mk.ant { background: repeating-linear-gradient(#8C6469 0 4px, transparent 4px 7px); }
+.hero2 .mk-lbl { position: absolute; white-space: nowrap; transform: translateX(-50%); font: 800 12px/1 var(--font-dados); }
+.hero2 .mk.meta .mk-lbl { bottom: calc(100% + 6px); color: var(--text-primary); }
+.hero2 .mk.ant .mk-lbl { top: calc(100% + 6px); color: #8C6469; }
+.hero2 .mk.edge-l .mk-lbl { transform: none; left: -2px; } .hero2 .mk.edge-r .mk-lbl { transform: none; right: -2px; }
+.hero2 .h2-row { display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap; font-size: 14px; color: var(--text-secondary); }
+.hero2 .h2-row b { color: var(--text-primary); }
+.hero2 .h2-meta { display: inline-flex; align-items: center; gap: 6px; }
+.hero2 .h2-meta-v { display: inline-block; min-width: 130px; font: 800 15px var(--font-dados); color: var(--text-primary); background: #FBF7F1; border: 1px solid var(--line); border-radius: 9px; padding: 5px 9px; }
+.hero2 .h2-status { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; padding: 11px 14px; border-radius: 12px; font-weight: 800; font-size: 14px; }
+.hero2 .h2-status i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.hero2 .h2-status.s-marca { background: #F7E6D2; color: #6E3F12; } .hero2 .h2-status.s-marca i { background: #A15F1D; }
+.hero2 .h2-status.s-ok { background: #E1F2E6; color: #1f6138; } .hero2 .h2-status.s-ok i { background: #2F8A4F; }
+.hero2 .h2-status.s-bad { background: #FDE4DF; color: #9a2f1c; } .hero2 .h2-status.s-bad i { background: #D2492E; }
+.hero2 .h2-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text-secondary); font-weight: 700; margin-bottom: 14px; }
+.hero2 .h2-leg span { display: inline-flex; align-items: center; gap: 6px; } .hero2 .h2-leg i { width: 10px; height: 10px; border-radius: 3px; }
+.hero2 .h2-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.hero2 .h2-mini > div { background: #FBF7F1; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.hero2 .h2-mini .t { font: 900 11.5px/1 var(--font-dados); letter-spacing: .07em; text-transform: uppercase; color: var(--text-secondary); }
+.hero2 .h2-mini .v { font: 800 22px/1.1 var(--font-titulo); letter-spacing: -.02em; margin: 8px 0 6px; }
+.hero2 .h2-mini .s { font-size: 12.5px; font-weight: 800; color: var(--text-secondary); }
+.hero2 .h2-mini .s.up { color: #2F8A4F; } .hero2 .h2-mini .s.down { color: #D2492E; }
+.hero2 .h2-foot { margin-top: 12px; font-size: 11.5px; color: var(--text-secondary); }
+.hero2 .h2-foot b { color: var(--text-primary); }
+@media (max-width: 640px) { .hero2 .h2-mini { grid-template-columns: minmax(0, 1fr); } .card.hero2 { padding: 16px; } }
+@media (prefers-reduced-motion: reduce) { .hero2 .bar2 .fill::after { animation: none; } }
+.hero2 .bar2 .mk .mk-lbl { top: auto; bottom: auto; right: auto; left: auto; }
+.hero2 .bar2 .mk.meta .mk-lbl { bottom: calc(100% + 6px); }
+.hero2 .bar2 .mk.ant .mk-lbl { top: calc(100% + 6px); }
+.hero2 .bar2 .mk.edge-l .mk-lbl { left: -2px; } .hero2 .bar2 .mk.edge-r .mk-lbl { right: -2px; }
+.hero2 .bar2 .mk { transform: none; }
+.hero2 .bar2 .fill { position: relative; top: auto; bottom: auto; }
+
+/* ===== Início: mesmo visual da plataforma da consultoria (picolé escuro, cartões) ===== */
+.hero-inicio { background: #2B1A10 !important; color: #E9DCCB; border: 0 !important; border-radius: 24px !important; padding: 26px 28px 24px !important; position: relative; overflow: hidden; box-shadow: none !important; }
+.hero-inicio h2 { color: #fff; font: 800 clamp(24px, 3vw, 34px)/1.15 var(--font-titulo); letter-spacing: -.01em; margin: 0; }
+.hero-inicio .ola { color: #B49E87; font-weight: 700; margin: 0 0 4px; }
+.hero-inicio p.resumo { max-width: 60ch; margin: 10px 0 0; color: #E9DCCB; font-size: 15.5px; }
+.hero-inicio .picole { margin-top: 22px; display: flex; align-items: center; }
+.hero-inicio .picole .pcorpo { position: relative; flex: 1; height: 46px; border-radius: 23px 999px 999px 23px; background: #4C3220; overflow: hidden; }
+.hero-inicio .picole .fruta { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #C8731F, #EF742B); transition: width 1.2s cubic-bezier(.2,.7,.2,1); }
+.hero-inicio .picole .marca-meta { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff; opacity: .9; }
+.hero-inicio .picole .palito { width: 54px; height: 14px; background: #D9B98C; border-radius: 0 8px 8px 0; flex: none; }
+.hero-inicio .picole .lbl { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font: 800 18px var(--font-titulo); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.hero-inicio .hero-leg { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 13.5px; color: #B49E87; }
+.hero-inicio .hero-leg b { color: #fff; }
+.ini-grade .card { background: #fff; border: 1px solid #E6DCCD; border-radius: 18px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(43,26,16,.06), 0 6px 18px rgba(43,26,16,.06); }
+.ini-grade .card-cab h2 { font: 800 18px var(--font-titulo); color: var(--text-primary); }
+.ini-grade .card-cab .desc { font-size: 13.5px; color: #76665A; margin-top: 2px; }
+.ini-kpis { gap: 16px; }
+.ini-kpis .kpi { background: #fff; border: 1px solid #E6DCCD; border-radius: 18px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(43,26,16,.06), 0 6px 18px rgba(43,26,16,.06); text-align: left; }
+.ini-kpis .kpi.clic { cursor: pointer; transition: border-color .15s; } .ini-kpis .kpi.clic:hover { border-color: #CDB89C; }
+.ini-kpis .kpi .t { font-size: 13px; font-weight: 800; color: #76665A; text-transform: none; letter-spacing: 0; }
+.ini-kpis .kpi .v { font: 800 28px/1.1 var(--font-titulo); margin-top: 6px; letter-spacing: -.02em; color: var(--text-primary); }
+.ini-kpis .kpi .s { font-size: 13px; color: #76665A; margin-top: 4px; }
+.ini-kpis .v.ok { color: #4F7A4A; } .ini-kpis .v.bad { color: #B23A3A; } .ini-kpis .v.warn { color: #B7791F; }
+@media (max-width: 700px) { .ini-kpis .kpi .v { font-size: 24px; } }
+.btn.btn-car { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 10px; padding: 10px 16px; background: #A15F1D; color: #fff; font-weight: 800; font-size: 14px; line-height: 1.1; box-shadow: none; }
+.btn.btn-car:hover { background: #6E3F12; } .btn.btn-car.sm { padding: 7px 11px; font-size: 13px; border-radius: 8px; }
+.vazio-ini { text-align: center; padding: 34px 16px; color: #76665A; }
+.vazio-ini b { display: block; color: var(--text-primary); font-size: 16px; margin-bottom: 4px; }
+.ini-grade .li-t { border-bottom: 0; border-top: 1px solid #F0E9DE; padding: 11px 2px; }
+.ini-grade .li-t:first-child { border-top: 0; }
+.ini-grade .li-t .tt { font-weight: 800; } .ini-grade .li-t .tt small { font-weight: 600; font-size: 12.5px; color: #76665A; }
+.ini-grade .chip.ruim { background: #F8E3E1; color: #B23A3A; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 800; }
+
+/* ===== páginas da plataforma (Início, Encaminhamentos, Planejamento, Remuneração, Configurações):
+   mesmos cartões, botões, abas e quadro da plataforma da consultoria ===== */
+.corpo.pl .abas.sub { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 0; margin-bottom: 18px; overflow: visible; }
+.corpo.pl .abas.sub button { border: 1px solid #E6DCCD; background: #fff; border-radius: 999px; padding: 7px 14px; font-weight: 800; font-size: 14px; color: #76665A; }
+.corpo.pl .abas.sub button.on { background: #2B1A10; border-color: #2B1A10; color: #fff; }
+.corpo.pl .sec-cab h1 { font: 800 22px var(--font-titulo); letter-spacing: -.01em; }
+.corpo.pl .card { background: #fff; border: 1px solid #E6DCCD; border-radius: 18px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(43,26,16,.06), 0 6px 18px rgba(43,26,16,.06); }
+.corpo.pl .card-cab h2 { font: 800 18px var(--font-titulo); color: var(--text-primary); }
+.corpo.pl .card-cab .desc { font-size: 13.5px; color: #76665A; }
+.corpo.pl .kpi { background: #fff; border: 1px solid #E6DCCD; border-radius: 18px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(43,26,16,.06), 0 6px 18px rgba(43,26,16,.06); text-align: left; }
+.corpo.pl .kpi .rot, .corpo.pl .kpi .t { font-size: 13px; font-weight: 800; color: #76665A; text-transform: none; letter-spacing: 0; }
+.corpo.pl .kpi .val, .corpo.pl .kpi .v { font: 800 28px/1.1 var(--font-titulo); margin: 6px 0 0; letter-spacing: -.02em; }
+.corpo.pl .kpi .det, .corpo.pl .kpi .s { font-size: 13px; color: #76665A; margin-top: 4px; }
+.corpo.pl .kpi .delta-neg, .corpo.pl .kpi .val.delta-neg { color: #B23A3A; } .corpo.pl .kpi .delta-pos, .corpo.pl .kpi .val.delta-pos { color: #4F7A4A; }
+.corpo.pl .kpis { gap: 16px; }
+.corpo.pl .btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 10px; padding: 10px 16px; background: transparent; color: #6E3F12; box-shadow: inset 0 0 0 1px #E6DCCD; font-weight: 800; font-size: 14px; line-height: 1.1; }
+.corpo.pl .btn:hover { background: #F4E6D3; }
+.corpo.pl .btn.pri, .corpo.pl .btn.btn-car { background: #A15F1D; color: #fff; box-shadow: none; }
+.corpo.pl .btn.pri:hover, .corpo.pl .btn.btn-car:hover { background: #6E3F12; }
+.corpo.pl .btn.sm { padding: 7px 11px; font-size: 13px; border-radius: 8px; }
+.corpo.pl .btn.perigo { color: #B23A3A; }
+.corpo.pl .filtros-q select, .corpo.pl .filtros-q .busca { width: auto; min-width: 150px; padding: 7px 10px; font-size: 14px; font-weight: 600; border: 1px solid #E6DCCD; border-radius: 10px; background: #fff; }
+.corpo.pl .filtros-q .busca { min-width: 220px; flex: 1; max-width: 340px; }
+.corpo.pl .quadro { gap: 14px; }
+.corpo.pl .coluna { background: #F3ECE2; border: 0; border-radius: 16px; padding: 10px; min-height: 140px; gap: 8px; }
+.corpo.pl .coluna.sobre { background: #F3ECE2; outline: 2px dashed #A15F1D; outline-offset: -4px; }
+.corpo.pl .col-h { font-weight: 900; font-size: 14px; padding: 4px 6px 6px; }
+.corpo.pl .col-h i { width: 9px; height: 9px; border-radius: 50%; } .corpo.pl .col-h span { color: #76665A; font-weight: 800; }
+.corpo.pl .col-vazia { color: #76665A; }
+.corpo.pl .cartao { --pc: #CDBFAC; background: linear-gradient(var(--pc), var(--pc)) no-repeat 12px 8px / calc(100% - 24px) 3px, #fff; border: 1px solid #E6DCCD; border-left-width: 1px; border-radius: 12px; padding: 16px 12px 10px; box-shadow: 0 1px 1px rgba(43,26,16,.05); }
+.corpo.pl .cartao:hover { border-color: #D4C3AC; }
+.corpo.pl .cartao.prio-alta { --pc: #B23A3A; } .corpo.pl .cartao.prio-media { --pc: #B7791F; } .corpo.pl .cartao.prio-baixa { --pc: #CDBFAC; }
+.corpo.pl .cartao b { font-weight: 800; font-size: 14.5px; line-height: 1.3; }
+.corpo.pl .chip { border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 800; background: #F0E9DE; color: #76665A; }
+.corpo.pl .chip.ok { background: #E4EEDF; color: #4F7A4A; } .corpo.pl .chip.ruim { background: #F8E3E1; color: #B23A3A; } .corpo.pl .chip.aten { background: #FBEFD9; color: #B7791F; }
+.corpo.pl .vazio { text-align: center; padding: 34px 16px; color: #76665A; border: 0; background: none; font-size: 14px; }
+.corpo.pl .prog { background: #F0E9DE; } .corpo.pl .prog b { background: #A15F1D; }
+.corpo.pl .li-t { border-bottom: 0; border-top: 1px solid #F0E9DE; padding: 11px 2px; } .corpo.pl .li-t:first-child { border-top: 0; }
+.corpo.pl .li-t .tt { font-weight: 800; } .corpo.pl .li-t .tt small { font-weight: 600; font-size: 12.5px; color: #76665A; }
+.corpo.pl .inp { background: #fff; border: 1px solid #E6DCCD; border-radius: 10px; font-size: 14.5px; font-weight: 600; }
+.corpo.pl .inp:focus { outline: none; border-color: #A15F1D; box-shadow: 0 0 0 3px rgba(161,95,29,.15); }
+.corpo.pl .kpi.hero { background: #2B1A10; border-color: #2B1A10; color: #fff; }
+.corpo.pl .kpi.hero .rot, .corpo.pl .kpi.hero .det { color: #B49E87; }
+.corpo.pl .kpi.hero .val { color: #fff; }
+.corpo.pl .sec-mini h2 { font: 800 18px var(--font-titulo); }
+.corpo.pl .sec-mini .desc { font-size: 13.5px; color: #76665A; margin: 2px 0 0; }
+
 </style>
 </head>
 <body>
@@ -2474,22 +2600,41 @@ var CALC = (function () {
     var pctMeta = S.meta ? S.realizadoComMeta / S.meta * 100 : null;
     var marcaHoje = S.meta && v.metaAte ? v.metaAte / S.meta * 100 : null, marcaAnt = S.meta && v.antMesmo != null ? v.antMesmo / S.meta * 100 : null;
     var gapAte = v.metaAte != null ? S.realizado - v.metaAte : null;
-    var corBarra = pctMeta == null ? 'var(--c-total)' : (gapAte >= 0 ? 'var(--good)' : (v.antMesmo != null && S.realizado >= v.antMesmo ? 'var(--warning)' : 'var(--critical)'));
-    h += '<section class="card c12 heroi"><div class="heroi-top"><div><div class="rot">Faturamento de ' + mesNome + ' · ' + nomeCampo + '</div><div class="heroi-val num">' + R(S.realizado) + '</div></div>' +
-      (pctMeta != null ? '<div class="heroi-pct"><b class="num">' + P(pctMeta) + '</b> da meta do mês' + (v.aberto ? '' : ' · mês fechado') + '</div>' : '<div class="heroi-pct">sem meta cadastrada</div>') + '</div>';
-    if (S.meta) {
-      h += '<div class="barra-meta" role="img" aria-label="' + P(pctMeta) + ' da meta"><b style="width:' + Math.min(100, pctMeta) + '%;background:' + corBarra + '"></b>' +
-        (v.aberto && marcaHoje != null ? '<i class="marca-hoje" style="left:' + Math.min(100, marcaHoje) + '%"><span>▼ meta até ' + dd + '</span></i>' : '') +
-        (marcaAnt != null ? '<i class="marca-ant" style="left:' + Math.min(100, marcaAnt) + '%"><span>▲ ' + mAnt + ' até ' + v.corteAnt + '</span></i>' : '') + '</div>' +
-        '<div class="heroi-linha"><span>Meta do mês <b class="num">' + R(S.meta) + '</b></span><span>Falta <b class="num">' + R(Math.max(0, v.faltaMeta)) + '</b></span></div>';
-      if (v.aberto && gapAte != null) h += '<div class="aviso-gap ' + (gapAte >= 0 ? 'ok' : 'neg') + '">' + (gapAte >= 0 ? '+' + R(gapAte) + ' acima' : '−' + R(-gapAte) + ' abaixo') + ' da meta até ' + dd + ' (' + R(v.metaAte) + ')</div>';
-      h += '<div class="legenda" style="margin:8px 0 12px"><span><i class="dot" style="background:var(--good)"></i>bateu a meta até a data</span><span><i class="dot" style="background:var(--warning)"></i>abaixo da meta, acima de ' + mAnt + ' no mesmo período</span><span><i class="dot" style="background:var(--critical)"></i>abaixo dos dois</span></div>';
+    var mAb = mAnt.split('/')[0].toLowerCase(), mAtuAb = CALC.curtoMes(ym).split('/')[0].toLowerCase();
+    var ddAnt = v.corteAnt ? ('0' + v.corteAnt).slice(-2) + '/' + v.ant.slice(5) : '';
+    var temAnt = v.antMesmo != null;
+    /* cor da barra (igual à consultoria): laranja = bateu a meta até a data; verde = abaixo da meta mas acima do mês anterior; vermelho = abaixo dos dois */
+    var corH = 'marca';
+    if (S.meta) { if (v.metaAte != null && S.realizado < v.metaAte) corH = (temAnt && S.realizado >= v.antMesmo) ? 'ok' : 'bad'; }
+    else if (temAnt && S.realizado < v.antMesmo) corH = 'bad';
+    var escala = S.meta || Math.max(v.antInteiro || 0, S.realizado, 1);
+    var posH = function (x) { return Math.max(0, Math.min(100, x / escala * 100)).toFixed(2) + '%'; };
+    var mkH = function (cls, x, lbl) { var pp = x / escala * 100, edge = pp < 9 ? ' edge-l' : (pp > 91 ? ' edge-r' : '');
+      return '<div class="mk ' + cls + edge + '" style="left:' + posH(x) + '"><span class="mk-lbl">' + lbl + '</span></div>'; };
+    var mesTit = mesNome.split(' de ')[0] + '/' + ym.slice(0, 4);
+    h += '<section class="card c12 heroi hero2"><div class="h2-head"><div class="h2-t">Faturamento de ' + mesTit + ' · ' + nomeCampo + '</div>' +
+      '<div class="h2-pct">' + (pctMeta != null ? P(pctMeta) + ' da meta do mês' + (v.aberto ? '' : ' · mês fechado') : 'sem meta definida') + '</div></div>' +
+      '<div class="h2-val num">' + R(S.realizado) + '</div>' +
+      '<div class="bar2" role="img" aria-label="' + (pctMeta != null ? P(pctMeta) + ' da meta' : 'faturamento do mês') + '"><div class="fill f-' + corH + '" style="width:' + posH(S.realizado) + '"></div>' +
+      (S.meta && v.aberto && v.metaAte != null ? mkH('meta', v.metaAte, '▼ meta até ' + dd) : '') +
+      (temAnt ? mkH('ant', v.antMesmo, '▲ ' + mAb + ' até ' + ddAnt) : '') + '</div>' +
+      '<div class="h2-row"><span class="h2-meta">Meta do mês <span>R$</span><span class="h2-meta-v num">' + (S.meta ? Math.round(S.meta / 100).toLocaleString('pt-BR') : '—') + '</span></span>' +
+      '<span>' + (S.meta ? (v.faltaMeta > 0 ? 'Falta <b class="num">' + R(v.faltaMeta) + '</b>' : 'Meta superada em <b class="num">' + R(-v.faltaMeta) + '</b>') : (v.antInteiro ? 'Escala: ' + mAb + ' inteiro (' + R(v.antInteiro) + ')' : '')) + '</span></div>';
+    if (S.meta && v.metaAte != null) {
+      var refH = v.aberto ? v.metaAte : S.meta, dH = (v.aberto ? S.realizado : S.realizadoComMeta) - refH;
+      h += '<div class="h2-status s-' + corH + '"><i></i>' + (dH >= 0 ? '+' : '−') + R(Math.abs(dH)) + ' ' + (dH >= 0 ? 'acima' : 'abaixo') + ' ' + (v.aberto ? 'da meta até ' + dd : 'da meta do mês') + ' (' + R(refH) + ')</div>';
+    } else if (temAnt) {
+      var dA = S.realizado - v.antMesmo;
+      h += '<div class="h2-status s-' + corH + '"><i></i>' + (dA >= 0 ? '+' : '−') + R(Math.abs(dA)) + ' ' + (dA >= 0 ? 'acima' : 'abaixo') + ' de ' + mAb + ' até ' + ddAnt + ' — sem meta neste recorte</div>';
     }
-    h += '<div class="mini3">' +
-      mini(mAnt + ' até ' + v.corteAnt, v.antMesmo != null ? R(v.antMesmo) : '—', v.antMesmo ? delta(S.realizado, v.antMesmo) + ' no mesmo período' : '') +
-      mini(mAnt + ' inteiro', v.antInteiro != null ? R(v.antInteiro) : '—', v.antInteiro ? P(S.realizado / v.antInteiro * 100) + ' já feito' : '') +
-      mini('Acumulado no ano', R(v.acumAno), 'jan a ' + CALC.curtoMes(ym)) + '</div>';
-    if (v.aberto && S.meta && v.fech && v.fech.futuros && v.fech.faltam > 0) h += '<p class="nota">Para bater a meta: ' + R(v.fech.porDia) + ' por dia útil nos ' + v.fech.futuros + ' dias úteis que restam. Dados até ' + dd + '.</p>';
+    h += '<div class="h2-leg"><span><i style="background:#A15F1D"></i>Laranja: bateu a meta até a data</span><span><i style="background:#2F8A4F"></i>Verde: abaixo da meta, acima de ' + mAb + ' no mesmo período</span><span><i style="background:#D2492E"></i>Vermelho: abaixo dos dois</span></div>';
+    var dlt = temAnt && v.antMesmo > 0 ? (S.realizado / v.antMesmo - 1) * 100 : null;
+    h += '<div class="h2-mini">' +
+      '<div><div class="t">' + mAb + ' até ' + (ddAnt || '—') + '</div><div class="v num">' + (temAnt ? R(v.antMesmo) : '—') + '</div><div class="s ' + (dlt == null ? '' : dlt >= 0 ? 'up' : 'down') + '">' + (dlt == null ? 'sem dado diário do mês anterior' : (dlt >= 0 ? '+' : '') + dlt.toFixed(1).replace('.', ',') + '% no mesmo período') + '</div></div>' +
+      '<div><div class="t">' + mAb + ' inteiro</div><div class="v num">' + (v.antInteiro != null ? R(v.antInteiro) : '—') + '</div><div class="s">' + (v.antInteiro ? Math.round(S.realizado / v.antInteiro * 100) + '% já feito' : '') + '</div></div>' +
+      '<div><div class="t">Acumulado no ano</div><div class="v num">' + R(v.acumAno) + '</div><div class="s">jan a ' + mAtuAb + '/' + ym.slice(0, 4) + '</div></div></div>';
+    var ritmoH = v.aberto && S.meta && v.fech && v.fech.futuros && v.fech.faltam > 0 ? 'Para bater a meta: <b>' + R(v.fech.porDia) + '</b> por dia útil nos ' + v.fech.futuros + ' ' + (v.fech.futuros === 1 ? 'que resta' : 'que restam') + '. ' : '';
+    h += '<div class="h2-foot">' + ritmoH + 'Dados do Questor até ' + dd + (estado.gerado ? ' · atualizado em ' + new Date(estado.gerado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '') + '</div>';
     h += '</section>';
 
     /* ---- fechamento do mês ---- */
@@ -3184,7 +3329,7 @@ var CALC = (function () {
     pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
     pptx: 'https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js',
   };
-  var ESTADOS = [{ id: 'afazer', l: 'A fazer', c: '#9a8c7a' }, { id: 'andamento', l: 'Em andamento', c: '#c98a12' }, { id: 'aguardando', l: 'Aguardando alguém', c: '#6a4ce2' }, { id: 'concluido', l: 'Concluído', c: '#2e7d4f' }];
+  var ESTADOS = [{ id: 'afazer', l: 'A fazer', c: '#B49E87' }, { id: 'andamento', l: 'Em andamento', c: '#c98a12' }, { id: 'aguardando', l: 'Aguardando alguém', c: '#8C6469' }, { id: 'concluido', l: 'Concluído', c: '#4F7A4A' }];
   var PRIOS = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
   var AREAS = ['Comercial', 'Marketing', 'Trade marketing', 'Remuneração', 'Treinamento', 'Financeiro', 'Diretoria'];
   var TIPOS_REUNIAO = ['Semanal comercial', 'RMR', 'Diretoria', 'Alinhamento', 'Treinamento'];
@@ -3275,7 +3420,7 @@ var CALC = (function () {
         var n = s.id === 'encaminhamentos' && G ? G.encaminhamentos.filter(function (t) { return t.status !== 'concluido' && t.prazo && diasAte(t.prazo) < 0; }).length : 0;
         return '<a href="#' + s.id + '" data-sec="' + s.id + '" class="' + (atual === s.id ? 'on' : '') + '"><i>' + s.ic + '</i><span>' + s.nome + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</a>';
       }).join('') + '</nav><div class="lat-pe">' + avatar(me.nome) + '<div><b>' + esc(me.nome) + '</b><span>' + ({ admin: 'Administrador', gestor: 'Gestor', vendedor: 'Vendedor' }[me.papel] || '') + (me.local ? ' · ' + (estado.modo === 'previa' ? 'prévia' : 'este computador') : '') + '</span></div>' +
-      (estado.modo === 'api' ? '<button class="lat-btn" id="btSair" title="Sair">⎋</button>' : '') + '</div></aside><div class="corpo" id="corpo"></div></div>';
+      (estado.modo === 'api' ? '<button class="lat-btn" id="btSair" title="Sair">⎋</button>' : '') + '</div></aside><div class="corpo' + (atual !== 'vendas' ? ' pl' : '') + '" id="corpo"></div></div>';
     $('#btMenu').onclick = function () { estado.menuFechado = !estado.menuFechado; raiz.querySelector('.app').classList.toggle('fechado', estado.menuFechado); };
     raiz.querySelectorAll('[data-sec]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); ir(a.dataset.sec); }; });
     var bs = $('#btSair'); if (bs) bs.onclick = function () { sairSessao(false); };
@@ -3368,9 +3513,9 @@ var CALC = (function () {
     var real = v.S.realizado, pct = metaE ? real / metaE * 100 : null, falta = metaE ? Math.max(0, metaE - real) : null, nomeM = CALC.nomeMes(ym).split(' ')[0];
     var frase = !metaE ? 'Sem meta cadastrada para ' + nomeM + '.' : falta > 0 ? 'Faltam ' + R(falta) + ' para a meta de ' + nomeM + (duResta ? ', em ' + plural(duResta, 'dia útil', 'dias úteis') + ': ' + R(falta / duResta) + ' por dia.' : '.') : 'Meta de ' + nomeM + ' batida: ' + R(real - metaE) + ' acima.';
     var escala = Math.max(metaE || 0, real, 1), mins = estado.gerado ? Math.max(0, Math.round((Date.now() - new Date(estado.gerado).getTime()) / 60000)) : null;
-    var atualizado = mins == null ? '' : mins < 60 ? 'há ' + mins + ' min' : mins < 1440 ? 'há ' + Math.round(mins / 60) + ' h' : new Date(estado.gerado).toLocaleDateString('pt-BR');
-    var hero = '<section class="hero-inicio"><p class="ola">' + ola + '</p><h2>' + R(real) + ' vendidos em ' + nomeM + (ehVendedor() ? ' por você' : '') + '</h2><p>' + frase + '</p>' +
-      '<div class="barra-meta grande"><b style="width:' + Math.min(100, real / escala * 100).toFixed(1) + '%"></b>' + (metaE ? '<i style="left:' + Math.min(100, metaE / escala * 100).toFixed(1) + '%" title="meta"></i>' : '') + '<span>' + (pct != null ? P(pct) + ' da meta' : '') + '</span></div>' +
+    var atualizado = mins == null ? '' : mins < 2 ? 'agora' : mins < 60 ? 'há ' + mins + ' min' : mins < 1440 ? 'há ' + Math.round(mins / 60) + ' h' : new Date(estado.gerado).toLocaleDateString('pt-BR');
+    var hero = '<section class="hero-inicio"><p class="ola">' + ola + '</p><h2>' + R(real) + ' vendidos em ' + nomeM + (ehVendedor() ? ' por você' : '') + '</h2><p class="resumo">' + frase + '</p>' +
+      '<div class="picole" role="img" aria-label="' + (pct != null ? P(pct) + ' da meta' : 'sem meta') + '"><div class="pcorpo"><div class="fruta" style="width:' + Math.min(100, real / escala * 100).toFixed(1) + '%"></div>' + (metaE ? '<div class="marca-meta" style="left:calc(' + Math.min(100, metaE / escala * 100).toFixed(1) + '% - 1px)"></div>' : '') + '<span class="lbl">' + (pct != null ? P(pct) + ' da meta' : R(real)) + '</span></div><div class="palito"></div></div>' +
       '<div class="hero-leg"><span>Meta <b>' + (metaE ? R(metaE) : 'não definida') + '</b></span><span>Dias úteis <b>' + duFeitos + ' de ' + du + '</b></span>' + (atualizado ? '<span>Atualizado <b>' + atualizado + '</b></span>' : '') + '</div></section>';
     if (ehVendedor()) {
       var c = CALC.carteira2(M, ym, { emp: 'todas', grupo: 'todos', vend: 'todos', campo: 'valor' }), rm = estado.remunServ && estado.remunServ[ym];
@@ -3393,17 +3538,17 @@ var CALC = (function () {
       var minhas = ab.filter(function (t) { return normN(t.resp) === normN(me.nome); }).sort(porPrazo).slice(0, 8);
       var iniAtr = G.iniciativas.filter(function (i) { return i.status !== 'concluida' && i.prazo && diasAte(i.prazo) < 0; });
       var prox = G.reunioes.filter(function (r) { return r.data && diasAte(r.data) >= 0; }).sort(function (a, b) { return a.data < b.data ? -1 : 1; })[0];
-      var k = function (t, val, sub, cls, to) { return '<div class="kpi clic" data-to="' + to + '"><div class="rot">' + t + '</div><div class="val num ' + (cls || '') + '">' + val + '</div><div class="det">' + sub + '</div></div>'; };
+      var k = function (t, val, sub, cls, to) { return '<div class="kpi clic" data-to="' + to + '"><div class="t">' + t + '</div><div class="v num ' + (cls || '') + '">' + val + '</div><div class="s">' + sub + '</div></div>'; };
       var iniOk = G.iniciativas.filter(function (i) { return i.status === 'concluida'; }).length;
       var atrasOrd = atras.slice().sort(function (a, b) { return diasAte(a.prazo) - diasAte(b.prazo); });
-      el.innerHTML = hero + '<div class="grade" style="margin-top:16px"><div class="c12 kpis kp4">' +
-        k('Encaminhamentos atrasados', atras.length, atras.length ? 'precisam de nova data ou conclusão' : 'nenhum atrasado', atras.length ? 'delta-neg' : 'delta-pos', 'encaminhamentos/quadro') +
-        k('Vencem em 7 dias', semana.length, 'encaminhamentos em aberto', '', 'encaminhamentos/quadro') +
-        k('Iniciativas do plano', iniOk + '/' + G.iniciativas.length, iniAtr.length ? plural(iniAtr.length, 'com prazo vencido', 'com prazo vencido') : 'nenhuma com prazo vencido', '', 'planejamento/plano') +
+      el.innerHTML = hero + '<div class="grade ini-grade" style="margin-top:16px"><div class="c12 kpis kp4 ini-kpis">' +
+        k('Encaminhamentos atrasados', atras.length, atras.length ? 'precisam de nova data ou conclusão' : 'nenhum atrasado', atras.length ? 'bad' : 'ok', 'encaminhamentos/quadro') +
+        k('Vencem em 7 dias', semana.length, 'encaminhamentos em aberto', semana.length ? 'warn' : '', 'encaminhamentos/quadro') +
+        k('Iniciativas do plano', iniOk + '/' + G.iniciativas.length, iniAtr.length ? plural(iniAtr.length, 'com prazo vencido', 'com prazo vencido') : 'concluídas', iniAtr.length ? 'bad' : '', 'planejamento/plano') +
         k('Próxima reunião', prox ? dataBR(prox.data).slice(0, 5) : '—', prox ? esc(prox.titulo) : 'nenhuma marcada', '', 'encaminhamentos/reunioes') + '</div>' +
-        '<section class="card c6"><div class="card-cab"><div><h2>Seus próximos prazos</h2><p class="desc">Encaminhamentos em aberto no seu nome.</p></div><button class="btn" id="inNovo">+ Novo encaminhamento</button></div>' +
-        (minhas.length ? '<div class="lista-t">' + minhas.map(liTarefa).join('') + '</div>' : vazio('Nada no seu nome agora. Quando alguém te passar um encaminhamento, ele aparece aqui.')) + '</section>' +
-        card('c6', 'Atrasados da equipe', 'Do maior atraso para o menor.', atrasOrd.length ? '<div class="lista-t">' + atrasOrd.slice(0, 10).map(function (t) { return '<button class="li-t" data-tarefa="' + esc(t.id) + '">' + avatar(t.resp) + '<span class="tt">' + esc(t.titulo) + '<small>' + esc(t.resp || 'sem responsável') + (t.area ? ' · ' + esc(t.area) : '') + '</small></span><span class="chip ruim">' + plural(-diasAte(t.prazo), 'dia de atraso', 'dias de atraso') + '</span></button>'; }).join('') + '</div>' : vazio('Nenhum encaminhamento atrasado.')) +
+        '<section class="card c7"><div class="card-cab"><div><h2>Seus próximos prazos</h2><p class="desc">Encaminhamentos em aberto no seu nome.</p></div><button class="btn btn-car sm" id="inNovo"><b aria-hidden="true">+</b> Novo encaminhamento</button></div>' +
+        (minhas.length ? '<div class="lista-t">' + minhas.map(liTarefa).join('') + '</div>' : '<div class="vazio-ini"><b>Nada no seu nome agora.</b>Quando alguém te passar um encaminhamento, ele aparece aqui.</div>') + '</section>' +
+        card('c5', 'Atrasados da equipe', 'Do maior atraso para o menor.', atrasOrd.length ? '<div class="lista-t">' + atrasOrd.slice(0, 10).map(function (t) { return '<button class="li-t" data-tarefa="' + esc(t.id) + '">' + avatar(t.resp) + '<span class="tt">' + esc(t.titulo) + '<small>' + esc(t.resp || 'sem responsável') + (t.area ? ' · ' + esc(t.area) : '') + '</small></span><span class="chip ruim">' + plural(-diasAte(t.prazo), 'dia de atraso', 'dias de atraso') + '</span></button>'; }).join('') + '</div>' : '<div class="vazio-ini"><b>Nenhum encaminhamento atrasado.</b>A equipe está em dia.</div>') +
         '</div>';
       var bn = $('#inNovo'); if (bn) bn.onclick = function () { gavetaTarefa({ status: 'afazer', prioridade: 'media', resp: eu().nome }, true); };
       el.querySelectorAll('[data-to]').forEach(function (x) { x.onclick = function () { var p = x.dataset.to.split('/'); ir(p[0], p[1]); }; });
