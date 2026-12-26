@@ -1822,7 +1822,7 @@ var CALC = (function () {
     var corte = 0; M.itens.forEach(function (i) { if (i.ym === ym && naEmp(i) && i.dia > corte) corte = i.dia; });
     var aberto = ym === M.meses[M.meses.length - 1]; if (!aberto) corte = diasNoMes(ym);
     /* comparação com o mês anterior INTEIRO (pedido do Valmir em 26/12/2026), não só até o mesmo dia */
-    var corteAnt = diasNoMes(ant);
+    var corteAnt = diasNoMes(ant), corteMesmo = Math.min(corte, diasNoMes(ant)); // corteMesmo: mesmo período (como na consultoria), só para o cartão "Faturamento da carteira"
     var L = {}, totAtu = 0, totAnt = 0, vendNotas = {};
     M.itens.forEach(function (i) {
       if (!naEmp(i)) return;
@@ -1833,14 +1833,15 @@ var CALC = (function () {
         return;
       }
       var pv = pessoaDe(i.vend), vk = pv + '|' + per; vendNotas[vk] = (vendNotas[vk] || 0) + i[campo];
+      if (per === 'ant' && i.dia <= corteMesmo) vendNotas[pv + '|antP'] = (vendNotas[pv + '|antP'] || 0) + i[campo];
       if (per === 'atu') totAtu += i[campo]; else totAnt += i[campo];
       if (ehCons) return;
       var l = L[i.cliK] || (L[i.cliK] = novoCli(i));
-      l[per] += i[campo]; l[per + i.emp] += i[campo]; l.ped[per][i.emp + i.doc] = 1; if (per === 'ant') l.antMes += i[campo];
+      l[per] += i[campo]; l[per + i.emp] += i[campo]; if (per === 'ant' && i.dia <= corteMesmo) l.antP += i[campo]; l.ped[per][i.emp + i.doc] = 1; if (per === 'ant') l.antMes += i[campo];
       l.v[per][pv] = (l.v[per][pv] || 0) + i[campo];
       if (per === 'atu' && i.dia > l.ultAtu) l.ultAtu = i.dia; if (per === 'ant' && i.dia > l.ultAnt) l.ultAnt = i.dia; if (per === 'ant' && i.dia > l.ultAntMes) l.ultAntMes = i.dia;
     });
-    function novoCli(i) { return { nome: i.loja, atu: 0, ant: 0, antMes: 0, atuJMJ: 0, atuJSM: 0, antJMJ: 0, antJSM: 0, ped: { atu: {}, ant: {} }, v: { atu: {}, ant: {} }, ultAtu: 0, ultAnt: 0, ultAntMes: 0 }; }
+    function novoCli(i) { return { nome: i.loja, atu: 0, ant: 0, antP: 0, antMes: 0, atuJMJ: 0, atuJSM: 0, antJMJ: 0, antJSM: 0, ped: { atu: {}, ant: {} }, v: { atu: {}, ant: {} }, ultAtu: 0, ultAnt: 0, ultAntMes: 0 }; }
     var top = function (o) { var b = null; Object.keys(o).forEach(function (k) { if (b == null || o[k] > o[b]) b = k; }); return b; };
     var grupoDe = function (n) { return (M.vendPorNome[n] || {}).grupo || ''; };
     var clientes = Object.keys(L).map(function (k) {
@@ -1850,7 +1851,7 @@ var CALC = (function () {
       if (l.antJMJ > 0 && !l.atuJMJ && l.atuJSM > 0) obs.push('parou Naturalle (segue Selecto)');
       if (l.antJSM > 0 && !l.atuJSM && l.atuJMJ > 0) obs.push('parou Selecto (segue Naturalle)');
       if (l.atu > 0 && l.ant > 0 && vendAnt && vendAtu !== vendAnt) obs.push('vendedor mudou (antes: ' + vendAnt + ')');
-      return { id: k, nome: l.nome, vend: vend, grupo: grupoDe(vend), st: st, atu: l.atu, ant: l.ant, antMes: l.antMes, dif: l.atu - l.ant, pct: l.ant ? (l.atu / l.ant - 1) * 100 : null,
+      return { id: k, nome: l.nome, vend: vend, grupo: grupoDe(vend), st: st, atu: l.atu, ant: l.ant, antP: l.antP, antMes: l.antMes, dif: l.atu - l.ant, pct: l.ant ? (l.atu / l.ant - 1) * 100 : null,
         pedAtu: Object.keys(l.ped.atu).length, pedAnt: Object.keys(l.ped.ant).length, emps: (l.atuJMJ || l.antJMJ ? 'Naturalle' : '') + ((l.atuJMJ || l.antJMJ) && (l.atuJSM || l.antJSM) ? ' + ' : '') + (l.atuJSM || l.antJSM ? 'Selecto' : ''), obs: obs.join(' · '),
         atuN: l.atuJMJ, atuS: l.atuJSM, antN: l.antJMJ, antS: l.antJSM, ultAtu: l.ultAtu, ultAntMes: l.ultAntMes };
     }).filter(function (c) { return c.atu > 0 || c.ant > 0 || c.antMes > 0; });
@@ -1858,15 +1859,16 @@ var CALC = (function () {
     var fv = f.vend === 'todos' ? 'todos' : pessoaDe(f.vend);
     var escopo = doGrupo.filter(function (c) { return fv === 'todos' || c.vend === fv; });
     var resumo = function (arr) {
-      var r = { ant: 0, atu: 0, cliAnt: 0, cliAtu: 0, nc_n: 0, nc_rs: 0, cm_n: 0, cm_rs: 0, cr_n: 0, cr_rs: 0, nv_n: 0, nv_rs: 0 };
-      arr.forEach(function (c) { r.ant += c.ant; r.atu += c.atu; if (c.ant > 0) r.cliAnt++; if (c.atu > 0) r.cliAtu++;
+      var r = { ant: 0, antP: 0, atu: 0, cliAnt: 0, cliAtu: 0, nc_n: 0, nc_rs: 0, cm_n: 0, cm_rs: 0, cr_n: 0, cr_rs: 0, nv_n: 0, nv_rs: 0 };
+      arr.forEach(function (c) { r.ant += c.ant; r.antP += c.antP || 0; r.atu += c.atu; if (c.ant > 0) r.cliAnt++; if (c.atu > 0) r.cliAtu++;
         if (c.st === 'nc') { r.nc_n++; r.nc_rs += c.ant; } else if (c.st === 'cm') { r.cm_n++; r.cm_rs += c.dif; } else if (c.st === 'cr') { r.cr_n++; r.cr_rs += c.dif; } else if (c.st === 'nv') { r.nv_n++; r.nv_rs += c.atu; } });
       r.pct = r.ant ? (r.atu / r.ant - 1) * 100 : null; return r;
     };
     var hj = hojeLocal(), corteEhHoje = hj.ym === ym && hj.dia === corte;
     var duAtu = uteis(M, ym, 1, corteEhHoje ? corte - 1 : corte), duAnt = uteis(M, ant, 1, corteAnt);
     var R = resumo(escopo);
-    if (fv !== 'todos') { R.atu = vendNotas[fv + '|atu'] || 0; R.ant = vendNotas[fv + '|ant'] || 0; R.pct = R.ant ? (R.atu / R.ant - 1) * 100 : null; }
+    if (fv !== 'todos') { R.atu = vendNotas[fv + '|atu'] || 0; R.ant = vendNotas[fv + '|ant'] || 0; R.antP = vendNotas[fv + '|antP'] || 0; R.pct = R.ant ? (R.atu / R.ant - 1) * 100 : null; }
+    R.pctP = R.antP ? (R.atu / R.antP - 1) * 100 : null;
     R.ritmo = R.ant && duAtu && duAnt ? ((R.atu / duAtu) / (R.ant / duAnt) - 1) * 100 : null;
     var porV = {}; doGrupo.forEach(function (c) { (porV[c.vend] = porV[c.vend] || []).push(c); });
     var vendRows = Object.keys(porV).map(function (v) { var r = resumo(porV[v]); r.vend = v; r.atu = vendNotas[v + '|atu'] || 0; r.ant = vendNotas[v + '|ant'] || 0; r.pct = r.ant ? (r.atu / r.ant - 1) * 100 : null; return r; })
@@ -1899,7 +1901,7 @@ var CALC = (function () {
         var med = gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2, ultD = ords[ords.length - 1].fim, sem = hoje - ultD;
         if (sem > med) iv.push({ id: k, nome: x.nome, vend: x.vend, intervalo: med, diasSem: sem, atraso: sem - med, ult: ultD, ultTxt: dataTxt(ultD), nCompras: ords.length, ticket: x.v2 / ords.length }); }
     });
-    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, duAtu: duAtu, duAnt: duAnt, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot, ncm: ncm, iv: iv, m3: m3,
+    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, corteMesmo: corteMesmo, duAtu: duAtu, duAnt: duAnt, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot, ncm: ncm, iv: iv, m3: m3,
       top: escopo.filter(function (c) { return c.atu > 0; }).sort(function (a, b) { return b.atu - a.atu; }).slice(0, 10),
       queda: escopo.filter(function (c) { return c.dif < 0; }).sort(function (a, b) { return a.dif - b.dif; }).slice(0, 10) };
   }
@@ -3008,7 +3010,7 @@ var CALC = (function () {
     h += card('c12', 'Carteira de clientes — ' + mesL(c.ant) + ' (' + perAnt + ') x ' + mesL(c.ym) + ' (' + per + ')',
       '<span class="cart-intro">A carteira faturou <b>' + compactoBRL(Rs.atu) + '</b> de ' + per + '/' + mm3 + ', ' + pct1(Rs.pct, true) + ' contra ' + ma3 + ' inteiro, ' + perAnt + '/' + ma3 + ' (por dia útil, ' + pct1(Rs.ritmo) + '). <b>' + Rs.nc_n + '</b> clientes que compraram em ' + ma3 + ' ainda não compraram (' + compactoBRL(Rs.nc_rs) + ' em ' + ma3 + ') e <b>' + Rs.cm_n + '</b> estão comprando menos (' + compactoBRL(-Rs.cm_rs) + ' de queda).</span>', '');
     h += '<div class="kpis kp6c">' +
-      kpiCart('Faturamento da carteira · ' + per + '/' + mm3, compactoBRL(Rs.atu), pct1(Rs.pct, true) + ' vs ' + perAnt + '/' + ma3 + ' (' + compactoBRL(Rs.ant) + ')') +
+      kpiCart('Faturamento da carteira · ' + per + '/' + mm3, compactoBRL(Rs.atu), pct1(Rs.pctP, true) + ' vs 01 a ' + ('0' + c.corteMesmo).slice(-2) + '/' + ma3 + ' (' + compactoBRL(Rs.antP) + ')') +
       kpiCart('Ritmo por dia útil', Rs.ritmo == null ? '—' : (Rs.ritmo < 0 ? neg(pct1(Rs.ritmo)) : pos(pct1(Rs.ritmo))), c.duAtu + ' dias úteis em ' + mm3 + ' x ' + c.duAnt + ' em ' + ma3) +
       kpiCart('Clientes que compraram · ' + per, N(Rs.cliAtu), 'em ' + mm3 + ' x ' + N(Rs.cliAnt) + ' em ' + ma3) +
       kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + perAnt + '/' + ma3) +
