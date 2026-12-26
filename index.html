@@ -3018,7 +3018,7 @@ var CALC = (function () {
       kpiCart('Ritmo por dia útil', Rs.ritmoP == null ? '—' : (Rs.ritmoP < 0 ? neg(pct1(Rs.ritmoP)) : pos(pct1(Rs.ritmoP))), c.duAtu + ' dias úteis em ' + mm3 + ' x ' + c.duAntP + ' em ' + ma3) +
       kpiCart('Clientes que compraram · ' + per, N(Rs.cliAtu), 'em ' + mm3 + ' x ' + N(Rs.cliAnt) + ' em ' + ma3) +
       kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + per + '/' + ma3, 'nc') +
-      kpiCart('Venda por loja · ' + per, R(vl), pct1(vl && vlA ? vl / vlA * 100 - 100 : null, true) + ' vs ' + R(vlA) + ' em ' + ma3) +
+      kpiCart('Ticket Médio - ' + per, R(vl), pct1(vl && vlA ? vl / vlA * 100 - 100 : null, true) + ' vs ' + R(vlA) + ' em ' + ma3) +
       kpiCart('Lojas novas no mês', pos(N(Rs.nv_n)), '<b class="delta-pos">' + compactoBRL(Rs.nv_rs) + '</b> vendidos; não compraram de ' + per + '/' + ma3) + '</div>';
     function kpiCart(rot, val, det, lista) { return '<div class="kpi centro kc' + (lista ? ' clic" role="button" tabindex="0" title="Ver a lista destes clientes" data-ir-lista="' + lista : '') + '"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
     /* análise por cliente */
