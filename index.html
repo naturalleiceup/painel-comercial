@@ -2144,7 +2144,8 @@ var CALC = (function () {
       var cc = filho(cat, cat.id + '|' + ip.cat, ip.cat, 3); cc.cat = ip.cat; cc[k] += val; if (!ip.outro) cc[uk] += i.qtde;
     });
     function lista(n) {
-      var fs = Object.keys(n.filhos).map(function (k) { return n.filhos[k]; }).sort(function (a, b) { return (a.ehCat ? 1 : 0) - (b.ehCat ? 1 : 0) || b.v - a.v; });
+      var ordEmp = { 'T|JMJ': 0, 'T|JSM': 1 }; // empresas sempre na ordem Naturalle, Selecto
+      var fs = Object.keys(n.filhos).map(function (k) { return n.filhos[k]; }).sort(function (a, b) { return n.nivel === 0 ? (ordEmp[a.id] == null ? 9 : ordEmp[a.id]) - (ordEmp[b.id] == null ? 9 : ordEmp[b.id]) : (a.ehCat ? 1 : 0) - (b.ehCat ? 1 : 0) || b.v - a.v; });
       n.lista = fs; fs.forEach(lista); delete n.filhos;
     }
     lista(T);
