@@ -1821,8 +1821,8 @@ var CALC = (function () {
     var naEmp = function (i) { return f.emp === 'todas' || i.emp === f.emp; };
     var corte = 0; M.itens.forEach(function (i) { if (i.ym === ym && naEmp(i) && i.dia > corte) corte = i.dia; });
     var aberto = ym === M.meses[M.meses.length - 1]; if (!aberto) corte = diasNoMes(ym);
-    /* comparação com o mês anterior INTEIRO (pedido do Valmir em 26/12/2026), não só até o mesmo dia */
-    var corteAnt = diasNoMes(ant), corteMesmo = Math.min(corte, diasNoMes(ant)); // corteMesmo: mesmo período (como na consultoria), só para o cartão "Faturamento da carteira"
+    /* comparação com o mesmo período do mês anterior (01 até o mesmo dia), como na consultoria */
+    var corteAnt = Math.min(corte, diasNoMes(ant)), corteMesmo = Math.min(corte, diasNoMes(ant)); // corteMesmo: mesmo período (como na consultoria), só para o cartão "Faturamento da carteira"
     var L = {}, totAtu = 0, totAnt = 0, vendNotas = {};
     M.itens.forEach(function (i) {
       if (!naEmp(i)) return;
@@ -3009,29 +3009,29 @@ var CALC = (function () {
     var mesL = function (ym) { return CALC.nomeMes(ym).split(' ')[0]; }, ma3 = ma.slice(0, 3), mm3 = mm.slice(0, 3);
     var vl = Rs.cliAtu ? Rs.atu / Rs.cliAtu : 0, vlA = Rs.cliAnt ? Rs.ant / Rs.cliAnt : 0;
     var neg = function (x) { return '<span class="delta-neg">' + x + '</span>'; }, pos = function (x) { return '<span class="delta-pos">' + x + '</span>'; };
-    h += card('c12', 'Carteira de clientes — ' + mesL(c.ant) + ' (' + perAnt + ') x ' + mesL(c.ym) + ' (' + per + ')',
-      '<span class="cart-intro">A carteira faturou <b>' + compactoBRL(Rs.atu) + '</b> de ' + per + '/' + mm3 + ', ' + pct1(Rs.pct, true) + ' contra ' + ma3 + ' inteiro, ' + perAnt + '/' + ma3 + ' (por dia útil, ' + pct1(Rs.ritmo) + '). <b>' + Rs.nc_n + '</b> clientes que compraram em ' + ma3 + ' ainda não compraram (' + compactoBRL(Rs.nc_rs) + ' em ' + ma3 + ') e <b>' + Rs.cm_n + '</b> estão comprando menos (' + compactoBRL(-Rs.cm_rs) + ' de queda).</span>', '');
+    h += card('c12', 'Carteira de clientes — ' + mesL(c.ant) + ' x ' + mesL(c.ym) + ' (' + per + ')',
+      '<span class="cart-intro">A carteira faturou <b>' + compactoBRL(Rs.atu) + '</b> de ' + per + '/' + mm3 + ', ' + pct1(Rs.pct, true) + ' contra o mesmo período de ' + ma3 + ' (por dia útil, ' + pct1(Rs.ritmo) + '). <b>' + Rs.nc_n + '</b> clientes que compraram em ' + ma3 + ' ainda não compraram (' + compactoBRL(Rs.nc_rs) + ' no período de ' + ma3 + ') e <b>' + Rs.cm_n + '</b> estão comprando menos (' + compactoBRL(-Rs.cm_rs) + ' de queda).</span>', '');
     h += '<div class="kpis kp6c">' +
       kpiCart('Faturamento da carteira · ' + per + '/' + mm3, compactoBRL(Rs.atu), pct1(Rs.pctP, true) + ' vs 01 a ' + ('0' + c.corteMesmo).slice(-2) + '/' + ma3 + ' (' + compactoBRL(Rs.antP) + ')') +
       kpiCart('Ritmo por dia útil', Rs.ritmoP == null ? '—' : (Rs.ritmoP < 0 ? neg(pct1(Rs.ritmoP)) : pos(pct1(Rs.ritmoP))), c.duAtu + ' dias úteis em ' + mm3 + ' x ' + c.duAntP + ' em ' + ma3) +
       kpiCart('Clientes que compraram · ' + per, N(Rs.cliAtu), 'em ' + mm3 + ' x ' + N(Rs.cliAnt) + ' em ' + ma3) +
-      kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + perAnt + '/' + ma3) +
+      kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + per + '/' + ma3) +
       kpiCart('Venda por loja · ' + per, R(vl), pct1(vl && vlA ? vl / vlA * 100 - 100 : null, true) + ' vs ' + R(vlA) + ' em ' + ma3) +
-      kpiCart('Lojas novas no mês', pos(N(Rs.nv_n)), '<b class="delta-pos">' + compactoBRL(Rs.nv_rs) + '</b> vendidos; não compraram de ' + perAnt + '/' + ma3) + '</div>';
+      kpiCart('Lojas novas no mês', pos(N(Rs.nv_n)), '<b class="delta-pos">' + compactoBRL(Rs.nv_rs) + '</b> vendidos; não compraram de ' + per + '/' + ma3) + '</div>';
     function kpiCart(rot, val, det) { return '<div class="kpi centro kc"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
     /* análise por cliente */
     h += card('c12', 'Análise por cliente', 'Digite parte do nome do cliente (como vem no Questor) ou o código. Clique numa loja para ver só ela. Usa o histórico de notas desde o primeiro mês importado.',
       '<input id="buscaCli" class="busca" placeholder="Ex.: São Luiz, Fartura, 633…" value="' + esc(estadoCart.busca) + '" autocomplete="off"><div id="resCli"></div><div id="histCli"></div>');
     /* cascata */
-    h += card('c12', 'De onde vem a diferença', 'Faturamento da carteira de ' + ma + ' inteiro (' + perAnt + ') até ' + mm + ' (' + per + '), decomposto por tipo de loja. Vermelho tira, verde soma.', '<div class="graf"><canvas id="gCascata"></canvas></div>');
+    h += card('c12', 'De onde vem a diferença', 'Faturamento da carteira de ' + ma + ' até ' + mm + ' no mesmo período, decomposto por tipo de loja. Vermelho tira, verde soma.', '<div class="graf"><canvas id="gCascata"></canvas></div>');
     /* tops */
     var liRk = function (x, i, val, sub, subCls, mx) { return '<li><span class="pos">' + (i + 1) + '</span><span class="nm">' + esc(x.nome) + '<small>' + esc(x.vend || '') + '</small></span><span class="vl">' + val + '<small class="' + subCls + '">' + sub + '</small></span>' +
       '<div class="rk-bar"><div class="prev" style="width:' + (x.ant / mx * 100).toFixed(1) + '%"></div><div class="f-' + (x.atu >= x.ant ? 'marca' : 'bad') + '" style="width:' + (x.atu / mx * 100).toFixed(1) + '%"></div></div></li>'; };
     var mxT = Math.max.apply(null, c.top.map(function (x) { return Math.max(x.atu, x.ant); }).concat([1]));
-    h += card('c6', 'Top 10 lojas em venda', 'Maiores compradores de ' + per + '/' + mm3 + '. Barra clara = ' + ma3 + ' inteiro (' + perAnt + ').',
+    h += card('c6', 'Top 10 lojas em venda', 'Maiores compradores de ' + per + '/' + mm3 + '. Barra clara = o mesmo período de ' + ma3 + '.',
       c.top.length ? '<ol class="rk">' + c.top.map(function (x, i) { return liRk(x, i, R(x.atu), x.ant ? pct1(x.pct, false) + ' vs ' + ma3 : 'novo no período', x.ant ? (x.atu < x.ant ? 'down' : 'up') : 'up', mxT); }).join('') + '</ol>' : vazio('Nenhuma venda neste recorte.'));
     var mxQ = Math.max.apply(null, c.queda.map(function (x) { return Math.max(x.atu, x.ant); }).concat([1]));
-    h += card('c6', 'Top 10 lojas abaixo do mês passado', 'Maior queda em reais contra ' + perAnt + '/' + ma3 + ' (mês inteiro) — inclui quem ainda não voltou.',
+    h += card('c6', 'Top 10 lojas abaixo do mês passado', 'Maior queda em reais contra ' + per + '/' + ma3 + ' — inclui quem ainda não voltou.',
       c.queda.length ? '<ol class="rk">' + c.queda.map(function (x, i) { return liRk(x, i, '−' + R(-x.dif), x.atu ? R(x.atu) + ' de ' + R(x.ant) : 'não comprou (' + R(x.ant) + ' em ' + ma3 + ')', 'down', mxQ); }).join('') + '</ol>' : vazio('Ninguém abaixo do mês passado neste recorte.'));
     /* ABC */
     var A = c.abc, tA = c.totAbc || 1, nA = c.nAbc || 1;
@@ -3047,7 +3047,7 @@ var CALC = (function () {
       '<p class="nota"><b>Como ler.</b> Nota de 1 a 5 em cada letra. R = dias desde a última compra (até 15 = 5; 16–30 = 4; 31–60 = 3; 61–90 = 2; mais de 90 = 1). F = pedidos nos últimos 12 meses (24 ou mais = 5; 12–23 = 4; 6–11 = 3; 3–5 = 2; 1–2 = 1). V = faturamento em 12 meses comparado com a carteira (20% maiores = 5 … 20% menores = 1). Novos = primeira compra nos últimos 60 dias. Vendedor = quem fez a última venda.</p>');
     /* por vendedor */
     h += card('c12', 'Por vendedor', 'Vendedor = quem atendeu a loja no mês atual; se ainda não comprou, quem atendeu no mês anterior. Faturamento = todas as notas do vendedor no período.',
-      '<div class="tab-wrap"><table class="rank-table"><thead><tr><th>Vendedor</th><th class="r">' + ma.slice(0, 3) + ' (' + perAnt + ')</th><th class="r">' + mm.slice(0, 3) + '</th><th class="r">Var.</th><th class="r">Lojas ant.</th><th class="r">Lojas atual</th><th class="r">Não compraram</th><th class="r">R$ deles</th><th class="r">Comprando menos</th><th class="r">Queda R$</th><th class="r">Novos</th><th class="r">R$ novos</th></tr></thead><tbody>' +
+      '<div class="tab-wrap"><table class="rank-table"><thead><tr><th>Vendedor</th><th class="r">' + ma.slice(0, 3) + ' (' + per + ')</th><th class="r">' + mm.slice(0, 3) + '</th><th class="r">Var.</th><th class="r">Lojas ant.</th><th class="r">Lojas atual</th><th class="r">Não compraram</th><th class="r">R$ deles</th><th class="r">Comprando menos</th><th class="r">Queda R$</th><th class="r">Novos</th><th class="r">R$ novos</th></tr></thead><tbody>' +
       c.vendRows.map(function (r) { return '<tr><td>' + esc(r.vend) + '</td><td class="r num">' + R(r.ant) + '</td><td class="r num">' + R(r.atu) + '</td><td class="r num ' + (r.pct < 0 ? 'rank-down' : r.pct > 0 ? 'rank-up' : '') + '">' + pct1(r.pct) + '</td><td class="r num">' + r.cliAnt + '</td><td class="r num">' + r.cliAtu + '</td><td class="r num">' + r.nc_n + '</td><td class="r num">' + R(r.nc_rs) + '</td><td class="r num">' + r.cm_n + '</td><td class="r num ' + (r.cm_rs ? 'rank-down' : '') + '">' + (r.cm_rs ? '-' + R(-r.cm_rs) : R(0)) + '</td><td class="r num">' + r.nv_n + '</td><td class="r num">' + R(r.nv_rs) + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
     /* listas de clientes por situação (mesmas abas da consultoria) */
@@ -3064,8 +3064,8 @@ var CALC = (function () {
       var m3n = c.m3.map(function (m) { return CALC.curtoMes(m).slice(0, 3); });
       var desc = { ncm: 'Compraram pelo menos uma vez em ' + m3n.join(', ') + ' e ainda não compraram em ' + mm3 + ' (dados até ' + c.corte + '/' + mm3 + '). "Dias sem comprar" conta da última compra até ' + c.corte + '/' + mm3 + '; vendedor = quem fez a última venda.',
         nc: 'Compraram de 01 a ' + c.corteAnt + '/' + ma3 + ' e ainda não compraram em ' + mm3 + '. "Dias sem comprar" conta da última compra (qualquer dia de ' + ma3 + ') até ' + c.corte + '/' + mm3 + '.',
-        cm: 'Compraram nos dois meses, mas menos em ' + mm3 + ' (' + per + ') do que em ' + ma3 + ' inteiro (' + perAnt + '). Ordenado pela maior queda em reais.',
-        nv: 'Compraram em ' + mm3 + ' e não tinham comprado em ' + ma3 + ' (' + perAnt + ').',
+        cm: 'Compraram nos dois meses, mas menos em ' + mm3 + ' no mesmo período. Ordenado pela maior queda em reais.',
+        nv: 'Compraram em ' + mm3 + ' e não tinham comprado de 01 a ' + c.corteAnt + '/' + ma3 + ' (podem ter comprado depois do dia ' + c.corteAnt + ').',
         iv: 'Já passaram do tempo que costumam levar entre uma compra e outra (mediana de ' + ma3 + ' e ' + mm3 + '; compras em dias seguidos contam como um pedido; precisa de 3 ciclos de compra ou mais). Contado até ' + c.corte + '/' + mm3 + '.' }[tipo];
       $('#listaDesc').textContent = rows.length + (rows.length === 1 ? ' cliente · ' : ' clientes · ') + desc;
       var dRs = function (x) { return x ? R(x) : '—'; }, ud = function (x) { return x < 0 ? 'rank-down' : x > 0 ? 'rank-up' : ''; };
@@ -3549,7 +3549,7 @@ var CALC = (function () {
       var com = rm ? rm.casa.concat(rm.reps).reduce(function (s, x) { return s + (x.comissao || 0); }, 0) + (rm.sup ? rm.sup.comissao || 0 : 0) : null;
       el.innerHTML = hero + '<div class="grade" style="margin-top:16px"><div class="c12 kpis kp4">' +
         kpi('Comissão estimada', com != null ? R2(com) : '—', 'até agora no mês', false) +
-        kpi('Lojas que compraram', N(c.R.cliAtu), 'contra ' + N(c.R.cliAnt) + ' no mês passado inteiro') +
+        kpi('Lojas que compraram', N(c.R.cliAtu), 'contra ' + N(c.R.cliAnt) + ' no mesmo período do mês passado') +
         kpi('Ainda não compraram', '<span class="delta-neg">' + N(c.R.nc_n) + '</span>', R(c.R.nc_rs) + ' no mês passado') +
         kpi('Lojas novas', '<span class="delta-pos">' + N(c.R.nv_n) + '</span>', R(c.R.nv_rs) + ' vendidos') + '</div>' +
         card('c12', 'Lojas para visitar', 'Compraram com você no mês passado e ainda não compraram neste mês (maior valor primeiro).',
