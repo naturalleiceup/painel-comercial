@@ -3020,7 +3020,7 @@ var CALC = (function () {
       kpiCart('Clientes que compraram · ' + per, N(Rs.cliAtu), 'em ' + mm3 + ' x ' + N(Rs.cliAnt) + ' em ' + ma3) +
       kpiCart('Compraram em ' + ma3 + ' e não em ' + mm3, neg(N(Rs.nc_n)), '<b class="delta-neg">' + compactoBRL(Rs.nc_rs) + '</b> faturados em ' + per + '/' + ma3, 'nc') +
       kpiCart('Ticket Médio - ' + per, R(vl), pct1(vl && vlA ? vl / vlA * 100 - 100 : null, true) + ' vs ' + R(vlA) + ' em ' + ma3) +
-      kpiCart('Clientes que não compraram no mês anterior', pos(N(Rs.nvM_n)), '<b class="delta-pos">' + compactoBRL(Rs.nvM_rs) + '</b> vendidos; não compraram de 01 a ' + ('0' + c.diasAnt).slice(-2) + '/' + ma3) + '</div>';
+      kpiCart('Clientes que não compraram no mês anterior', pos(N(Rs.nvM_n)), '<b class="delta-pos">' + compactoBRL(Rs.nvM_rs) + '</b> vendidos; não compraram de 01 a ' + ('0' + c.diasAnt).slice(-2) + '/' + ma3, 'nv') + '</div>';
     function kpiCart(rot, val, det, lista) { return '<div class="kpi centro kc' + (lista ? ' clic" role="button" tabindex="0" title="Ver a lista destes clientes" data-ir-lista="' + lista : '') + '"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
     /* análise por cliente */
     h += card('c12', 'Análise por cliente', 'Digite parte do nome do cliente (como vem no Questor) ou o código. Clique numa loja para ver só ela. Usa o histórico de notas desde o primeiro mês importado.',
@@ -3062,13 +3062,13 @@ var CALC = (function () {
     /* tabela da aba de clientes escolhida */
     function renderLista() {
       var tipo = estadoCart.lista, q = QUESTOR.semAcento(estadoCart.lbusca || '');
-      var fonte = tipo === 'ncm' ? c.ncm : tipo === 'iv' ? c.iv : c.lista.filter(function (x) { return x.st === tipo; });
+      var fonte = tipo === 'ncm' ? c.ncm : tipo === 'iv' ? c.iv : tipo === 'nv' ? c.lista.filter(function (x) { return x.atu > 0 && !(x.antMes > 0); }) /* novos: sem compra em nenhum dia do mês anterior */ : c.lista.filter(function (x) { return x.st === tipo; });
       var rows = fonte.filter(function (x) { return !q || QUESTOR.semAcento(x.nome + ' ' + (x.vend || '')).indexOf(q) >= 0; });
       var m3n = c.m3.map(function (m) { return CALC.curtoMes(m).slice(0, 3); });
       var desc = { ncm: 'Compraram pelo menos uma vez em ' + m3n.join(', ') + ' e ainda não compraram em ' + mm3 + ' (dados até ' + c.corte + '/' + mm3 + '). "Dias sem comprar" conta da última compra até ' + c.corte + '/' + mm3 + '; vendedor = quem fez a última venda.',
         nc: 'Compraram de 01 a ' + c.corteAnt + '/' + ma3 + ' e ainda não compraram em ' + mm3 + '. "Dias sem comprar" conta da última compra (qualquer dia de ' + ma3 + ') até ' + c.corte + '/' + mm3 + '.',
         cm: 'Compraram nos dois meses, mas menos em ' + mm3 + ' no mesmo período. Ordenado pela maior queda em reais.',
-        nv: 'Compraram em ' + mm3 + ' e não tinham comprado de 01 a ' + c.corteAnt + '/' + ma3 + ' (podem ter comprado depois do dia ' + c.corteAnt + ').',
+        nv: 'Compraram em ' + mm3 + ' e não compraram em nenhum dia de ' + ma3 + ' (01 a ' + ('0' + c.diasAnt).slice(-2) + '/' + ma3 + ').',
         iv: 'Já passaram do tempo que costumam levar entre uma compra e outra (mediana de ' + ma3 + ' e ' + mm3 + '; compras em dias seguidos contam como um pedido; precisa de 3 ciclos de compra ou mais). Contado até ' + c.corte + '/' + mm3 + '.' }[tipo];
       $('#listaDesc').textContent = rows.length + (rows.length === 1 ? ' cliente · ' : ' clientes · ') + desc;
       var dRs = function (x) { return x ? R(x) : '—'; }, ud = function (x) { return x < 0 ? 'rank-down' : x > 0 ? 'rank-up' : ''; };
