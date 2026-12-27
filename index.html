@@ -4747,6 +4747,7 @@ var CALC = (function () {
     var subEmp = biSubEmp(it);
     el.innerHTML = biKpis(it) + '<div class="grade">' +
       biCard('c12', 'Evolução mês a mês por ano', 'Uma linha por ano escolhido no filtro.' + biNotaImp(), '<div class="graf alto"><canvas id="biEvol"></canvas></div>') +
+      biCard('c12', 'Evolução mês a mês por ano - Quantidades', 'Uma linha por ano escolhido no filtro. Unidades vendidas (taxas e embalagens não entram).', '<div class="graf alto"><canvas id="biEvolQ"></canvas></div>') +
       biCard('c12', 'Faturamento por ano e mês', 'Comparação dos anos escolhidos, mês a mês.' + biNotaImp() + ' Clique num ano para abrir por empresa, e na empresa para abrir por categoria.', tabAno) +
       biCard('c12', 'Quantidade por ano e mês', 'Unidades vendidas, mês a mês (taxas e embalagens não entram). Clique num ano para abrir por empresa, e na empresa para abrir por categoria.', tabAnoQ) +
       biCard('c6', 'Por empresa', 'Faturamento de cada empresa por ano.', '<div class="graf"><canvas id="biEmp"></canvas></div>') +
@@ -4757,6 +4758,11 @@ var CALC = (function () {
     biLigarAbrir(el);
     var o = baseChart(); o.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
     biGraf('biEvol', { type: 'line', data: { labels: ms.map(function (m) { return MESES_AB[+m - 1]; }), datasets: as.map(function (a, k) { var ult = k === as.length - 1; return { label: a, data: ms.map(function (m) { return anos[a].m[m] == null ? null : anos[a].m[m]; }), borderColor: corDoAno(+a), backgroundColor: corDoAno(+a), borderWidth: ult ? 3 : 2, borderDash: [], tension: .3, pointRadius: ult ? 4 : 3, spanGaps: true }; }) }, options: o });
+    var anosQ = {}; it.forEach(function (i) { if (CALC.infoProd(i.prod).outro) return; var a = i.ym.slice(0, 4), m = i.ym.slice(5); var o3 = anosQ[a] || (anosQ[a] = {}); o3[m] = (o3[m] || 0) + i.qtde; });
+    var oq = baseChart(); oq.plugins.legend = o.plugins.legend; oq._qtd = true;
+    oq.scales.y.ticks.callback = function (v) { return qtdCurta(v); };
+    oq.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + N(c.parsed.y) + ' unid.'; } };
+    biGraf('biEvolQ', { type: 'line', data: { labels: ms.map(function (m) { return MESES_AB[+m - 1]; }), datasets: as.map(function (a, k) { var ult = k === as.length - 1, q = anosQ[a] || {}; return { label: a, data: ms.map(function (m) { return q[m] == null ? null : q[m]; }), borderColor: corDoAno(+a), backgroundColor: corDoAno(+a), borderWidth: ult ? 3 : 2, borderDash: [], tension: .3, pointRadius: ult ? 4 : 3, spanGaps: true }; }) }, options: oq });
     var o2 = baseChart(); o2.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
     biGraf('biEmp', { type: 'bar', data: { labels: as, datasets: emp.map(function (e) { return { label: e.nome, data: as.map(function (a) { var s = 0; Object.keys(e.ym).forEach(function (p) { if (p.slice(0, 4) === a) s += e.ym[p][campo]; }); return s; }), backgroundColor: e.k === 'JMJ' ? cssVar('--c-jmj') : cssVar('--c-jsm'), maxBarThickness: 46 }; }) }, options: o2 });
     var tc = cats.reduce(function (s, c) { return s + c[campo]; }, 0) || 1;
@@ -4767,6 +4773,8 @@ var CALC = (function () {
   }
 
   /* valor resumido na ponta das barras/colunas e em cima dos pontos das linhas */
+  /* quantidade resumida: 69.353 → 69k; 1.400.477 → 1,4M */
+  function qtdCurta(q) { var a = Math.abs(q || 0); if (Math.round(a / 1e3) >= 1000) return (q / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'M'; if (a >= 1e3) return Math.round(q / 1e3).toLocaleString('pt-BR') + 'k'; return Math.round(q || 0).toLocaleString('pt-BR'); }
   var biRotulos = { id: 'biRotulos', afterDatasetsDraw: function (ch) {
     var ctx = ch.ctx, deitado = ch.options.indexAxis === 'y', linha = ch.config.type === 'line';
     ctx.save(); ctx.font = '700 ' + (linha ? 10 : 11) + 'px ' + (cssVar('--font-dados') || 'sans-serif');
@@ -4775,7 +4783,7 @@ var CALC = (function () {
       ctx.fillStyle = linha ? (ds.borderColor || cssVar('--text-primary')) : cssVar('--text-primary');
       m.data.forEach(function (el, i) {
         var val = ds.data[i]; if (val == null || !val) return;
-        var t = valorCurto(val);
+        var t = ch.options._qtd ? qtdCurta(val) : valorCurto(val);
         if (deitado) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, el.x + 6, el.y); }
         else { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(t, el.x, el.y - (linha ? 7 : 5)); }
       });
