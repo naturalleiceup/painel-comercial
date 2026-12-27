@@ -4596,6 +4596,11 @@ var CALC = (function () {
     return '<div class="bi-tab"><table class="bi-mat"><thead>' + th + '</thead><tbody>' + corpo +
       (cfg.semTotal ? '' : lin({ nome: 'Total', valor: tot.valor, valorNF: tot.valorNF, qt: tot.qt, ym: {} }, true)) + '</tbody></table></div>';
   }
+  /* linhas por empresa dentro de cada categoria (Naturalle, depois Selecto) */
+  function biSubEmp(it) {
+    var porCE = {}; biAgrupar(it, function (i) { return biCat(i) + '|' + i.emp; }, function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }).forEach(function (g) { var c = g.k.split('|')[0]; (porCE[c] = porCE[c] || []).push(g); });
+    return function (val) { return function (l) { return (porCE[l.k] || []).filter(function (g) { return val(g) > 0; }).sort(function (a, b) { return a.k.localeCompare(b.k); }); }; };
+  }
   function biLigarAbrir(el) {
     el.querySelectorAll('tr[data-abre]').forEach(function (tr) {
       tr.onclick = function () {
@@ -4651,8 +4656,7 @@ var CALC = (function () {
     var emp = biAgrupar(it, function (i) { return i.emp; }, function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }).sort(function (a, b) { return a.k.localeCompare(b.k); });
     var cats = biAgrupar(it, biCat).sort(function (a, b) { return b[campo] - a[campo]; });
     var catsQ = cats.filter(function (c) { return c.qt > 0; }).sort(function (a, b) { return b.qt - a.qt; });
-    var porCE = {}; biAgrupar(it, function (i) { return biCat(i) + '|' + i.emp; }, function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }).forEach(function (g) { var c = g.k.split('|')[0]; (porCE[c] = porCE[c] || []).push(g); });
-    var subEmp = function (val) { return function (l) { return (porCE[l.k] || []).filter(function (g) { return val(g) > 0; }).sort(function (a, b) { return a.k.localeCompare(b.k); }); }; };
+    var subEmp = biSubEmp(it);
     el.innerHTML = biKpis(it) + '<div class="grade">' +
       biCard('c12', 'Evolução mês a mês por ano', 'Uma linha por ano escolhido no filtro.' + biNotaImp(), '<div class="graf alto"><canvas id="biEvol"></canvas></div>') +
       biCard('c12', 'Faturamento por ano e mês', 'Comparação dos anos escolhidos, mês a mês.' + biNotaImp(), tabAno) +
@@ -4740,10 +4744,11 @@ var CALC = (function () {
     var tab = '<div class="bi-tab"><table class="bi-mat bi-cli"><thead><tr><th class="bi-fixa">#</th><th>Produto</th><th>Categoria</th><th class="r">Unidades</th>' + (biDois() ? '<th class="r">Sem imposto</th><th class="r">Com imposto</th>' : '<th class="r">Faturamento</th>') + '<th class="r">% do total</th><th class="r">Preço médio</th><th class="r">Clientes</th><th class="r">Meses com venda</th></tr></thead><tbody>' +
       L.map(function (l, k) { return '<tr><td class="bi-fixa">' + (k + 1) + '</td><td>' + esc(l.nome) + '</td><td>' + esc(catDe[l.k] || '') + '</td><td class="r num">' + N(l.qt) + '</td>' + (biDois() ? '<td class="r num">' + R(l.valor) + '</td><td class="r num">' + R(l.valorNF) + '</td>' : '<td class="r num">' + R(l[campo]) + '</td>') +
         '<td class="r num">' + P(l[campo] / tot * 100, 2) + '</td><td class="r num">' + (l.qt ? R(l[campo] / l.qt).replace(/^R\$\s?/, 'R$ ') : '—') + '</td><td class="r num">' + N(l.nClis) + '</td><td class="r num">' + l.nMeses + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    el.innerHTML = '<div class="grade">' + biCard('c12', 'Categorias mês a mês', biNotaImp().trim(), biMatriz(cats, pers, { titulo: 'Categoria', extra: [{ h: 'Unidades', v: function (l) { return N(l.qt); } }] })) +
+    el.innerHTML = '<div class="grade">' + biCard('c12', 'Categorias mês a mês', biNotaImp().trim() + ' Clique numa categoria para abrir por empresa.', biMatriz(cats, pers, { titulo: 'Categoria', sub: biSubEmp(it)(function (x) { return x[campo]; }), extra: [{ h: 'Unidades', v: function (l) { return N(l.qt); }, tot: function () { return N(cats.reduce(function (s2, c) { return s2 + c.qt; }, 0)); } }] })) +
       biCard('c12', 'Produtos mais vendidos', 'Os 20 maiores em faturamento no período.', '<div class="graf" style="height:' + biAltura(L.length) + 'px"><canvas id="biP"></canvas></div>') +
       biCard('c12', 'Todos os produtos', biNotaImp().trim(), biBusca('prod', 'Buscar produto ou categoria…') + tab) +
       biCard('c12', 'Produtos mês a mês', 'Os 40 maiores produtos do período.' + biNotaImp(), biMatriz(L.slice(0, 40), pers, { titulo: 'Produto', semTotal: true, extra: [{ h: 'Unidades', v: function (l) { return N(l.qt); } }] })) + '</div>';
+    biLigarAbrir(el);
     biRanking('biP', L);
   }
 
