@@ -917,6 +917,7 @@ table.bi-mat tr.bi-neto td { color: #574840; }
 .topo nav.abas:not(.sub) button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 17px; font-size: 14px; color: #5C4B42; }
 .topo nav.abas:not(.sub) button:hover { border-color: #CDB89C; color: #2E2420; }
 .topo nav.abas:not(.sub) button.on { background: #A15F1D; border-color: #A15F1D; color: #fff; box-shadow: 0 4px 12px rgba(161,95,29,.28); }
+table.bi-mat .bi-recuo2 { padding-left: 62px; }
 
 </style>
 </head>
@@ -4615,13 +4616,16 @@ var CALC = (function () {
         (dois ? '<td class="r num bi-tot">' + R(l.valor) + '</td><td class="r num bi-tot">' + R(l.valorNF) + '</td>' : '<td class="r num bi-tot">' + fmtT(l[campo]) + '</td>') +
         '<td class="r num">' + P(l[campo] / base * 100, 1) + '</td>' + extra.map(function (e) { return '<td class="r num">' + (forte ? (e.tot ? e.tot() : '') : e.v(l)) + '</td>'; }).join('') + '</tr>';
     };
-    var corpo = linhas.map(function (l, k) {
-      var subs = cfg.sub ? cfg.sub(l) : null;
-      if (!subs || !subs.length) return lin(l);
-      var chave = idm + k;
-      return lin(l, false, ' class="bi-pai" data-abre="' + chave + '" title="Clique para ver por empresa"', '<span class="bi-seta" aria-hidden="true">▸</span>' + esc(l.nome)) +
-        subs.map(function (s2) { return lin(s2, false, ' class="bi-filho" data-de="' + chave + '" hidden', '<span class="bi-recuo">' + esc(s2.nome) + '</span>'); }).join('');
-    }).join('');
+    /* linhas em árvore: l.filhos (ou cfg.sub) abre ao clicar; até 3 níveis */
+    var rend = function (l, nivel, pai, chave) {
+      var subs = l.filhos || (nivel === 0 && cfg.sub ? cfg.sub(l) : null), tem = subs && subs.length;
+      var cls = [nivel ? 'bi-filho' : '', nivel > 1 ? 'bi-neto' : '', tem ? 'bi-pai' : ''].filter(Boolean).join(' ');
+      var attr = (cls ? ' class="' + cls + '"' : '') + (nivel ? ' data-de="' + pai + '" hidden' : '') + (tem ? ' data-abre="' + chave + '"' : '');
+      var nome = (tem ? '<span class="bi-seta" aria-hidden="true">▸</span>' : '') + esc(l.nome);
+      return lin(l, false, attr, nivel ? '<span class="bi-recuo' + nivel + '">' + nome + '</span>' : nome) +
+        (tem ? subs.map(function (f, j) { return rend(f, nivel + 1, chave, chave + '_' + j); }).join('') : '');
+    };
+    var corpo = linhas.map(function (l, k) { return rend(l, 0, null, idm + k); }).join('');
     return '<div class="bi-tab"><table class="bi-mat"><thead>' + th + '</thead><tbody>' + corpo +
       (cfg.semTotal ? '' : lin({ nome: 'Total', valor: tot.valor, valorNF: tot.valorNF, qt: tot.qt, ym: {} }, true)) + '</tbody></table></div>';
   }
@@ -4630,6 +4634,21 @@ var CALC = (function () {
     var porCE = {}; biAgrupar(it, function (i) { return biCat(i) + '|' + i.emp; }, function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }).forEach(function (g) { var c = g.k.split('|')[0]; (porCE[c] = porCE[c] || []).push(g); });
     return function (val) { return function (l) { return (porCE[l.k] || []).filter(function (g) { return val(g) > 0; }).sort(function (a, b) { return a.k.localeCompare(b.k); }); }; };
   }
+  /* agrupa em níveis: niveis = [{ k: chave, nome: rótulo, ord: 'nome' | 'valor' }]; cada grupo ganha .filhos */
+  function biArv(it, niveis) {
+    var n = niveis[0], campo = biCampo(), por = {};
+    it.forEach(function (i) { var k = n.k(i); (por[k] = por[k] || []).push(i); });
+    var L = biAgrupar(it, n.k, n.nome ? function (i) { return n.nome(i); } : null);
+    L.sort(n.ord === 'nome' ? function (a, b) { return String(a.k).localeCompare(String(b.k), 'pt-BR'); } : function (a, b) { return b[campo] - a[campo]; });
+    if (niveis.length > 1) L.forEach(function (g) { g.filhos = biArv(por[g.k], niveis.slice(1)); });
+    return L;
+  }
+  var BI_NV = {
+    emp: { k: function (i) { return i.emp; }, nome: function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }, ord: 'nome' },
+    cat: { k: function (i) { return biCat(i); } },
+    vend: { k: function (i) { return CALC.pessoaDe(i.vend); } },
+    grupo: { k: function (i) { return i.grupo || 'Sem grupo'; } }
+  };
   function biLigarAbrir(el) {
     var fechar = function (chave) {
       el.querySelectorAll('tr[data-de="' + chave + '"]').forEach(function (f) { f.hidden = true; if (f.dataset.abre) { f.classList.remove('aberto'); fechar(f.dataset.abre); } });
@@ -4780,11 +4799,13 @@ var CALC = (function () {
 
   function biGrupo(el, it, pers) {
     var campo = biCampo(), L = biAgrupar(it, function (i) { return i.grupo || 'Sem grupo'; }).sort(function (a, b) { return b[campo] - a[campo]; });
-    var vs = biAgrupar(it, function (i) { return (i.grupo || 'Sem grupo') + '||' + CALC.pessoaDe(i.vend); }, function (i) { return (i.grupo || 'Sem grupo') + ' · ' + CALC.pessoaDe(i.vend); }).sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR') || b[campo] - a[campo]; });
     var ex = [{ h: 'Clientes', v: function (l) { return N(l.nClis); } }, { h: 'Notas', v: function (l) { return N(l.nNotas); } }, { h: 'Ticket médio', v: function (l) { return R(l.nNotas ? l[campo] / l.nNotas : 0); } }];
-    el.innerHTML = '<div class="grade">' + biCard('c12', 'Grupos de vendas mês a mês', biNotaImp().trim(), biMatriz(L, pers, { titulo: 'Grupo', extra: ex })) +
-      biCard('c12', 'Faturamento por grupo', 'Total do período filtrado.', '<div class="graf" style="height:' + biAltura(L.length) + 'px"><canvas id="biG"></canvas></div>') +
-      biCard('c12', 'Vendedores de cada grupo mês a mês', biNotaImp().trim(), biBusca('grupoV', 'Buscar grupo ou vendedor…') + biMatriz(vs, pers, { titulo: 'Grupo · vendedor', extra: ex })) + '</div>';
+    var arvE = biArv(it, [BI_NV.grupo, BI_NV.emp, BI_NV.cat]), arvV = biArv(it, [BI_NV.grupo, BI_NV.vend, BI_NV.cat]);
+    el.innerHTML = '<div class="grade">' +
+      biCard('c12', 'Grupos de vendas mês a mês: Empresa', biNotaImp().trim() + ' Clique num grupo para abrir por empresa, e na empresa para abrir por categoria.', biMatriz(arvE, pers, { titulo: 'Grupo', extra: ex })) +
+      biCard('c12', 'Grupos de vendas mês a mês: Vendedor', biNotaImp().trim() + ' Clique num grupo para abrir por vendedor, e no vendedor para abrir por categoria.', biMatriz(arvV, pers, { titulo: 'Grupo', extra: ex })) +
+      biCard('c12', 'Faturamento por grupo', 'Total do período filtrado.', '<div class="graf" style="height:' + biAltura(L.length) + 'px"><canvas id="biG"></canvas></div>') + '</div>';
+    biLigarAbrir(el);
     biRanking('biG', L);
   }
   function biVendedor(el, it, pers) {
