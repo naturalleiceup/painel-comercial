@@ -4981,7 +4981,7 @@ var CALC = (function () {
     var meses = Object.keys(it.reduce(function (o, i) { o[i.ym.slice(5)] = 1; return o; }, {})).sort();
     var cliT = biCliSel ? esc(biCliSel.n) + (biCliSel.t === 'razao' ? ' <small>(razão social)</small>' : '') : 'Escolha um cliente';
     var semSel = '<div class="bi-aguarda"><b>Clique no nome de um cliente</b><p>Nas tabelas "Clientes do período" ou "Maiores clientes mês a mês", abaixo.</p></div>';
-    var graf = function (t, id, desc) { return biCard('c6 bi-cli-graf', t + ' · ' + cliT, desc, !biCliSel ? semSel : !selIts.length ? vazio('Esse cliente não comprou no período dos filtros.') : '<div class="graf alto"><canvas id="' + id + '"></canvas></div>'); };
+    var graf = function (t, id, desc) { return biCard('c12 bi-cli-graf', t + ' · ' + cliT, desc, !biCliSel ? semSel : !selIts.length ? vazio('Esse cliente não comprou no período dos filtros.') : '<div class="graf alto"><canvas id="' + id + '"></canvas></div>'); };
     var grafs = graf('Faturamento mês a mês', 'biCliV', 'Uma linha por ano escolhido no filtro.' + biNotaImp() + (biCliSel ? ' <button type="button" class="bi-cli-x" id="biCliX">✕ limpar cliente</button>' : '')) +
       graf('Quantidade mês a mês', 'biCliQ', 'Uma linha por ano escolhido no filtro. Unidades (taxas e embalagens não entram).');
     el.innerHTML = '<div class="grade">' + modo + '<div class="c12 kpis bi-kpis">' + kc('A', 'até 80%') + kc('B', '80% a 95%') + kc('C', 'últimos 5%') + '</div>' + grafs +
