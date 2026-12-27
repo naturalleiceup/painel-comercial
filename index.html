@@ -816,6 +816,13 @@ body.rz-arrastando { user-select: none; cursor: grabbing; }
 .rz-reset:hover { color: #6E3F12; border-color: #CDB89C; }
 @media (max-width: 960px) { .rz-e, .rz-s { display: none; } .grade > .card.rz-h, .kpis > .kpi.rz-h { height: auto !important; } .kpis > .kpi[data-tam-span] { grid-column: auto !important; } }
 @media print { .rz-e, .rz-s, .rz-reset-w { display: none; } }
+/* 1º Ranking — atingimento: fonte maior, Meta e Atingimento centralizados, mesma fonte em todas as colunas */
+table.rank-table.rk-ating { font-size: 15px; }
+table.rank-table.rk-ating th { font-size: 12px; }
+table.rank-table.rk-ating td { font-size: 15px; vertical-align: middle; }
+table.rank-table.rk-ating th.c, table.rank-table.rk-ating td.c { text-align: center; }
+table.rank-table.rk-ating td.col-at { font-weight: 600; }
+table.rank-table.rk-ating td.col-at.rank-up, table.rank-table.rk-ating td.col-at.rank-down { font-weight: 700; }
 
 </style>
 </head>
@@ -2917,8 +2924,8 @@ var CALC = (function () {
       !r.ating.length ? vazio('Ninguém com meta cadastrada neste recorte.') :
       (r.ating.length >= 2 ? '<div class="podio2">' + ordem.filter(function (i) { return top[i]; }).map(function (i) { var x = top[i];
         return '<div class="podio-slot s' + (i + 1) + '"><div class="podio-medal">' + MEDALHA[i] + '</div><div class="podio-nome2">' + esc(x.nome) + '</div><div class="podio-val">' + pctInt(x.pct) + '</div><div class="podio-stand">' + (i + 1) + 'º</div></div>'; }).join('') + '</div>' : '') +
-      '<div class="tab-wrap"><table class="rank-table"><thead><tr><th>#</th><th>Vendedor</th><th class="r">Realizado</th><th class="r">Meta</th><th class="r">Atingimento</th></tr></thead><tbody>' +
-      r.ating.map(function (x, i) { return '<tr><td>' + pos(i) + '</td><td>' + esc(x.nome) + '</td><td class="r num">' + R(x.venda) + '</td><td class="r num">' + R(x.meta) + '</td><td class="r num ' + clsPct(x.pct) + '">' + pctInt(x.pct) + '</td></tr>'; }).join('') +
+      '<div class="tab-wrap"><table class="rank-table rk-ating"><thead><tr><th>#</th><th>Vendedor</th><th class="r">Realizado</th><th class="c col-meta">Meta</th><th class="c col-at">Atingimento</th></tr></thead><tbody>' +
+      r.ating.map(function (x, i) { return '<tr><td>' + pos(i) + '</td><td>' + esc(x.nome) + '</td><td class="r num">' + R(x.venda) + '</td><td class="c num col-meta">' + R(x.meta) + '</td><td class="c num col-at ' + clsPct(x.pct) + '">' + pctInt(x.pct) + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
     /* 2º */
     var cel = function (x) { return !x ? '' : x.novo ? ' <span class="rank-up">novo</span>' : ' <span class="' + (x.p >= 0 ? 'rank-up' : 'rank-down') + '">' + (x.p >= 0 ? '▲' : '▼') + Math.abs(x.p).toFixed(0) + '%</span>'; };
