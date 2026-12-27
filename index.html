@@ -906,6 +906,13 @@ table.bi-mat tr.bi-neto td { font-size: 13.5px; }
 table.bi-mat tr.bi-filho td { color: #4A3B33; }
 table.bi-mat tr.bi-neto td { color: #574840; }
 
+/* Análises BI: abas em pílulas (opção A) e filtro ativo destacado */
+.bi-abas { gap: 8px; padding: 4px 0 2px; margin-bottom: 18px; }
+.bi-abas button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 9px 18px; font-size: 14.5px; color: #5C4B42; border-bottom-width: 1px; }
+.bi-abas button:hover { border-color: #CDB89C; color: #2E2420; }
+.bi-abas button.on { background: #A15F1D; border-color: #A15F1D; color: #fff; box-shadow: 0 4px 12px rgba(161,95,29,.28); }
+.msel.ativo .msel-btn { border-color: #A15F1D; background: #FBF1E4; color: #6E3F12; }
+
 </style>
 </head>
 <body>
@@ -4533,7 +4540,7 @@ var CALC = (function () {
   function biSel(id, rot, opcoes, sel, obrigatorio) {
     var tudo = !sel.length || sel.length === opcoes.length;
     var txt = (obrigatorio ? tudo : !sel.length) ? (obrigatorio ? opcoes.map(function (o) { return o[1]; }).join(' + ') : 'Todos') : sel.length <= 2 ? opcoes.filter(function (o) { return sel.indexOf(o[0]) >= 0; }).map(function (o) { return o[1]; }).join(', ') : sel.length + ' selecionados';
-    return '<div class="msel" data-ms="' + id + '"><span class="msel-rot">' + rot + '</span><button type="button" class="msel-btn" aria-haspopup="true">' + esc(txt) + '<i aria-hidden="true">▾</i></button>' +
+    return '<div class="msel' + (!obrigatorio && sel.length ? ' ativo' : '') + '" data-ms="' + id + '"><span class="msel-rot">' + rot + '</span><button type="button" class="msel-btn" aria-haspopup="true">' + esc(txt) + '<i aria-hidden="true">▾</i></button>' +
       '<div class="msel-pop" hidden>' + (obrigatorio ? '' : '<label class="msel-todos"><input type="checkbox" data-all' + (tudo ? ' checked' : '') + '> Todos</label>') +
       '<div class="msel-lista">' + opcoes.map(function (o) { return '<label><input type="checkbox" value="' + esc(o[0]) + '"' + (tudo || sel.indexOf(o[0]) >= 0 ? ' checked' : '') + '> ' + esc(o[1]) + '</label>'; }).join('') + '</div>' +
       '<div class="msel-pe"><button type="button" class="msel-limpar">' + (obrigatorio ? 'Só o primeiro' : 'Limpar') + '</button><button type="button" class="msel-ok">Aplicar</button></div></div></div>';
