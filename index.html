@@ -923,6 +923,14 @@ table.bi-mat .bi-recuo2 { padding-left: 62px; }
 .bi-aviso { margin: -4px 0 14px; padding: 10px 14px; border-radius: 12px; background: #FBF1E4; border: 1px solid #E8CFAE; color: #6E3F12; font-size: 13.5px; }
 .bi-aviso button { margin-left: 8px; border: 1px solid #A15F1D; background: #fff; color: #A15F1D; border-radius: 999px; padding: 4px 12px; font: 700 12.5px var(--font-dados); cursor: pointer; }
 
+/* Análises BI · Clientes: escolher nome fantasia ou razão social */
+.bi-modo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.bi-modo > span { font-size: 12px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+.bi-modo button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 16px; font: 700 13.5px var(--font-dados); color: #5C4B42; cursor: pointer; }
+.bi-modo button:hover { border-color: #CDB89C; color: #2E2420; }
+.bi-modo button.on { background: #2E2420; border-color: #2E2420; color: #fff; }
+.bi-modo em { font-style: normal; font-size: 13px; color: var(--text-secondary); margin-left: 6px; }
+
 </style>
 </head>
 <body>
@@ -4914,22 +4922,36 @@ var CALC = (function () {
     var pal = ['#C97A2C', '#2F4B7C', '#A8245A', '#3F7D52', '#8C6469', '#C98A26'];
     biGraf('biD', { type: 'line', data: { labels: pers.map(biRotPer), datasets: L.slice(0, 6).map(function (l, k) { return { label: l.nome, data: pers.map(function (p) { return (l.ym[p] || {})[campo] || 0; }), borderColor: pal[k], backgroundColor: pal[k], borderWidth: 2.5, tension: .3, pointRadius: 3 }; }) }, options: o });
   }
+  /* Clientes: analisar por nome fantasia (cada loja) ou por razão social (junta as lojas da mesma empresa) */
+  var biCliModo = 'fant';
+  function biRazaoK(i) { return 'R:' + biS(i.cli).replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
   function biClientes(el, it, pers) {
-    var campo = biCampo(), sem = it.filter(function (i) { return !i.consumidor; });
-    var L = biAgrupar(sem, function (i) { return i.cliK; }, function (i) { return i.loja; }).sort(function (a, b) { return b[campo] - a[campo]; });
-    var vendDe = {}; sem.forEach(function (i) { var o = vendDe[i.cliK] || (vendDe[i.cliK] = {}); var p = CALC.pessoaDe(i.vend); o[p] = (o[p] || 0) + i[campo]; });
+    var campo = biCampo(), sem = it.filter(function (i) { return !i.consumidor; }), razao = biCliModo === 'razao';
+    var kFn = razao ? biRazaoK : function (i) { return i.cliK; };
+    var L = biAgrupar(sem, kFn, razao ? function (i) { return i.cli; } : function (i) { return i.loja; }).sort(function (a, b) { return b[campo] - a[campo]; });
+    var vendDe = {}; sem.forEach(function (i) { var o = vendDe[kFn(i)] || (vendDe[kFn(i)] = {}); var p = CALC.pessoaDe(i.vend); o[p] = (o[p] || 0) + i[campo]; });
+    /* por razão social: quantas lojas (nomes fantasia) há em cada uma, e elas abrem na tabela mês a mês */
+    var lojasDe = {};
+    if (razao) {
+      var porR = {}; sem.forEach(function (i) { var k = kFn(i); (porR[k] = porR[k] || []).push(i); });
+      L.forEach(function (l) { var f = biAgrupar(porR[l.k], function (i) { return i.cliK; }, function (i) { return i.loja; }).sort(function (a, b) { return b[campo] - a[campo]; }); lojasDe[l.k] = f.length; if (f.length > 1) l.filhos = f; });
+    }
     var tot = L.reduce(function (s, l) { return s + l[campo]; }, 0) || 1, ac = 0, abc = { A: [0, 0], B: [0, 0], C: [0, 0] };
     L.forEach(function (l) { ac += l[campo]; l.cls = ac / tot <= 0.8 || abc.A[0] === 0 ? 'A' : ac / tot <= 0.95 ? 'B' : 'C'; abc[l.cls][0]++; abc[l.cls][1] += l[campo];
       var vv = vendDe[l.k] || {}; l.vend = Object.keys(vv).sort(function (a, b) { return vv[b] - vv[a]; })[0] || ''; });
     var nP = pers.length || 1;
     var kc = function (c, t) { return '<div class="kpi centro"><div class="rot">Classe ' + c + ' · ' + t + '</div><div class="val num">' + N(abc[c][0]) + '</div><div class="det">' + P(abc[c][1] / tot * 100, 1) + ' do faturamento</div></div>'; };
     var linhas = L.slice(0, 500);
-    var tab = '<div class="bi-tab"><table class="bi-mat bi-cli"><thead><tr><th class="bi-fixa">#</th><th>Cliente</th><th>Vendedor principal</th><th class="c">Classe</th>' + (biDois() ? '<th class="r">Sem imposto</th><th class="r">Com imposto</th>' : '<th class="r">Faturamento</th>') + '<th class="r">% do total</th><th class="r">Notas</th><th class="r">Ticket médio</th><th class="r">Meses com compra</th><th class="r">Última compra</th></tr></thead><tbody>' +
-      linhas.map(function (l, k) { return '<tr><td class="bi-fixa">' + (k + 1) + '</td><td>' + esc(l.nome) + '</td><td>' + esc(l.vend) + '</td><td class="c"><span class="bi-abc bi-abc-' + l.cls + '">' + l.cls + '</span></td>' +
+    var tab = '<div class="bi-tab"><table class="bi-mat bi-cli"><thead><tr><th class="bi-fixa">#</th><th>' + (razao ? 'Razão social' : 'Cliente') + '</th>' + (razao ? '<th class="c">Lojas</th>' : '') + '<th>Vendedor principal</th><th class="c">Classe</th>' + (biDois() ? '<th class="r">Sem imposto</th><th class="r">Com imposto</th>' : '<th class="r">Faturamento</th>') + '<th class="r">% do total</th><th class="r">Notas</th><th class="r">Ticket médio</th><th class="r">Meses com compra</th><th class="r">Última compra</th></tr></thead><tbody>' +
+      linhas.map(function (l, k) { return '<tr><td class="bi-fixa">' + (k + 1) + '</td><td>' + esc(l.nome) + '</td>' + (razao ? '<td class="c num">' + N(lojasDe[l.k] || 1) + '</td>' : '') + '<td>' + esc(l.vend) + '</td><td class="c"><span class="bi-abc bi-abc-' + l.cls + '">' + l.cls + '</span></td>' +
         (biDois() ? '<td class="r num">' + R(l.valor) + '</td><td class="r num">' + R(l.valorNF) + '</td>' : '<td class="r num">' + R(l[campo]) + '</td>') + '<td class="r num">' + P(l[campo] / tot * 100, 2) + '</td><td class="r num">' + N(l.nNotas) + '</td><td class="r num">' + R(l.nNotas ? l[campo] / l.nNotas : 0) + '</td><td class="r num">' + l.nMeses + ' de ' + nP + '</td><td class="r num">' + biData(l.ult) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    el.innerHTML = '<div class="grade"><div class="c12 kpis bi-kpis">' + kc('A', 'até 80%') + kc('B', '80% a 95%') + kc('C', 'últimos 5%') + '</div>' +
+    var modo = '<div class="c12 bi-modo"><span>Analisar por</span><button type="button" data-climodo="fant" class="' + (razao ? '' : 'on') + '">Nome fantasia</button><button type="button" data-climodo="razao" class="' + (razao ? 'on' : '') + '">Razão social</button>' +
+      (razao ? '<em>Junta as lojas da mesma razão social. Na tabela mês a mês, clique numa razão social para ver as lojas.</em>' : '') + '</div>';
+    el.innerHTML = '<div class="grade">' + modo + '<div class="c12 kpis bi-kpis">' + kc('A', 'até 80%') + kc('B', '80% a 95%') + kc('C', 'últimos 5%') + '</div>' +
       biCard('c12', 'Clientes do período', 'Curva ABC: A = clientes que somam os primeiros 80% do faturamento, B = até 95%, C = o restante.' + biNotaImp() + (L.length > 500 ? ' Mostrando os 500 maiores; use a busca para achar os outros.' : ''), biBusca('cli', 'Buscar cliente ou vendedor…') + tab) +
-      biCard('c12', 'Maiores clientes mês a mês', 'Os 30 maiores clientes do período.' + biNotaImp(), biMatriz(L.slice(0, 30), pers, { titulo: 'Cliente', semTotal: true })) + '</div>';
+      biCard('c12', 'Maiores clientes mês a mês', (razao ? 'As 30 maiores razões sociais do período; clique para ver as lojas.' : 'Os 30 maiores clientes do período.') + biNotaImp(), biMatriz(L.slice(0, 30), pers, { titulo: razao ? 'Razão social' : 'Cliente', semTotal: true })) + '</div>';
+    el.querySelectorAll('[data-climodo]').forEach(function (b) { b.onclick = function () { biCliModo = b.dataset.climodo; desenhar(); }; });
+    biLigarAbrir(el);
   }
   function biProdutos(el, it, pers) {
     var campo = biCampo(), cats = biAgrupar(it, biCat).sort(function (a, b) { return b[campo] - a[campo]; });
