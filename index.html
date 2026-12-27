@@ -955,6 +955,13 @@ th .ord-seta { margin-left: 4px; font-size: 10px; opacity: .35; font-weight: 700
 th.ord:hover .ord-seta { opacity: .7; }
 th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 
+/* Análises BI · Produtos: filtro por cliente; busca dentro das listas longas */
+.bi-filtros.bi-filtros-cli { position: static; box-shadow: none; background: #FBF4EA; border-color: #E8D9C4; margin-top: -2px; }
+.bi-filtros-tit { align-self: center; font-size: 12px; font-weight: 800; color: #8A5A2B; text-transform: uppercase; letter-spacing: .05em; margin-right: 6px; }
+.bi-filtros-cli .msel-btn { min-width: 260px; max-width: 360px; }
+.msel-busca { width: 100%; box-sizing: border-box; margin: 0 0 6px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: 600 13.5px var(--font-dados); background: #FFFDF9; }
+.msel-lista label[hidden] { display: none; }
+
 </style>
 </head>
 <body>
@@ -4530,7 +4537,7 @@ var CALC = (function () {
      ===================================================================== */
   var BI_ABAS = [['geral', 'Geral'], ['grupo', 'Grupo Vendas'], ['vendedor', 'Vendedor'], ['cidade', 'Cidade'], ['bairro', 'Bairro'], ['dist', 'Distribuidores'], ['clientes', 'Clientes'], ['produtos', 'Produtos']];
   var MESES_AB = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-  var biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], busca: {} };
+  var biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cliF: [], cliR: [], busca: {} };
   var biAba = 'geral';
 
   function biCat(i) { return i._cat || (i._cat = CALC.infoProd(i.prod).cat); }
@@ -4586,7 +4593,7 @@ var CALC = (function () {
     var tudo = !sel.length || sel.length === opcoes.length;
     var txt = (obrigatorio ? tudo : !sel.length) ? (obrigatorio ? opcoes.map(function (o) { return o[1]; }).join(' + ') : 'Todos') : sel.length <= 2 ? opcoes.filter(function (o) { return sel.indexOf(o[0]) >= 0; }).map(function (o) { return o[1]; }).join(', ') : sel.length + ' selecionados';
     return '<div class="msel' + (!obrigatorio && sel.length ? ' ativo' : '') + '" data-ms="' + id + '"><span class="msel-rot">' + rot + '</span><button type="button" class="msel-btn" aria-haspopup="true">' + esc(txt) + '<i aria-hidden="true">▾</i></button>' +
-      '<div class="msel-pop" hidden>' + (obrigatorio ? '' : '<label class="msel-todos"><input type="checkbox" data-all' + (tudo ? ' checked' : '') + '> Todos</label>') +
+      '<div class="msel-pop" hidden>' + (opcoes.length > 15 ? '<input type="search" class="msel-busca" placeholder="Buscar…" aria-label="Buscar na lista">' : '') + (obrigatorio ? '' : '<label class="msel-todos"><input type="checkbox" data-all' + (tudo ? ' checked' : '') + '> Todos</label>') +
       '<div class="msel-lista">' + opcoes.map(function (o) { return '<label><input type="checkbox" value="' + esc(o[0]) + '"' + (tudo || sel.indexOf(o[0]) >= 0 ? ' checked' : '') + '> ' + esc(o[1]) + '</label>'; }).join('') + '</div>' +
       '<div class="msel-pe"><button type="button" class="msel-limpar">' + (obrigatorio ? 'Só o primeiro' : 'Limpar') + '</button><button type="button" class="msel-ok">Aplicar</button></div></div></div>';
   }
@@ -4604,9 +4611,12 @@ var CALC = (function () {
     var fechar = function () { el.querySelectorAll('.msel-pop').forEach(function (p) { p.hidden = true; }); };
     el.querySelectorAll('.msel').forEach(function (w) {
       var id = w.dataset.ms, pop = w.querySelector('.msel-pop'), cks = w.querySelectorAll('.msel-lista input'), all = w.querySelector('[data-all]');
-      w.querySelector('.msel-btn').onclick = function (e) { e.stopPropagation(); var ab = pop.hidden; fechar(); pop.hidden = !ab; if (ab) biAjustarPop(pop, cks.length); };
+      var busca = w.querySelector('.msel-busca'), visiveis = function () { return [].filter.call(cks, function (c) { return !c.parentNode.hidden; }); };
+      w.querySelector('.msel-btn').onclick = function (e) { e.stopPropagation(); var ab = pop.hidden; fechar(); pop.hidden = !ab; if (ab) { biAjustarPop(pop, cks.length); if (busca) busca.focus(); } };
       pop.onclick = function (e) { e.stopPropagation(); };
-      if (all) all.onchange = function () { cks.forEach(function (c) { c.checked = all.checked; }); };
+      /* busca na lista: com texto, "Todos" marca/desmarca só o que aparece */
+      if (busca) busca.oninput = function () { var q = biS(busca.value); cks.forEach(function (c) { c.parentNode.hidden = !!q && biS(c.parentNode.textContent).indexOf(q) < 0; }); };
+      if (all) all.onchange = function () { visiveis().forEach(function (c) { c.checked = all.checked; }); };
       cks.forEach(function (c) { c.onchange = function () { if (all) all.checked = [].every.call(cks, function (x) { return x.checked; }); }; });
       w.querySelector('.msel-limpar').onclick = function () { cks.forEach(function (c, k) { c.checked = id === 'imp' ? k === 0 : false; }); if (all) all.checked = false; };
       w.querySelector('.msel-ok').onclick = function () {
@@ -4810,17 +4820,32 @@ var CALC = (function () {
     }
     var M = biModelo(), op = biOpcoes(M);
     if (!BI_ABAS.some(function (a) { return a[0] === biAba; })) biAba = 'geral';
-    var it = biItens(M), pers = biPeriodos(it);
+    var it = biItens(M), pers = biPeriodos(it), filtroCli = '';
+    /* aba Produtos: filtrar por cliente (nome fantasia e/ou razão social) */
+    if (biAba === 'produtos') {
+      var semC = it.filter(function (i) { return !i.consumidor; });
+      var cF = biConj(biF.cliF), cR = biConj(biF.cliR);
+      var opF = {}, opR = {};
+      semC.forEach(function (i) { var r = biRazaoK(i); if (!cR || cR[r]) opF[i.cliK] = i.loja; if (!cF || cF[i.cliK]) opR[r] = i.cli; });
+      var lista = function (o) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return String(a[1]).localeCompare(String(b[1]), 'pt-BR'); }); };
+      biF.cliF = biF.cliF.filter(function (k) { return opF[k]; }); biF.cliR = biF.cliR.filter(function (k) { return opR[k]; });
+      cF = biConj(biF.cliF); cR = biConj(biF.cliR);
+      if (cF || cR) it = it.filter(function (i) { return !i.consumidor && (!cF || cF[i.cliK]) && (!cR || cR[biRazaoK(i)]); });
+      filtroCli = '<div class="bi-filtros bi-filtros-cli"><span class="bi-filtros-tit">Produtos de um cliente</span>' +
+        biSel('cliF', 'Cliente (nome fantasia)', lista(opF), biF.cliF) + biSel('cliR', 'Cliente (razão social)', lista(opR), biF.cliR) +
+        ((cF || cR) ? '<button type="button" class="bi-limpa" id="biCliLimpa">✕ Todos os clientes</button>' : '') + '</div>';
+    }
     var h = cabecalho('Análises BI', 'Visão ampla, com vários anos, meses, empresas e vendedores ao mesmo tempo.') +
       '<div class="bi-filtros">' + biSel('anos', 'Ano', op.anos, biF.anos) + biSel('meses', 'Mês', op.meses, biF.meses) + biSel('emp', 'Empresa', op.emp, biF.emp) + biSel('imp', 'Imposto', op.imp, biF.imp, true) +
       biSel('grupos', 'Grupos', op.grupos, biF.grupos) + biSel('vends', 'Vendedores', op.vends, biF.vends) + biSel('cats', 'Produtos', op.cats, biF.cats) +
       '<button type="button" class="bi-limpa" id="biLimpa">↺ Limpar filtros</button></div>' +
       (biHist.st === 'erro' ? '<div class="bi-aviso">Não consegui buscar os anos antigos agora; mostrando só os anos do painel de Vendas. <button type="button" id="biHistDeNovo">Tentar de novo</button></div>' : '') +
-      '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav><div id="biTopo"></div><div id="biCorpo"></div>';
+      '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' + filtroCli + '<div id="biTopo"></div><div id="biCorpo"></div>';
     el.innerHTML = h;
     biLigarSel(el);
     var bt = $('#biHistDeNovo'); if (bt) bt.onclick = function () { biHist.st = null; desenhar(); };
-    $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], busca: {} }; desenhar(); };
+    var bcl = $('#biCliLimpa'); if (bcl) bcl.onclick = function () { biF.cliF = []; biF.cliR = []; desenhar(); };
+    $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cliF: [], cliR: [], busca: {} }; desenhar(); };
     el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; desenhar(); }; });
     var corpo = $('#biCorpo');
     if (!it.length) { corpo.innerHTML = vazio('Nenhuma venda com esses filtros.'); return; }
