@@ -830,6 +830,14 @@ table.rank-table.rk-novos td.mini-lista { color: var(--text-primary); }
 table.rank-table.rk-novos td .mini { color: var(--text-secondary); font-weight: 600; }
 table.rank-table.rk-novos th.c, table.rank-table.rk-novos td.c { text-align: center; }
 .card.card-novos > .card-cab .desc { font-size: 14px; }
+/* evolução por empresa e canal: fonte maior, mais espaço, crescimento centralizado, negrito só em Naturalle/Selecto/Total */
+table.rank-table.tab-ev, table.rank-table.tab-ev td { font-size: 14.5px; }
+table.rank-table.tab-ev th { font-size: 12px; }
+table.rank-table.tab-ev td, table.rank-table.tab-ev th { padding: 9px 9px; }
+table.rank-table.tab-ev th:last-child, table.rank-table.tab-ev td:last-child { text-align: center; padding-left: 16px; }
+table.rank-table.tab-ev tbody tr td { font-weight: 400; }
+table.rank-table.tab-ev tbody tr.forte td { font-weight: 800; }
+table.rank-table.tab-ev td .delta-pos, table.rank-table.tab-ev td .delta-neg { font-weight: inherit; }
 
 </style>
 </head>
@@ -3134,7 +3142,7 @@ var CALC = (function () {
     var fk = function (x) { return x ? N(x / 100000) + 'k' : '—'; };
     h += card('c12', 'Evolução por empresa e canal', 'Últimos 12 meses do histórico de notas, em R$ mil sem imposto.',
       '<div class="tab-wrap"><table class="rank-table tab-cat tab-ev"><thead><tr><th>R$ sem imposto</th>' + ev.meses.map(function (m, i) { return '<th class="r">' + CALC.curtoMes(m) + (ev.aberto && i === ev.meses.length - 1 ? '*' : '') + '</th>'; }).join('') + '<th class="r">Últ. 3 vs 3 anteriores</th></tr></thead><tbody>' +
-      ev.linhas.map(function (l) { return '<tr class="' + (l.forte ? 'forte' : '') + '"><td>' + esc(l.nome) + '</td>' + l.s.map(function (x) { return '<td class="r num">' + fk(x) + '</td>'; }).join('') + '<td class="r num">' + pct1(l.var3) + '</td></tr>'; }).join('') +
+      ev.linhas.map(function (l) { return '<tr class="' + (l.forte ? 'forte' : '') + '"><td>' + esc(l.nome) + '</td>' + l.s.map(function (x) { return '<td class="r num">' + fk(x) + '</td>'; }).join('') + '<td class="r num col-var3">' + pct1(l.var3, true) + '</td></tr>'; }).join('') +
       '</tbody></table></div><p class="nota">' + (ev.aberto ? '* mês em andamento. ' : '') + 'Crescimento: soma dos 3 últimos meses fechados contra os 3 anteriores. Canal "Distribuidores" = clientes listados em <b>distribuidores</b> na aba Config (hoje: ' + esc(M.cfg.distribuidores == null ? 'FOCO DISTRIBUIDORA; NATURAL MOSSORO DISTRIBUIDORA' : M.cfg.distribuidores) + '); "iFood e venda direta" = iFood, 99 Food e demais notas lançadas em nome da empresa. Canal "Outros" = vendedores listados em <b>canal_outros</b> na aba Config (hoje: ' + esc(M.cfg.canal_outros == null ? 'Fernanda; Jackson' : M.cfg.canal_outros) + ').</p>');
     h += '</div>';
     el.innerHTML = h;
