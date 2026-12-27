@@ -948,6 +948,13 @@ table.bi-mat th.ord:hover .ord-seta { opacity: .7; }
 table.bi-mat th.ord-on { color: #A15F1D; }
 table.bi-mat th.ord-on .ord-seta { opacity: 1; color: #A15F1D; }
 
+/* ordenar pelo título também nas tabelas de Vendas */
+th.ord { cursor: pointer; user-select: none; }
+th.ord:hover { color: #6E3F12; }
+th .ord-seta { margin-left: 4px; font-size: 10px; opacity: .35; font-weight: 700; }
+th.ord:hover .ord-seta { opacity: .7; }
+th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
+
 </style>
 </head>
 <body>
@@ -2621,6 +2628,7 @@ var CALC = (function () {
     var alvo = $('#conteudo');
     ({ geral: vGeral, rankings: vRankings, produtos: vProdutos, representatividade: vRepresentatividade, semana: vSemana, carteira: vCarteira, corridinha: vCorridinha })[estado.aba](alvo);
     ligarTamanhos(alvo, estado.aba);
+    biOrdenaveis(alvo, 'table', estado.aba + ':'); /* ordenar pelas colunas, igual às Análises BI */
     alvo.insertAdjacentHTML('beforeend', '<div class="rodape">' + esc(CFG.rodape || 'Painel Comercial · dados do Questor') + '</div>');
   }
 
@@ -4712,38 +4720,52 @@ var CALC = (function () {
     var v = parseFloat(m[2].replace(/\./g, '').replace(',', '.')) * (m[3] === 'k' ? 1e3 : m[3] === 'M' ? 1e6 : 1);
     return m[1] && m[1] !== '+' ? -v : v;
   }
-  function biOrdenaveis(raiz) {
-    raiz.querySelectorAll('table.bi-mat').forEach(function (tb, n) {
-      var ths = tb.querySelectorAll('thead tr:last-child th'), corpo = tb.tBodies[0];
-      if (!corpo || ths.length < 2) return;
-      var sec = tb.closest('section'), chave = ((sec && sec.querySelector('h2') || {}).textContent || 'tab' + n).replace(/\s+/g, ' ');
+  function biOrdenaveis(raiz, sel, pre) {
+    raiz.querySelectorAll(sel || 'table.bi-mat').forEach(function (tb, n) {
+      var hr = tb.tHead && tb.tHead.rows, corpo = tb.tBodies[0];
+      if (!hr || !hr.length || !corpo || !corpo.rows.length) return;
+      var ths = hr[hr.length - 1].cells;
+      /* só tabelas simples: sem células mescladas e com o mesmo número de colunas no título e no corpo */
+      if (ths.length < 2 || tb.querySelector('thead [colspan], tbody [colspan], tbody [rowspan]') || corpo.rows[0].cells.length !== ths.length) return;
+      var sec = tb.closest('section'), chave = (pre || '') + ((sec && sec.querySelector('h2') || {}).textContent || 'tab' + n).replace(/\s+/g, ' ');
+      /* nível de cada linha: árvores das Análises BI (data-de) e da Representatividade (arv-n0, arv-n1…) */
+      var blocoPai = tb.classList.contains('tab-cat'); /* Vendas: a linha forte (categoria ou empresa) é a de cima e as normais ficam dentro dela */
+      var ehTotal = function (r) { return /^total\b/i.test((r.cells[0] || {}).textContent ? r.cells[0].textContent.replace(/[▸▾]/g, '').trim() : ''); };
+      var nivel = function (r, niv) { if (blocoPai) return r.classList.contains('forte') ? 0 : 1; var m = /\barv-n(\d)/.exec(r.className); if (m) return +m[1]; var de = r.getAttribute('data-de'); return de && niv[de] != null ? niv[de] + 1 : 0; };
       var ordenar = function (col, dir) {
-        var linhas = Array.prototype.slice.call(corpo.rows), total = linhas.filter(function (r) { return r.classList.contains('forte'); });
-        var grupos = [], atual = null;
-        linhas.forEach(function (r) { if (r.classList.contains('forte')) return; if (!r.hasAttribute('data-de')) { atual = [r]; grupos.push(atual); } else if (atual) atual.push(r); });
-        var txt = function (g) { var c = g[0].cells[col]; return c ? c.textContent.replace(/[▸▾]/g, '').trim() : ''; };
-        var nums = grupos.map(function (g) { return biNumCel(txt(g)); }), cheios = nums.filter(function (v) { return v !== null; });
-        var numerico = cheios.length && cheios.filter(function (v) { return v !== undefined; }).length / cheios.length >= 0.8;
-        var ix = grupos.map(function (g, i) { return i; });
-        ix.sort(function (a, b) {
-          var r;
-          if (numerico) { var va = nums[a], vb = nums[b]; if (va == null || va === undefined) return 1; if (vb == null || vb === undefined) return -1; r = va - vb; }
-          else r = txt(grupos[a]).localeCompare(txt(grupos[b]), 'pt-BR', { sensitivity: 'base', numeric: true });
-          return r * dir;
+        var linhas = Array.prototype.slice.call(corpo.rows), niv = {};
+        var txt = function (r) { var c = r.cells[col]; return c ? c.textContent.replace(/[▸▾▲▼↑↓]/g, '').trim() : ''; };
+        /* linhas fortes (Total, ou o nome da empresa que abre um bloco) ficam paradas; ordena o que está entre elas */
+        var blocos = [], bloco = { fixa: null, raiz: [] }, pilha = [];
+        blocos.push(bloco);
+        linhas.forEach(function (r) {
+          if (ehTotal(r) || (r.classList.contains('forte') && !blocoPai)) { bloco = { fixa: r, raiz: [] }; blocos.push(bloco); pilha = []; return; }
+          var lv = nivel(r, niv); if (r.dataset.abre) niv[r.dataset.abre] = lv;
+          var no = { r: r, f: [] };
+          while (pilha.length && pilha[pilha.length - 1].lv >= lv) pilha.pop();
+          (pilha.length ? pilha[pilha.length - 1].no.f : bloco.raiz).push(no);
+          pilha.push({ lv: lv, no: no });
         });
-        ix.forEach(function (i) { grupos[i].forEach(function (r) { corpo.appendChild(r); }); });
-        total.forEach(function (r) { corpo.appendChild(r); });
+        var todos = linhas.filter(function (r) { return !ehTotal(r); }).map(function (r) { return biNumCel(txt(r)); }).filter(function (v) { return v !== null; });
+        var numerico = todos.length && todos.filter(function (v) { return v !== undefined; }).length / todos.length >= 0.8;
+        var cmp = function (a, b) {
+          if (numerico) { var va = biNumCel(txt(a.r)), vb = biNumCel(txt(b.r)); var na = va == null, nb = vb == null; if (na || nb) return na === nb ? 0 : na ? 1 : -1; return (va - vb) * dir; }
+          return txt(a.r).localeCompare(txt(b.r), 'pt-BR', { sensitivity: 'base', numeric: true }) * dir;
+        };
+        var por = function (lista) { lista.sort(cmp); lista.forEach(function (no) { corpo.appendChild(no.r); por(no.f); }); };
+        blocos.forEach(function (b) { if (b.fixa) corpo.appendChild(b.fixa); por(b.raiz); });
         Array.prototype.forEach.call(ths, function (th, i) { th.classList.toggle('ord-on', i === col); th.setAttribute('aria-sort', i === col ? (dir > 0 ? 'ascending' : 'descending') : 'none'); var s = th.querySelector('.ord-seta'); if (s) s.textContent = i === col ? (dir > 0 ? '▲' : '▼') : '↕'; });
         biOrd[chave] = { col: col, dir: dir };
       };
       Array.prototype.forEach.call(ths, function (th, col) {
-        if (th.textContent.trim() === '#') return;
+        var t = th.textContent.trim();
+        if (t === '#' || t === '') return;
         th.classList.add('ord'); th.title = 'Clique para ordenar';
         if (!th.querySelector('.ord-seta')) th.insertAdjacentHTML('beforeend', '<span class="ord-seta" aria-hidden="true">↕</span>');
         th.onclick = function () {
           var ant = biOrd[chave], dir;
           if (ant && ant.col === col) dir = -ant.dir;
-          else { var amostra = Array.prototype.slice.call(corpo.rows, 0, 12).map(function (r) { return r.cells[col] ? biNumCel(r.cells[col].textContent) : null; }).filter(function (v) { return v !== null; });
+          else { var amostra = Array.prototype.slice.call(corpo.rows, 0, 12).map(function (r) { return r.cells[col] ? biNumCel(r.cells[col].textContent.replace(/[▸▾▲▼↑↓]/g, '')) : null; }).filter(function (v) { return v !== null; });
             dir = amostra.length && amostra.every(function (v) { return v !== undefined; }) ? -1 : 1; }
           ordenar(col, dir);
         };
@@ -4751,6 +4773,7 @@ var CALC = (function () {
       var o = biOrd[chave]; if (o && o.col < ths.length) ordenar(o.col, o.dir);
     });
   }
+
 
   /* ---------- anos antigos (aba "Itens histórico"): buscados só quando alguém abre as Análises BI ---------- */
   var biHist = { st: null, base: null, M: null, de: null, ate: null };
