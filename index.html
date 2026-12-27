@@ -940,6 +940,14 @@ table.bi-mat .bi-recuo2 { padding-left: 62px; }
 .bi-cli-x:hover { color: #6E3F12; border-color: #CDB89C; }
 .bi-cli-graf { scroll-margin-top: 104px; }
 
+/* Análises BI: ordenar tabelas pelo título da coluna */
+table.bi-mat th.ord { cursor: pointer; user-select: none; }
+table.bi-mat th.ord:hover { color: #6E3F12; }
+table.bi-mat th .ord-seta { margin-left: 4px; font-size: 10px; opacity: .35; }
+table.bi-mat th.ord:hover .ord-seta { opacity: .7; }
+table.bi-mat th.ord-on { color: #A15F1D; }
+table.bi-mat th.ord-on .ord-seta { opacity: 1; color: #A15F1D; }
+
 </style>
 </head>
 <body>
@@ -4690,6 +4698,60 @@ var CALC = (function () {
   function biNotaImp() { return biDois() ? ' Meses em R$ ' + (biCampo() === 'valor' ? 'sem' : 'com') + ' imposto; os totais mostram os dois lado a lado.' : ' Valores em R$ ' + (biCampo() === 'valor' ? 'sem' : 'com') + ' imposto.'; }
   function biBusca(id, ph) { return '<input type="search" class="bi-busca" data-busca="' + id + '" placeholder="' + ph + '" value="' + esc(biF.busca[id] || '') + '">'; }
 
+  /* ---------- ordenar qualquer tabela clicando no título da coluna ----------
+     1º clique: números do maior para o menor, textos de A a Z; 2º clique inverte. A linha Total fica embaixo
+     e, nas tabelas que abrem por clique, cada linha leva junto as linhas de dentro dela. */
+  var biOrd = {}; /* lembra a ordem escolhida em cada tabela enquanto a página está aberta */
+  function biNumCel(t) {
+    t = String(t || '').replace(/R\$/g, '').replace(/\s+/g, ' ').trim();
+    if (!t || t === '—') return null;
+    var d = t.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+    if (d) return +((d[3].length === 2 ? '20' + d[3] : d[3]) + d[2] + d[1]);
+    var m = t.match(/^([+\-−]?)([\d.]+(?:,\d+)?)(k|M)?%?(?:\s|$)/);
+    if (!m) return undefined;
+    var v = parseFloat(m[2].replace(/\./g, '').replace(',', '.')) * (m[3] === 'k' ? 1e3 : m[3] === 'M' ? 1e6 : 1);
+    return m[1] && m[1] !== '+' ? -v : v;
+  }
+  function biOrdenaveis(raiz) {
+    raiz.querySelectorAll('table.bi-mat').forEach(function (tb, n) {
+      var ths = tb.querySelectorAll('thead tr:last-child th'), corpo = tb.tBodies[0];
+      if (!corpo || ths.length < 2) return;
+      var sec = tb.closest('section'), chave = ((sec && sec.querySelector('h2') || {}).textContent || 'tab' + n).replace(/\s+/g, ' ');
+      var ordenar = function (col, dir) {
+        var linhas = Array.prototype.slice.call(corpo.rows), total = linhas.filter(function (r) { return r.classList.contains('forte'); });
+        var grupos = [], atual = null;
+        linhas.forEach(function (r) { if (r.classList.contains('forte')) return; if (!r.hasAttribute('data-de')) { atual = [r]; grupos.push(atual); } else if (atual) atual.push(r); });
+        var txt = function (g) { var c = g[0].cells[col]; return c ? c.textContent.replace(/[▸▾]/g, '').trim() : ''; };
+        var nums = grupos.map(function (g) { return biNumCel(txt(g)); }), cheios = nums.filter(function (v) { return v !== null; });
+        var numerico = cheios.length && cheios.filter(function (v) { return v !== undefined; }).length / cheios.length >= 0.8;
+        var ix = grupos.map(function (g, i) { return i; });
+        ix.sort(function (a, b) {
+          var r;
+          if (numerico) { var va = nums[a], vb = nums[b]; if (va == null || va === undefined) return 1; if (vb == null || vb === undefined) return -1; r = va - vb; }
+          else r = txt(grupos[a]).localeCompare(txt(grupos[b]), 'pt-BR', { sensitivity: 'base', numeric: true });
+          return r * dir;
+        });
+        ix.forEach(function (i) { grupos[i].forEach(function (r) { corpo.appendChild(r); }); });
+        total.forEach(function (r) { corpo.appendChild(r); });
+        Array.prototype.forEach.call(ths, function (th, i) { th.classList.toggle('ord-on', i === col); th.setAttribute('aria-sort', i === col ? (dir > 0 ? 'ascending' : 'descending') : 'none'); var s = th.querySelector('.ord-seta'); if (s) s.textContent = i === col ? (dir > 0 ? '▲' : '▼') : '↕'; });
+        biOrd[chave] = { col: col, dir: dir };
+      };
+      Array.prototype.forEach.call(ths, function (th, col) {
+        if (th.textContent.trim() === '#') return;
+        th.classList.add('ord'); th.title = 'Clique para ordenar';
+        if (!th.querySelector('.ord-seta')) th.insertAdjacentHTML('beforeend', '<span class="ord-seta" aria-hidden="true">↕</span>');
+        th.onclick = function () {
+          var ant = biOrd[chave], dir;
+          if (ant && ant.col === col) dir = -ant.dir;
+          else { var amostra = Array.prototype.slice.call(corpo.rows, 0, 12).map(function (r) { return r.cells[col] ? biNumCel(r.cells[col].textContent) : null; }).filter(function (v) { return v !== null; });
+            dir = amostra.length && amostra.every(function (v) { return v !== undefined; }) ? -1 : 1; }
+          ordenar(col, dir);
+        };
+      });
+      var o = biOrd[chave]; if (o && o.col < ths.length) ordenar(o.col, o.dir);
+    });
+  }
+
   /* ---------- anos antigos (aba "Itens histórico"): buscados só quando alguém abre as Análises BI ---------- */
   var biHist = { st: null, base: null, M: null, de: null, ate: null };
   function biHistZerar() { biHist = { st: null, base: null, M: null, de: null, ate: null }; }
@@ -4743,6 +4805,7 @@ var CALC = (function () {
     if (biAba === 'dist') { var diK = it.filter(function (i) { return CALC.ehDistribuidor(M, i); }); $('#biTopo').innerHTML = diK.length ? biKpis(diK, { dist: true, total: it.reduce(function (s2, i) { return s2 + i[biCampo()]; }, 0) }) : ''; }
     else $('#biTopo').innerHTML = biKpis(it);
     ({ geral: biGeral, grupo: biGrupo, vendedor: biVendedor, cidade: biLocal, bairro: biLocal, dist: biDist, clientes: biClientes, produtos: biProdutos })[biAba](corpo, it, pers, M);
+    biOrdenaveis(corpo);
     corpo.querySelectorAll('[data-busca]').forEach(function (inp) {
       inp.oninput = function () { biF.busca[inp.dataset.busca] = inp.value; var q = biS(inp.value); var tb = inp.closest('section').querySelector('tbody'); if (!tb) return;
         /* em tabelas que abrem por clique, a busca olha só as linhas principais e fecha o que estiver aberto nas escondidas */
