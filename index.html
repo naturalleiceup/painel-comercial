@@ -4680,8 +4680,8 @@ var CALC = (function () {
         '<td class="r num">' + (ant && val(ant) ? pct1((val(n) / val(ant) - 1) * 100, true) : '—') + '</td></tr>';
     };
     var ordEmp = function (o) { return Object.keys(o).sort(); };
-    var corpo = as.map(function (a, k) {
-      var n0 = raiz[a], a0 = k ? raiz[as[k - 1]] : null, k0 = idm + k;
+    var corpo = as.map(function (a, k) { return k; }).reverse().map(function (k) { /* mais recente em cima; compara com o ano anterior da lista */
+      var a = as[k], n0 = raiz[a], a0 = k ? raiz[as[k - 1]] : null, k0 = idm + k;
       var emps = ordEmp(n0.f).filter(function (e) { return val(n0.f[e]) > 0; });
       return linha(n0, a0, 0, k0, null, emps.length > 0) + emps.map(function (e) {
         var n1 = n0.f[e], a1 = a0 && a0.f[e], k1 = k0 + e;
