@@ -3019,7 +3019,7 @@ var CALC = (function () {
     oL.scales = { x: { grid: { color: cssVar('--grid') }, border: { display: false }, ticks: { color: cssVar('--text-secondary'), font: { size: 11 }, callback: function (x) { return Q ? N(x) : compactoEixo(x); } }, beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false, color: cssVar('--text-primary'), font: { size: 11.5, weight: '700' } } } };
     oL.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + fmtM(c.parsed.x); } };
     novoGrafico('gLinhas', { type: 'bar', data: { labels: p.linhas.map(function (l) { return l.linha; }), datasets: [
-      { label: perAnt, data: p.linhas.map(function (l) { return l.ant; }), backgroundColor: cssVar('--c-meta'), borderRadius: 5, maxBarThickness: 16 },
+      { label: perAnt, data: p.linhas.map(function (l) { return l.ant; }), backgroundColor: '#C98591', borderRadius: 5, maxBarThickness: 16 }, // rosa mais forte para o período anterior
       { label: per, data: p.linhas.map(function (l) { return l.atu; }), backgroundColor: cssVar('--c-total'), borderRadius: 5, maxBarThickness: 16 }] }, options: oL, plugins: [{ id: 'rotLinhas', afterDatasetsDraw: function (ch) {
         var ctx = ch.ctx, tt = p.linhas.reduce(function (s, l) { return s + l.atu; }, 0) || 1; ctx.save(); ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.fillStyle = cssVar('--text-primary'); ctx.textBaseline = 'middle';
         ch.getDatasetMeta(1).data.forEach(function (b, i) { var x = p.linhas[i].atu; ctx.fillText((Q ? N(x) + ' un.' : compactoBRL(x)) + ' · ' + Math.round(x / tt * 100) + '%', b.x + 6, b.y); }); ctx.restore(); } }] });
