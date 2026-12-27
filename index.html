@@ -919,6 +919,10 @@ table.bi-mat tr.bi-neto td { color: #574840; }
 .topo nav.abas:not(.sub) button.on { background: #A15F1D; border-color: #A15F1D; color: #fff; box-shadow: 0 4px 12px rgba(161,95,29,.28); }
 table.bi-mat .bi-recuo2 { padding-left: 62px; }
 
+/* Análises BI: aviso quando o histórico não carregou */
+.bi-aviso { margin: -4px 0 14px; padding: 10px 14px; border-radius: 12px; background: #FBF1E4; border: 1px solid #E8CFAE; color: #6E3F12; font-size: 13.5px; }
+.bi-aviso button { margin-left: 8px; border: 1px solid #A15F1D; background: #fff; color: #A15F1D; border-radius: 999px; padding: 4px 12px; font: 700 12.5px var(--font-dados); cursor: pointer; }
+
 </style>
 </head>
 <body>
@@ -2929,7 +2933,9 @@ var CALC = (function () {
   }
   function mini(rot, val, det) { return '<div class="mini-kpi"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
   /* cor fixa por ano, como no painel da consultoria: 2024 malva, 2025 âmbar, 2026 laranja, 2027 verde, 2028 tijolo */
-  function corDoAno(ano) { var pal = ['#2F4B7C', '#A8245A', '#C97A2C', '#3F7D52', '#B0492F']; return pal[(((ano - 2024) % 5) + 5) % 5]; }
+  /* 2024–2026 como aprovado; 2019–2023 com cores próprias para não repetir */
+  var COR_ANO = { 2019: '#8C6469', 2020: '#3F7D52', 2021: '#6B4E9B', 2022: '#4E8FA8', 2023: '#7A8C3A', 2024: '#2F4B7C', 2025: '#A8245A', 2026: '#C97A2C' };
+  function corDoAno(ano) { if (COR_ANO[ano]) return COR_ANO[ano]; var pal = ['#2F4B7C', '#A8245A', '#C97A2C', '#3F7D52', '#B0492F', '#4E8FA8', '#7A8C3A', '#8C6469']; return pal[(((ano - 2024) % 8) + 8) % 8]; }
   function corAno(i, n) { var c = ['#c8b6a6', '#9a7b63', cssVar('--c-total')]; return c[c.length - n + i] || c[i]; }
 
   function desenharGeral(v) {
@@ -3672,7 +3678,7 @@ var CALC = (function () {
   function sairSessao(silencioso) {
     if (sessao.token && !silencioso) api('sair').catch(function () { });
     ['painel_token', 'painel_eu', 'painel_senha'].forEach(function (k) { localStorage.removeItem(k); sessionStorage.removeItem(k); });
-    sessao.token = null; sessao.me = null; G = null; estado.M = null; estado.Mbase = null; estado.Mcat = {}; estado.base = null;
+    sessao.token = null; sessao.me = null; G = null; estado.M = null; estado.Mbase = null; estado.Mcat = {}; estado.base = null; biHistZerar();
     telaLogin(silencioso ? 'Sua sessão terminou. Entre de novo.' : '');
   }
   function entrar(usuario, senha, lembrar) {
@@ -4667,17 +4673,51 @@ var CALC = (function () {
   function biNotaImp() { return biDois() ? ' Meses em R$ ' + (biCampo() === 'valor' ? 'sem' : 'com') + ' imposto; os totais mostram os dois lado a lado.' : ' Valores em R$ ' + (biCampo() === 'valor' ? 'sem' : 'com') + ' imposto.'; }
   function biBusca(id, ph) { return '<input type="search" class="bi-busca" data-busca="' + id + '" placeholder="' + ph + '" value="' + esc(biF.busca[id] || '') + '">'; }
 
+  /* ---------- anos antigos (aba "Itens histórico"): buscados só quando alguém abre as Análises BI ---------- */
+  var biHist = { st: null, base: null, M: null, de: null, ate: null };
+  function biHistZerar() { biHist = { st: null, base: null, M: null, de: null, ate: null }; }
+  function biComApi() { return estado.modo === 'api' && !!CFG.apiUrl && !!sessao.token; }
+  function biCarregarHist() {
+    if (biHist.st || !biComApi()) return;
+    biHist.st = 'carregando';
+    api('historico', { gz: typeof DecompressionStream !== 'undefined' })
+      .then(function (j) { return j.dadosGz ? descompactar(j.dadosGz).then(function (t) { return JSON.parse(t); }) : j.dados; })
+      .then(function (d) {
+        if (d && d.itens && d.itens.length) { biHist.base = BASE.expandir(d); biHist.ate = d.ate; biHist.st = 'ok'; }
+        else biHist.st = 'vazio';
+      })
+      .catch(function () { biHist.st = 'erro'; })
+      .then(function () { if (estado.sec === 'bi') desenhar(); });
+  }
+  /* modelo das Análises BI: o de Vendas + os anos antigos (o de Vendas continua sem eles) */
+  function biModelo() {
+    var Mb = estado.Mbase || estado.M;
+    if (biHist.st !== 'ok' || !estado.base) return Mb;
+    if (biHist.de !== Mb) {
+      var b = { itens: biHist.base.itens.concat(estado.base.itens), notas: Object.assign({}, biHist.base.notas, estado.base.notas) };
+      biHist.M = CALC.montar(b, Object.assign({}, estado.cad)); biHist.de = Mb;
+    }
+    return biHist.M;
+  }
   function vBI(el) {
-    var M = estado.M, op = biOpcoes(M);
+    biCarregarHist();
+    if (biHist.st === 'carregando') {
+      el.innerHTML = cabecalho('Análises BI', 'Visão ampla, com vários anos, meses, empresas e vendedores ao mesmo tempo.') +
+        '<div class="card bi-aguarda"><b>Buscando os anos anteriores a ' + ((estado.Mbase || estado.M).meses[0] || '').slice(0, 4) + '…</b><p>Só na primeira vez que você abre as Análises BI. Leva alguns segundos.</p></div>';
+      return;
+    }
+    var M = biModelo(), op = biOpcoes(M);
     if (!BI_ABAS.some(function (a) { return a[0] === biAba; })) biAba = 'geral';
     var it = biItens(M), pers = biPeriodos(it);
     var h = cabecalho('Análises BI', 'Visão ampla, com vários anos, meses, empresas e vendedores ao mesmo tempo.') +
       '<div class="bi-filtros">' + biSel('anos', 'Ano', op.anos, biF.anos) + biSel('meses', 'Mês', op.meses, biF.meses) + biSel('emp', 'Empresa', op.emp, biF.emp) + biSel('imp', 'Imposto', op.imp, biF.imp, true) +
       biSel('grupos', 'Grupos', op.grupos, biF.grupos) + biSel('vends', 'Vendedores', op.vends, biF.vends) + biSel('cats', 'Produtos', op.cats, biF.cats) +
       '<button type="button" class="bi-limpa" id="biLimpa">↺ Limpar filtros</button></div>' +
+      (biHist.st === 'erro' ? '<div class="bi-aviso">Não consegui buscar os anos antigos agora; mostrando só os anos do painel de Vendas. <button type="button" id="biHistDeNovo">Tentar de novo</button></div>' : '') +
       '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav><div id="biTopo"></div><div id="biCorpo"></div>';
     el.innerHTML = h;
     biLigarSel(el);
+    var bt = $('#biHistDeNovo'); if (bt) bt.onclick = function () { biHist.st = null; desenhar(); };
     $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], busca: {} }; desenhar(); };
     el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; desenhar(); }; });
     var corpo = $('#biCorpo');
