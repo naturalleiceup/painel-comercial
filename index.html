@@ -4888,6 +4888,13 @@ var CALC = (function () {
     if (o.indexAxis === 'y') pad.right = Math.max(pad.right || 0, 52); else pad.top = Math.max(pad.top || 0, 18);
     o.layout = Object.assign({}, o.layout, { padding: pad });
     cfg.plugins = (cfg.plugins || []).concat(cfg.type === 'line' ? [biRotulos, biMira] : [biRotulos]);
+    /* linhas: o balão só aparece com o cursor em cima da bolinha */
+    if (cfg.type === 'line') {
+      o.interaction = { mode: 'nearest', intersect: true, axis: 'xy' };
+      o.hover = { mode: 'nearest', intersect: true };
+      o.plugins = o.plugins || {}; o.plugins.tooltip = Object.assign({}, o.plugins.tooltip, { mode: 'nearest', intersect: true });
+      (cfg.data.datasets || []).forEach(function (d) { d.pointHitRadius = 5; d.pointHoverRadius = (d.pointRadius || 3) + 2; });
+    }
     novoGrafico(id, cfg);
   }
   function biRanking(id, linhas, n) {
