@@ -823,6 +823,13 @@ table.rank-table.rk-ating td { font-size: 15px; vertical-align: middle; }
 table.rank-table.rk-ating th.c, table.rank-table.rk-ating td.c { text-align: center; }
 table.rank-table.rk-ating td.col-at { font-weight: 600; }
 table.rank-table.rk-ating td.col-at.rank-up, table.rank-table.rk-ating td.col-at.rank-down { font-weight: 700; }
+/* 3º Ranking — novos clientes: todas as colunas com a fonte da coluna Vendedor; números centralizados; descrição maior */
+table.rank-table.rk-novos td, table.rank-table.rk-novos td.num, table.rank-table.rk-novos td.mini-lista, table.rank-table.rk-novos td .mini { font-size: 13px; font-family: var(--font-dados); }
+table.rank-table.rk-novos td { font-weight: 600; vertical-align: middle; }
+table.rank-table.rk-novos td.mini-lista { color: var(--text-primary); }
+table.rank-table.rk-novos td .mini { color: var(--text-secondary); font-weight: 600; }
+table.rank-table.rk-novos th.c, table.rank-table.rk-novos td.c { text-align: center; }
+.card.card-novos > .card-cab .desc { font-size: 14px; }
 
 </style>
 </head>
@@ -2936,10 +2943,10 @@ var CALC = (function () {
         '<td class="r num rank-down">' + (x.novo ? 'novo' : x.maior == null ? '0%' : Math.abs(x.maior).toFixed(0) + '%') + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
     /* 3º */
-    h += card('c12', '3º Ranking — Novos clientes (lojas)', 'Clientes cuja primeira compra registrada na base (desde ' + CALC.curtoMes(estado.M.meses[0]) + ') caiu neste mês, por vendedor. Consumidor final não entra.',
+    h += card('c12 card-novos', '3º Ranking — Novos clientes (lojas)', 'Clientes cuja primeira compra registrada na base (desde ' + CALC.curtoMes(estado.M.meses[0]) + ') caiu neste mês, por vendedor. Consumidor final não entra.',
       !r.histOk ? vazio('Precisa de pelo menos 3 meses de base para saber quem é cliente novo.') : !r.novos.length ? vazio('Nenhum cliente novo neste mês e filtro.') :
-      '<div class="tab-wrap"><table class="rank-table"><thead><tr><th>#</th><th>Vendedor</th><th class="r">Clientes novos</th><th class="r">Faturamento com eles</th><th>Quem são</th></tr></thead><tbody>' +
-      r.novos.map(function (x, i) { return '<tr><td><span class="rank-pos">' + (i + 1) + '</span></td><td>' + esc(x.nome) + '</td><td class="r num">' + x.n + '</td><td class="r num">' + R(x.valor) + '</td><td class="mini-lista">' + x.lista.map(function (c) { return esc(c.nome) + ' <span class="mini" style="display:inline">(' + compactoBRL(c.valor) + ')</span>'; }).join(' · ') + '</td></tr>'; }).join('') +
+      '<div class="tab-wrap"><table class="rank-table rk-novos"><thead><tr><th>#</th><th>Vendedor</th><th class="c">Clientes novos</th><th class="c">Faturamento com eles</th><th>Quem são</th></tr></thead><tbody>' +
+      r.novos.map(function (x, i) { return '<tr><td><span class="rank-pos">' + (i + 1) + '</span></td><td>' + esc(x.nome) + '</td><td class="c num">' + x.n + '</td><td class="c num">' + R(x.valor) + '</td><td class="mini-lista">' + x.lista.map(function (c) { return esc(c.nome) + ' <span class="mini" style="display:inline">(' + compactoBRL(c.valor) + ')</span>'; }).join(' · ') + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
     h += '</div>';
     el.innerHTML = h;
