@@ -4682,7 +4682,9 @@ var CALC = (function () {
     el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; desenhar(); }; });
     var corpo = $('#biCorpo');
     if (!it.length) { corpo.innerHTML = vazio('Nenhuma venda com esses filtros.'); return; }
-    $('#biTopo').innerHTML = biKpis(it); /* mesmos cartões de resumo da aba Geral, em todas as abas */
+    /* mesmos cartões de resumo da aba Geral, em todas as abas; em Distribuidores, só as vendas para distribuidores */
+    if (biAba === 'dist') { var diK = it.filter(function (i) { return CALC.ehDistribuidor(M, i); }); $('#biTopo').innerHTML = diK.length ? biKpis(diK, { dist: true, total: it.reduce(function (s2, i) { return s2 + i[biCampo()]; }, 0) }) : ''; }
+    else $('#biTopo').innerHTML = biKpis(it);
     ({ geral: biGeral, grupo: biGrupo, vendedor: biVendedor, cidade: biLocal, bairro: biLocal, dist: biDist, clientes: biClientes, produtos: biProdutos })[biAba](corpo, it, pers, M);
     corpo.querySelectorAll('[data-busca]').forEach(function (inp) {
       inp.oninput = function () { biF.busca[inp.dataset.busca] = inp.value; var q = biS(inp.value); var tb = inp.closest('section').querySelector('tbody'); if (!tb) return;
@@ -4698,13 +4700,16 @@ var CALC = (function () {
   }
   function biS(x) { return String(x == null ? '' : x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
 
-  function biKpis(it) {
+  /* cfg.dist: aba Distribuidores (rótulos próprios e % sobre o total filtrado) */
+  function biKpis(it, cfg) {
+    cfg = cfg || {};
     var campo = biCampo(), notas = {}, clis = {}, qt = 0, v = 0, vNF = 0;
     it.forEach(function (i) { v += i.valor; vNF += i.valorNF; notas[i.emp + i.doc] = 1; if (!i.consumidor) clis[i.cliK] = 1; if (!CALC.infoProd(i.prod).outro) qt += i.qtde; });
     var nN = Object.keys(notas).length, nC = Object.keys(clis).length, fat = campo === 'valor' ? v : vNF;
     var k = function (t, val, det) { return '<div class="kpi centro"><div class="rot">' + t + '</div><div class="val num">' + val + '</div>' + (det ? '<div class="det">' + det + '</div>' : '') + '</div>'; };
-    return '<div class="kpis bi-kpis">' + (biDois() ? k('Faturamento sem imposto', R(v)) + k('Faturamento com imposto', R(vNF)) : k('Faturamento', R(fat), campo === 'valor' ? 'sem imposto' : 'com imposto')) +
-      k('Clientes atendidos', N(nC), 'sem consumidor final') + k('Notas', N(nN)) + k('Ticket médio', R(nN ? fat / nN : 0), 'por nota') + k('Unidades', N(qt), 'sem taxas e embalagens') + '</div>';
+    var pct = cfg.dist && cfg.total ? ' · ' + P(fat / cfg.total * 100, 1) + ' do total' : '';
+    return '<div class="kpis bi-kpis">' + (biDois() ? k('Faturamento sem imposto', R(v), pct.slice(3)) + k('Faturamento com imposto', R(vNF)) : k(cfg.dist ? 'Faturamento com distribuidores' : 'Faturamento', R(fat), (campo === 'valor' ? 'sem imposto' : 'com imposto') + pct)) +
+      (cfg.dist ? k('Distribuidores que compraram', N(nC)) : k('Clientes atendidos', N(nC), 'sem consumidor final')) + k('Notas', N(nN)) + k('Ticket médio', R(nN ? fat / nN : 0), 'por nota') + k('Unidades', N(qt), 'sem taxas e embalagens') + '</div>';
   }
 
   /* Tabela ano × mês com níveis: ano → empresa → categoria. qtd = unidades em vez de R$. */
@@ -4858,7 +4863,7 @@ var CALC = (function () {
     var exQ = [ex[0], ex[3]], qNota = 'Unidades vendidas em cada mês (taxas e embalagens não entram).', conf = ' Distribuidores = clientes listados em "distribuidores" na aba Config.';
     var dE = ' Clique num distribuidor para abrir por empresa.' + conf, dC = ' Clique num distribuidor para abrir por categoria de produto.' + conf;
     var tabD = function (t, d, arv, qtd) { return biCard('c12', t, d, biMatriz(arv, pers, qtd ? { titulo: 'Distribuidor', qtd: true, extra: exQ } : { titulo: 'Distribuidor', extra: ex })); };
-    el.innerHTML = '<div class="grade">' + '<div class="c12 kpis bi-kpis"><div class="kpi centro"><div class="rot">Faturamento com distribuidores</div><div class="val num">' + R(tD) + '</div><div class="det">' + P(tD / tot * 100, 1) + ' do total filtrado</div></div><div class="kpi centro"><div class="rot">Distribuidores que compraram</div><div class="val num">' + L.length + '</div></div></div>' +
+    el.innerHTML = '<div class="grade">' + 
       tabD('Distribuidores mês a mês: Empresa - Valores', biNotaImp().trim() + dE, biArv(di, nE)) +
       tabD('Distribuidores mês a mês: Empresa - Quantidades', qNota + dE, biArv(di, nE, true), true) +
       tabD('Distribuidores mês a mês: Categoria de Produtos - Valores', biNotaImp().trim() + dC, biArv(di, nC)) +
