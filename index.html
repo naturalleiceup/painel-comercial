@@ -4859,12 +4859,35 @@ var CALC = (function () {
     });
     ctx.restore();
   } };
+  /* linha tracejada que acompanha o cursor (horizontal com o valor no eixo + vertical no mês), só enquanto o mouse está no gráfico */
+  var biMira = { id: 'biMira',
+    afterEvent: function (ch, args) {
+      var e = args.event, a = ch.chartArea, dentro = e.type !== 'mouseout' && e.x >= a.left && e.x <= a.right && e.y >= a.top && e.y <= a.bottom;
+      var novo = dentro ? { x: e.x, y: e.y } : null, velho = ch.$mira;
+      if ((novo && (!velho || velho.x !== novo.x || velho.y !== novo.y)) || (!novo && velho)) { ch.$mira = novo; args.changed = true; }
+    },
+    afterDraw: function (ch) {
+      var m = ch.$mira; if (!m) return;
+      var a = ch.chartArea, ctx = ch.ctx, ys = ch.scales.y, xs = ch.scales.x;
+      ctx.save(); ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(110,63,18,.55)';
+      ctx.beginPath(); ctx.moveTo(a.left, m.y); ctx.lineTo(a.right, m.y); ctx.stroke();
+      var vx = m.x;
+      if (xs && xs.getValueForPixel) { var ix = Math.round(xs.getValueForPixel(m.x)); if (ix >= 0 && ix < ch.data.labels.length) vx = xs.getPixelForValue(ix); }
+      ctx.strokeStyle = 'rgba(110,63,18,.28)'; ctx.beginPath(); ctx.moveTo(vx, a.top); ctx.lineTo(vx, a.bottom); ctx.stroke();
+      ctx.setLineDash([]);
+      var v = ys.getValueForPixel(m.y), t = ch.options._qtd ? qtdCurta(v) : 'R$ ' + valorCurto(v);
+      ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif');
+      var w = ctx.measureText(t).width + 10, h = 18, x0 = a.left - w - 2 < 0 ? a.left + 2 : a.left - w - 2;
+      ctx.fillStyle = '#6E3F12'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, m.y - h / 2, w, h, 4); else ctx.rect(x0, m.y - h / 2, w, h); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, x0 + 5, m.y + .5);
+      ctx.restore();
+    } };
   function biGraf(id, cfg) {
     var o = cfg.options = cfg.options || {}, pad = o.layout && o.layout.padding || {};
     if (typeof pad === 'number') pad = { top: pad, right: pad, bottom: pad, left: pad };
     if (o.indexAxis === 'y') pad.right = Math.max(pad.right || 0, 52); else pad.top = Math.max(pad.top || 0, 18);
     o.layout = Object.assign({}, o.layout, { padding: pad });
-    cfg.plugins = (cfg.plugins || []).concat([biRotulos]);
+    cfg.plugins = (cfg.plugins || []).concat(cfg.type === 'line' ? [biRotulos, biMira] : [biRotulos]);
     novoGrafico(id, cfg);
   }
   function biRanking(id, linhas, n) {
