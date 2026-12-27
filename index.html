@@ -2821,7 +2821,7 @@ var CALC = (function () {
   }
   function mini(rot, val, det) { return '<div class="mini-kpi"><div class="rot">' + rot + '</div><div class="val num">' + val + '</div><div class="det">' + det + '</div></div>'; }
   /* cor fixa por ano, como no painel da consultoria: 2024 malva, 2025 âmbar, 2026 laranja, 2027 verde, 2028 tijolo */
-  function corDoAno(ano) { var pal = ['#8C6469', '#C98A26', '#C97A2C', '#3F7D52', '#B0492F']; return pal[(((ano - 2024) % 5) + 5) % 5]; }
+  function corDoAno(ano) { var pal = ['#2F4B7C', '#A8245A', '#C97A2C', '#3F7D52', '#B0492F']; return pal[(((ano - 2024) % 5) + 5) % 5]; }
   function corAno(i, n) { var c = ['#c8b6a6', '#9a7b63', cssVar('--c-total')]; return c[c.length - n + i] || c[i]; }
 
   function desenharGeral(v) {
