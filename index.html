@@ -1869,6 +1869,8 @@ var CALC = (function () {
     /* comparação com o mesmo período do mês anterior (01 até o mesmo dia), como na consultoria */
     var corteAnt = Math.min(corte, diasNoMes(ant)), corteMesmo = Math.min(corte, diasNoMes(ant)); // corteMesmo: mesmo período (como na consultoria), só para o cartão "Faturamento da carteira"
     var L = {}, totAtu = 0, totAnt = 0, vendNotas = {};
+    /* "Novos no mês": mesma regra do 3º Ranking — primeira compra registrada na base (Naturalle ou Selecto) caiu neste mês */
+    var primC = primeiraCompra(M);
     M.itens.forEach(function (i) {
       if (!naEmp(i)) return;
       var ehCons = i.consumidor;
@@ -1896,7 +1898,7 @@ var CALC = (function () {
       if (l.antJMJ > 0 && !l.atuJMJ && l.atuJSM > 0) obs.push('parou Naturalle (segue Selecto)');
       if (l.antJSM > 0 && !l.atuJSM && l.atuJMJ > 0) obs.push('parou Selecto (segue Naturalle)');
       if (l.atu > 0 && l.ant > 0 && vendAnt && vendAtu !== vendAnt) obs.push('vendedor mudou (antes: ' + vendAnt + ')');
-      return { id: k, nome: l.nome, vend: vend, grupo: grupoDe(vend), st: st, atu: l.atu, ant: l.ant, antP: l.antP, antMes: l.antMes, dif: l.atu - l.ant, pct: l.ant ? (l.atu / l.ant - 1) * 100 : null,
+      return { id: k, prim: primC[k] === ym, nome: l.nome, vend: vend, grupo: grupoDe(vend), st: st, atu: l.atu, ant: l.ant, antP: l.antP, antMes: l.antMes, dif: l.atu - l.ant, pct: l.ant ? (l.atu / l.ant - 1) * 100 : null,
         pedAtu: Object.keys(l.ped.atu).length, pedAnt: Object.keys(l.ped.ant).length, emps: (l.atuJMJ || l.antJMJ ? 'Naturalle' : '') + ((l.atuJMJ || l.antJMJ) && (l.atuJSM || l.antJSM) ? ' + ' : '') + (l.atuJSM || l.antJSM ? 'Selecto' : ''), obs: obs.join(' · '),
         atuN: l.atuJMJ, atuS: l.atuJSM, antN: l.antJMJ, antS: l.antJSM, ultAtu: l.ultAtu, ultAntMes: l.ultAntMes };
     }).filter(function (c) { return c.atu > 0 || c.ant > 0 || c.antMes > 0; });
@@ -1949,7 +1951,7 @@ var CALC = (function () {
         var med = gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2, ultD = ords[ords.length - 1].fim, sem = hoje - ultD;
         if (sem > med) iv.push({ id: k, nome: x.nome, vend: x.vend, intervalo: med, diasSem: sem, atraso: sem - med, ult: ultD, ultTxt: dataTxt(ultD), nCompras: ords.length, ticket: x.v2 / ords.length }); }
     });
-    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, corteMesmo: corteMesmo, diasAnt: diasNoMes(ant), duAtu: duAtu, duAnt: duAnt, duAntP: duAntP, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot, ncm: ncm, iv: iv, m3: m3,
+    return { ym: ym, ant: ant, corte: corte, corteAnt: corteAnt, corteMesmo: corteMesmo, diasAnt: diasNoMes(ant), iniBase: M.meses[0], duAtu: duAtu, duAnt: duAnt, duAntP: duAntP, R: R, totAtu: totAtu, totAnt: totAnt, lista: escopo, vendRows: vendRows, abc: abc, nAbc: comp.length, totAbc: tot, ncm: ncm, iv: iv, m3: m3,
       top: escopo.filter(function (c) { return c.atu > 0; }).sort(function (a, b) { return b.atu - a.atu; }).slice(0, 10),
       queda: escopo.filter(function (c) { return c.dif < 0; }).sort(function (a, b) { return a.dif - b.dif; }).slice(0, 10) };
   }
@@ -3179,7 +3181,7 @@ var CALC = (function () {
       c.vendRows.map(function (r) { return '<tr><td>' + esc(r.vend) + '</td><td class="r num">' + R(r.ant) + '</td><td class="r num">' + R(r.atu) + '</td><td class="r num ' + (r.pct < 0 ? 'rank-down' : r.pct > 0 ? 'rank-up' : '') + '">' + pct1(r.pct) + '</td><td class="r num">' + r.cliAnt + '</td><td class="r num">' + r.cliAtu + '</td><td class="r num">' + r.nc_n + '</td><td class="r num">' + R(r.nc_rs) + '</td><td class="r num">' + r.cm_n + '</td><td class="r num ' + (r.cm_rs ? 'rank-down' : '') + '">' + (r.cm_rs ? '-' + R(-r.cm_rs) : R(0)) + '</td><td class="r num">' + r.nv_n + '</td><td class="r num">' + R(r.nv_rs) + '</td></tr>'; }).join('') +
       '</tbody></table></div>');
     /* listas de clientes por situação (mesmas abas da consultoria) */
-    var abasL = [['nc', 'Não compraram de 01 a ' + c.corte], ['ncm', 'Não compraram no mês'], ['cm', 'Comprando menos'], ['nv', 'Não compraram em ' + mesL(c.ant)], ['iv', 'Passaram do intervalo de compra']];
+    var abasL = [['nc', 'Não compraram de 01 a ' + c.corte], ['ncm', 'Não compraram no mês'], ['cm', 'Comprando menos'], ['nv', 'Compraram esse mês e não compraram em ' + CALC.curtoMes(c.ant).replace(/^./, function (x) { return x.toUpperCase(); })], ['pn', 'Novos no mês'], ['iv', 'Passaram do intervalo de compra']];
     h += '<section class="card c12"><div class="cart-subtabs">' + abasL.map(function (t) { return '<button data-lista="' + t[0] + '" class="' + (estadoCart.lista === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="cart-ltools"><input id="buscaLista" class="busca" placeholder="Buscar cliente ou vendedor…" value="' + esc(estadoCart.lbusca) + '"><span class="desc" id="listaDesc"></span></div><div class="tab-wrap cart-scroll" id="listaWrap"></div></section>';
     h += '</div>';
@@ -3187,13 +3189,14 @@ var CALC = (function () {
     /* tabela da aba de clientes escolhida */
     function renderLista() {
       var tipo = estadoCart.lista, q = QUESTOR.semAcento(estadoCart.lbusca || '');
-      var fonte = tipo === 'ncm' ? c.ncm : tipo === 'iv' ? c.iv : tipo === 'nv' ? c.lista.filter(function (x) { return x.atu > 0 && !(x.antMes > 0); }) /* novos: sem compra em nenhum dia do mês anterior */ : c.lista.filter(function (x) { return x.st === tipo; });
+      var fonte = tipo === 'ncm' ? c.ncm : tipo === 'iv' ? c.iv : tipo === 'nv' ? c.lista.filter(function (x) { return x.atu > 0 && !(x.antMes > 0); }) /* novos: sem compra em nenhum dia do mês anterior */ : tipo === 'pn' ? c.lista.filter(function (x) { return x.atu > 0 && x.prim; }) /* primeira compra na empresa (nada desde jan do ano anterior) */ : c.lista.filter(function (x) { return x.st === tipo; });
       var rows = fonte.filter(function (x) { return !q || QUESTOR.semAcento(x.nome + ' ' + (x.vend || '')).indexOf(q) >= 0; });
       var m3n = c.m3.map(function (m) { return CALC.curtoMes(m).slice(0, 3); });
       var desc = { ncm: 'Compraram pelo menos uma vez em ' + m3n.join(', ') + ' e ainda não compraram em ' + mm3 + ' (dados até ' + c.corte + '/' + mm3 + '). "Dias sem comprar" conta da última compra até ' + c.corte + '/' + mm3 + '; vendedor = quem fez a última venda.',
         nc: 'Compraram de 01 a ' + c.corteAnt + '/' + ma3 + ' e ainda não compraram em ' + mm3 + '. "Dias sem comprar" conta da última compra (qualquer dia de ' + ma3 + ') até ' + c.corte + '/' + mm3 + '.',
         cm: 'Compraram nos dois meses, mas menos em ' + mm3 + ' no mesmo período. Ordenado pela maior queda em reais.',
         nv: 'Compraram em ' + mm3 + ' e não compraram em nenhum dia de ' + ma3 + ' (01 a ' + ('0' + c.diasAnt).slice(-2) + '/' + ma3 + ').',
+        pn: 'Primeira compra na empresa: clientes cuja primeira compra registrada na base (desde ' + CALC.curtoMes(c.iniBase) + ', Naturalle ou Selecto) caiu neste mês. Mesmos clientes do 3º Ranking — Novos clientes. Consumidor final não entra.',
         iv: 'Já passaram do tempo que costumam levar entre uma compra e outra (mediana de ' + ma3 + ' e ' + mm3 + '; compras em dias seguidos contam como um pedido; precisa de 3 ciclos de compra ou mais). Contado até ' + c.corte + '/' + mm3 + '.' }[tipo];
       $('#listaDesc').textContent = rows.length + (rows.length === 1 ? ' cliente · ' : ' clientes · ') + desc;
       var dRs = function (x) { return x ? R(x) : '—'; }, ud = function (x) { return x < 0 ? 'rank-down' : x > 0 ? 'rank-up' : ''; };
@@ -3206,7 +3209,7 @@ var CALC = (function () {
         : tipo === 'cm' ? base.concat([{ f: 'ant', h: 'Período ' + ma3, num: 1, fmt: R }, { f: 'atu', h: 'Período ' + mm3, num: 1, fmt: R }, { f: 'dif', h: 'Var. R$', num: 1, fmt: R, cls: ud }, { f: 'pct', h: 'Var. %', num: 1, fmt: function (v) { return pct1(v); }, cls: ud }, { f: 'pedAnt', h: 'Ped. ' + ma3, num: 1 }, { f: 'pedAtu', h: 'Ped. ' + mm3, num: 1 }, { f: 'obs', h: 'Observação', fmt: function (v) { return '<span class="sub">' + esc(v || '') + '</span>'; } }])
         : base.concat([{ f: 'atu', h: 'Período ' + mm3, num: 1, fmt: R }, { f: 'atuN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'atuS', h: 'Selecto', num: 1, fmt: dRs }, { f: 'pedAtu', h: 'Pedidos', num: 1 }, { f: 'ultAtu', h: 'Última compra', num: 1, fmt: function (v) { return diaMes(v, c.ym); } }]);
       if (tipo === 'nc') rows.forEach(function (x) { x.dias = diasNc(x); });
-      var padrao = { nc: ['ant', 'desc'], ncm: ['tot', 'desc'], cm: ['dif', 'asc'], nv: ['atu', 'desc'], iv: ['atraso', 'desc'] }[tipo];
+      var padrao = { nc: ['ant', 'desc'], ncm: ['tot', 'desc'], cm: ['dif', 'asc'], nv: ['atu', 'desc'], pn: ['atu', 'desc'], iv: ['atraso', 'desc'] }[tipo];
       var o = estadoCart.ord[tipo] || padrao, col = cols.filter(function (x) { return x.f === o[0]; })[0] || cols[0];
       rows = rows.slice().sort(function (p1, p2) { var x = p1[col.f], y = p2[col.f], d = col.num ? (Number(x == null ? -Infinity : x) - Number(y == null ? -Infinity : y)) : String(x || '').localeCompare(String(y || ''), 'pt-BR'); return o[1] === 'desc' ? -d : d; });
       var ht = '<table class="rank-table"><thead><tr>' + cols.map(function (x) { return '<th class="' + (x.num ? 'r' : '') + '"><button type="button" data-f="' + x.f + '">' + x.h + (x.f === o[0] ? (o[1] === 'desc' ? ' ▼' : ' ▲') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody>';
