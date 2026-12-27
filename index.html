@@ -964,6 +964,11 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 /* caixa de busca das listas: não herdar o tamanho das caixinhas de marcar */
 .msel-pop input.msel-busca { display: block; width: 100%; height: 36px; min-width: 220px; padding: 7px 11px; font-size: 14px; border-radius: 8px; appearance: none; -webkit-appearance: none; }
 
+/* Análises BI · Produtos: ranking completo numa área que rola; o cartão esticado mostra mais linhas */
+.bi-rol { overflow-y: auto; overflow-x: hidden; border-top: 1px solid var(--grid); margin-top: 8px; }
+.bi-modo-p { margin-top: 2px; }
+.grade > .card.rz-h.bi-rank-card .bi-rol { flex: 1 1 auto; height: auto !important; min-height: 140px; }
+
 </style>
 </head>
 <body>
@@ -5138,23 +5143,34 @@ var CALC = (function () {
     el.querySelectorAll('[data-climodo]').forEach(function (b) { b.onclick = function () { biCliModo = b.dataset.climodo; desenhar(); }; });
     biLigarAbrir(el);
   }
+  var biProdModo = 'valor';
   function biProdutos(el, it, pers) {
     var campo = biCampo(), cats = biAgrupar(it, biCat).sort(function (a, b) { return b[campo] - a[campo]; });
     var L = biAgrupar(it, function (i) { return i.prod; }, function (i) { return i.prod; }).sort(function (a, b) { return b[campo] - a[campo]; });
     var catDe = {}; it.forEach(function (i) { catDe[i.prod] = biCat(i); });
-    var Lvend = L.filter(function (l) { return l[campo] > 0; });
-    var dig = Math.max(2, String(Lvend.length).length);
-    var Lpos = Lvend.map(function (l, k) { return Object.assign({}, l, { nome: '#' + ('000' + (k + 1)).slice(-dig) + '  ' + l.nome }); });
+    /* ranking de todos os produtos, por faturamento ou por quantidade; o cartão mostra 30 e se estica para ver mais */
+    var porQt = biProdModo === 'qtd', valDe = function (l) { return porQt ? l.qt : l[campo]; };
+    var Lvend = L.filter(function (l) { return valDe(l) > 0; }).sort(function (a, b) { return valDe(b) - valDe(a); });
+    var dig = Math.max(2, String(Lvend.length).length), alt = function (n) { return Math.max(1, n) * 26 + 50; };
+    var modoP = '<div class="bi-modo bi-modo-p"><span>Ordenar por</span><button type="button" data-pmodo="valor" class="' + (porQt ? '' : 'on') + '">Faturamento</button><button type="button" data-pmodo="qtd" class="' + (porQt ? 'on' : '') + '">Quantidade</button></div>';
     var tot = L.reduce(function (s, l) { return s + l[campo]; }, 0) || 1;
     var tab = '<div class="bi-tab"><table class="bi-mat bi-cli"><thead><tr><th class="bi-fixa">#</th><th>Produto</th><th>Categoria</th><th class="r">Unidades</th>' + (biDois() ? '<th class="r">Sem imposto</th><th class="r">Com imposto</th>' : '<th class="r">Faturamento</th>') + '<th class="r">% do total</th><th class="r">Preço médio</th><th class="r">Clientes</th><th class="r">Meses com venda</th></tr></thead><tbody>' +
       L.map(function (l, k) { return '<tr><td class="bi-fixa">' + (k + 1) + '</td><td>' + esc(l.nome) + '</td><td>' + esc(catDe[l.k] || '') + '</td><td class="r num">' + N(l.qt) + '</td>' + (biDois() ? '<td class="r num">' + R(l.valor) + '</td><td class="r num">' + R(l.valorNF) + '</td>' : '<td class="r num">' + R(l[campo]) + '</td>') +
         '<td class="r num">' + P(l[campo] / tot * 100, 2) + '</td><td class="r num">' + (l.qt ? R(l[campo] / l.qt).replace(/^R\$\s?/, 'R$ ') : '—') + '</td><td class="r num">' + N(l.nClis) + '</td><td class="r num">' + l.nMeses + '</td></tr>'; }).join('') + '</tbody></table></div>';
     el.innerHTML = '<div class="grade">' + biCard('c12', 'Categorias mês a mês', biNotaImp().trim() + ' Clique numa categoria para abrir por empresa.', biMatriz(cats, pers, { titulo: 'Categoria', sub: biSubEmp(it)(function (x) { return x[campo]; }), extra: [{ h: 'Unidades', v: function (l) { return N(l.qt); }, tot: function () { return N(cats.reduce(function (s2, c) { return s2 + c.qt; }, 0)); } }] })) +
-      biCard('c12', 'Produtos mais vendidos', 'Todos os produtos que venderam no período, do maior para o menor faturamento.', '<div class="graf" style="height:' + (Math.max(1, Lvend.length) * 26 + 50) + 'px"><canvas id="biP"></canvas></div>') +
+      biCard('c12 bi-rank-card', 'Produtos mais vendidos', 'Todos os ' + N(Lvend.length) + ' produtos do período, do maior para o menor ' + (porQt ? 'em unidades (taxas e embalagens não entram)' : 'faturamento') + '. Aparecem os 30 primeiros: role a lista ou arraste a borda de baixo do cartão para ver mais.',
+        modoP + '<div class="bi-rol" style="height:' + alt(Math.min(30, Lvend.length)) + 'px"><div class="graf" style="height:' + alt(Lvend.length) + 'px"><canvas id="biP"></canvas></div></div>') +
       biCard('c12', 'Todos os produtos', biNotaImp().trim(), biBusca('prod', 'Buscar produto ou categoria…') + tab) +
       biCard('c12', 'Produtos mês a mês', 'Os 40 maiores produtos do período.' + biNotaImp(), biMatriz(L.slice(0, 40), pers, { titulo: 'Produto', semTotal: true, extra: [{ h: 'Unidades', v: function (l) { return N(l.qt); } }] })) + '</div>';
     biLigarAbrir(el);
-    biRanking('biP', Lpos, Lpos.length);
+    if (Lvend.length) {
+      var op = baseChart(); op.indexAxis = 'y'; op.scales.y.ticks.callback = function (v) { return this.getLabelForValue(v); }; op.scales.y.grid = { display: false };
+      op.scales.x.grid = { color: cssVar('--grid') }; op.scales.x.position = 'top'; op._qtd = porQt;
+      op.scales.x.ticks.callback = porQt ? function (v) { return qtdCurta(v); } : function (v) { return compactoEixo(v); };
+      op.plugins.tooltip.callbacks = { label: function (c) { return ' ' + (porQt ? N(c.parsed.x) + ' unid.' : R(c.parsed.x)); } };
+      biGraf('biP', { type: 'bar', data: { labels: Lvend.map(function (l, k) { return '#' + ('000' + (k + 1)).slice(-dig) + '  ' + l.nome; }), datasets: [{ label: porQt ? 'Unidades' : 'Faturamento', data: Lvend.map(valDe), backgroundColor: '#C97A2C', maxBarThickness: 20 }] }, options: op });
+    }
+    el.querySelectorAll('[data-pmodo]').forEach(function (b) { b.onclick = function () { biProdModo = b.dataset.pmodo; desenhar(); }; });
   }
 
   iniciar();
