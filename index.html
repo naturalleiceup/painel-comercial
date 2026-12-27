@@ -4675,13 +4675,14 @@ var CALC = (function () {
       '<div class="bi-filtros">' + biSel('anos', 'Ano', op.anos, biF.anos) + biSel('meses', 'Mês', op.meses, biF.meses) + biSel('emp', 'Empresa', op.emp, biF.emp) + biSel('imp', 'Imposto', op.imp, biF.imp, true) +
       biSel('grupos', 'Grupos', op.grupos, biF.grupos) + biSel('vends', 'Vendedores', op.vends, biF.vends) + biSel('cats', 'Produtos', op.cats, biF.cats) +
       '<button type="button" class="bi-limpa" id="biLimpa">↺ Limpar filtros</button></div>' +
-      '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav><div id="biCorpo"></div>';
+      '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav><div id="biTopo"></div><div id="biCorpo"></div>';
     el.innerHTML = h;
     biLigarSel(el);
     $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], busca: {} }; desenhar(); };
     el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; desenhar(); }; });
     var corpo = $('#biCorpo');
     if (!it.length) { corpo.innerHTML = vazio('Nenhuma venda com esses filtros.'); return; }
+    $('#biTopo').innerHTML = biKpis(it); /* mesmos cartões de resumo da aba Geral, em todas as abas */
     ({ geral: biGeral, grupo: biGrupo, vendedor: biVendedor, cidade: biLocal, bairro: biLocal, dist: biDist, clientes: biClientes, produtos: biProdutos })[biAba](corpo, it, pers, M);
     corpo.querySelectorAll('[data-busca]').forEach(function (inp) {
       inp.oninput = function () { biF.busca[inp.dataset.busca] = inp.value; var q = biS(inp.value); var tb = inp.closest('section').querySelector('tbody'); if (!tb) return;
@@ -4751,7 +4752,7 @@ var CALC = (function () {
     var cats = biAgrupar(it, biCat).sort(function (a, b) { return b[campo] - a[campo]; });
     var catsQ = cats.filter(function (c) { return c.qt > 0; }).sort(function (a, b) { return b.qt - a.qt; });
     var subEmp = biSubEmp(it);
-    el.innerHTML = biKpis(it) + '<div class="grade">' +
+    el.innerHTML = '<div class="grade">' +
       biCard('c12', 'Evolução mês a mês por ano', 'Uma linha por ano escolhido no filtro.' + biNotaImp(), '<div class="graf alto"><canvas id="biEvol"></canvas></div>') +
       biCard('c12', 'Evolução mês a mês por ano - Quantidades', 'Uma linha por ano escolhido no filtro. Unidades vendidas (taxas e embalagens não entram).', '<div class="graf alto"><canvas id="biEvolQ"></canvas></div>') +
       biCard('c12', 'Faturamento por ano e mês', 'Comparação dos anos escolhidos, mês a mês.' + biNotaImp() + ' Clique num ano para abrir por empresa, e na empresa para abrir por categoria.', tabAno) +
