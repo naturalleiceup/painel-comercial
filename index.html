@@ -2370,9 +2370,15 @@ var CALC = (function () {
     if (Math.abs(v) >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mil';
     return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
   }
+  /* valor resumido: 780.580,30 → 781k; 1.250.000 → 1,3M; abaixo de mil, o número inteiro */
+  function valorCurto(c) {
+    var v = (c || 0) / 100, a = Math.abs(v);
+    if (Math.round(a / 1e3) >= 1000) return (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'M';
+    if (a >= 1e3) return Math.round(v / 1e3).toLocaleString('pt-BR') + 'k';
+    return a ? Math.round(v).toLocaleString('pt-BR') : '0k';
+  }
   function compactoEixo(c) { /* rótulos dos eixos, como no painel da consultoria: R$320k */
-    var v = (c || 0) / 100;
-    return 'R$' + (v / 1e3).toFixed(0) + 'k';
+    return 'R$' + valorCurto(c);
     if (Math.abs(v) >= 1e6) return 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
     if (Math.abs(v) >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
     return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
@@ -4712,21 +4718,45 @@ var CALC = (function () {
       biCard('c12', 'Categorias mês a mês - Quantidades', 'Unidades vendidas em cada mês (taxas e embalagens não entram). Clique numa categoria para abrir por empresa.', biMatriz(catsQ, pers, { titulo: 'Categoria', qtd: true, sub: subEmp(function (x) { return x.qt; }) })) + '</div>';
     biLigarAbrir(el);
     var o = baseChart(); o.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
-    novoGrafico('biEvol', { type: 'line', data: { labels: ms.map(function (m) { return MESES_AB[+m - 1]; }), datasets: as.map(function (a, k) { var ult = k === as.length - 1; return { label: a, data: ms.map(function (m) { return anos[a].m[m] == null ? null : anos[a].m[m]; }), borderColor: corDoAno(+a), backgroundColor: corDoAno(+a), borderWidth: ult ? 3 : 2, borderDash: [], tension: .3, pointRadius: ult ? 4 : 3, spanGaps: true }; }) }, options: o });
+    biGraf('biEvol', { type: 'line', data: { labels: ms.map(function (m) { return MESES_AB[+m - 1]; }), datasets: as.map(function (a, k) { var ult = k === as.length - 1; return { label: a, data: ms.map(function (m) { return anos[a].m[m] == null ? null : anos[a].m[m]; }), borderColor: corDoAno(+a), backgroundColor: corDoAno(+a), borderWidth: ult ? 3 : 2, borderDash: [], tension: .3, pointRadius: ult ? 4 : 3, spanGaps: true }; }) }, options: o });
     var o2 = baseChart(); o2.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
-    novoGrafico('biEmp', { type: 'bar', data: { labels: as, datasets: emp.map(function (e) { return { label: e.nome, data: as.map(function (a) { var s = 0; Object.keys(e.ym).forEach(function (p) { if (p.slice(0, 4) === a) s += e.ym[p][campo]; }); return s; }), backgroundColor: e.k === 'JMJ' ? cssVar('--c-jmj') : cssVar('--c-jsm'), maxBarThickness: 46 }; }) }, options: o2 });
+    biGraf('biEmp', { type: 'bar', data: { labels: as, datasets: emp.map(function (e) { return { label: e.nome, data: as.map(function (a) { var s = 0; Object.keys(e.ym).forEach(function (p) { if (p.slice(0, 4) === a) s += e.ym[p][campo]; }); return s; }), backgroundColor: e.k === 'JMJ' ? cssVar('--c-jmj') : cssVar('--c-jsm'), maxBarThickness: 46 }; }) }, options: o2 });
     var tc = cats.reduce(function (s, c) { return s + c[campo]; }, 0) || 1;
     var o3 = baseChart(); o3.indexAxis = 'y'; o3.scales.x.ticks.callback = function (v) { return compactoEixo(v); }; o3.scales.y.ticks.callback = function (v) { return this.getLabelForValue(v); }; o3.scales.y.grid = { display: false }; o3.scales.x.grid = { color: cssVar('--grid') };
     o3.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.x) + ' · ' + P(c.parsed.x / tc * 100, 1); } };
     var corCatBI = { 'Picolés': '#C97A2C', 'Sorvetes 420g': '#8C6469', 'Gelatos, Sorvetes e Sorbets': '#3F7D52', 'Taxas e embalagens': '#C9BEB3' };
-    novoGrafico('biCat', { type: 'bar', data: { labels: cats.map(function (c) { return c.nome; }), datasets: [{ label: 'Faturamento', data: cats.map(function (c) { return c[campo]; }), backgroundColor: cats.map(function (c) { return corCatBI[c.nome] || '#C97A2C'; }), maxBarThickness: 30 }] }, options: o3 });
+    biGraf('biCat', { type: 'bar', data: { labels: cats.map(function (c) { return c.nome; }), datasets: [{ label: 'Faturamento', data: cats.map(function (c) { return c[campo]; }), backgroundColor: cats.map(function (c) { return corCatBI[c.nome] || '#C97A2C'; }), maxBarThickness: 30 }] }, options: o3 });
   }
 
+  /* valor resumido na ponta das barras/colunas e em cima dos pontos das linhas */
+  var biRotulos = { id: 'biRotulos', afterDatasetsDraw: function (ch) {
+    var ctx = ch.ctx, deitado = ch.options.indexAxis === 'y', linha = ch.config.type === 'line';
+    ctx.save(); ctx.font = '700 ' + (linha ? 10 : 11) + 'px ' + (cssVar('--font-dados') || 'sans-serif');
+    ch.data.datasets.forEach(function (ds, di) {
+      var m = ch.getDatasetMeta(di); if (m.hidden || !ch.isDatasetVisible(di)) return;
+      ctx.fillStyle = linha ? (ds.borderColor || cssVar('--text-primary')) : cssVar('--text-primary');
+      m.data.forEach(function (el, i) {
+        var val = ds.data[i]; if (val == null || !val) return;
+        var t = valorCurto(val);
+        if (deitado) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, el.x + 6, el.y); }
+        else { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(t, el.x, el.y - (linha ? 7 : 5)); }
+      });
+    });
+    ctx.restore();
+  } };
+  function biGraf(id, cfg) {
+    var o = cfg.options = cfg.options || {}, pad = o.layout && o.layout.padding || {};
+    if (typeof pad === 'number') pad = { top: pad, right: pad, bottom: pad, left: pad };
+    if (o.indexAxis === 'y') pad.right = Math.max(pad.right || 0, 52); else pad.top = Math.max(pad.top || 0, 18);
+    o.layout = Object.assign({}, o.layout, { padding: pad });
+    cfg.plugins = (cfg.plugins || []).concat([biRotulos]);
+    novoGrafico(id, cfg);
+  }
   function biRanking(id, linhas, n) {
     var campo = biCampo(), top = linhas.slice(0, n || 20);
     var o = baseChart(); o.indexAxis = 'y'; o.scales.x.ticks.callback = function (v) { return compactoEixo(v); }; o.scales.y.ticks.callback = function (v) { return this.getLabelForValue(v); }; o.scales.y.grid = { display: false }; o.scales.x.grid = { color: cssVar('--grid') };
     o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.x); } };
-    novoGrafico(id, { type: 'bar', data: { labels: top.map(function (l) { return l.nome; }), datasets: [{ label: 'Faturamento', data: top.map(function (l) { return l[campo]; }), backgroundColor: '#C97A2C', maxBarThickness: 22 }] }, options: o });
+    biGraf(id, { type: 'bar', data: { labels: top.map(function (l) { return l.nome; }), datasets: [{ label: 'Faturamento', data: top.map(function (l) { return l[campo]; }), backgroundColor: '#C97A2C', maxBarThickness: 22 }] }, options: o });
   }
   function biAltura(n) { return Math.max(240, Math.min(n, 20) * 28 + 40); }
 
@@ -4762,7 +4792,7 @@ var CALC = (function () {
       biCard('c12', 'Evolução de cada distribuidor', '', '<div class="graf alto"><canvas id="biD"></canvas></div>') + '</div>';
     var o = baseChart(); o.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
     var pal = ['#C97A2C', '#2F4B7C', '#A8245A', '#3F7D52', '#8C6469', '#C98A26'];
-    novoGrafico('biD', { type: 'line', data: { labels: pers.map(biRotPer), datasets: L.slice(0, 6).map(function (l, k) { return { label: l.nome, data: pers.map(function (p) { return (l.ym[p] || {})[campo] || 0; }), borderColor: pal[k], backgroundColor: pal[k], borderWidth: 2.5, tension: .3, pointRadius: 3 }; }) }, options: o });
+    biGraf('biD', { type: 'line', data: { labels: pers.map(biRotPer), datasets: L.slice(0, 6).map(function (l, k) { return { label: l.nome, data: pers.map(function (p) { return (l.ym[p] || {})[campo] || 0; }), borderColor: pal[k], backgroundColor: pal[k], borderWidth: 2.5, tension: .3, pointRadius: 3 }; }) }, options: o });
   }
   function biClientes(el, it, pers) {
     var campo = biCampo(), sem = it.filter(function (i) { return !i.consumidor; });
