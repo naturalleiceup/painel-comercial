@@ -854,7 +854,8 @@ table.rank-table.tab-ev td .delta-pos, table.rank-table.tab-ev td .delta-neg { f
 .msel-pop label:hover { background: #F7EFE4; }
 .msel-pop input { width: 16px; height: 16px; accent-color: #A15F1D; }
 .msel-todos { border-bottom: 1px solid var(--grid); margin-bottom: 4px; font-weight: 800 !important; }
-.msel-lista { max-height: 280px; overflow: auto; }
+.msel-lista { overflow: auto; }
+.msel-pop.duas { min-width: 420px; max-width: 520px; } .msel-pop.duas .msel-lista { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; }
 .msel-pe { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--grid); margin-top: 6px; padding-top: 8px; }
 .msel-pe button { border: 0; border-radius: 8px; padding: 7px 12px; font: 800 13px var(--font-dados); cursor: pointer; }
 .msel-limpar { background: transparent; color: var(--text-secondary); }
@@ -4511,11 +4512,21 @@ var CALC = (function () {
       '<div class="msel-lista">' + opcoes.map(function (o) { return '<label><input type="checkbox" value="' + esc(o[0]) + '"' + (tudo || sel.indexOf(o[0]) >= 0 ? ' checked' : '') + '> ' + esc(o[1]) + '</label>'; }).join('') + '</div>' +
       '<div class="msel-pe"><button type="button" class="msel-limpar">' + (obrigatorio ? 'Só o primeiro' : 'Limpar') + '</button><button type="button" class="msel-ok">Aplicar</button></div></div></div>';
   }
+  /* abre a lista inteira, sem barra de rolagem; listas longas ganham duas colunas e só rolam se não couberem na tela */
+  function biAjustarPop(pop, n) {
+    var lista = pop.querySelector('.msel-lista');
+    pop.classList.toggle('duas', n > 12);
+    lista.style.maxHeight = 'none';
+    var r = lista.getBoundingClientRect(), livre = window.innerHeight - r.top - 58;
+    if (r.height > livre) lista.style.maxHeight = Math.max(200, livre) + 'px';
+    var rp = pop.getBoundingClientRect();
+    pop.style.left = ''; if (rp.right > window.innerWidth - 10) pop.style.left = (window.innerWidth - 10 - rp.right) + 'px';
+  }
   function biLigarSel(el) {
     var fechar = function () { el.querySelectorAll('.msel-pop').forEach(function (p) { p.hidden = true; }); };
     el.querySelectorAll('.msel').forEach(function (w) {
       var id = w.dataset.ms, pop = w.querySelector('.msel-pop'), cks = w.querySelectorAll('.msel-lista input'), all = w.querySelector('[data-all]');
-      w.querySelector('.msel-btn').onclick = function (e) { e.stopPropagation(); var ab = pop.hidden; fechar(); pop.hidden = !ab; };
+      w.querySelector('.msel-btn').onclick = function (e) { e.stopPropagation(); var ab = pop.hidden; fechar(); pop.hidden = !ab; if (ab) biAjustarPop(pop, cks.length); };
       pop.onclick = function (e) { e.stopPropagation(); };
       if (all) all.onchange = function () { cks.forEach(function (c) { c.checked = all.checked; }); };
       cks.forEach(function (c) { c.onchange = function () { if (all) all.checked = [].every.call(cks, function (x) { return x.checked; }); }; });
