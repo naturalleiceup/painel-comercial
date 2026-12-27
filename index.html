@@ -4644,11 +4644,11 @@ var CALC = (function () {
       var k = chave(i); if (k == null) return;
       var g = G[k] || (G[k] = { k: k, nome: rotulo ? rotulo(i, k) : k, valor: 0, valorNF: 0, qt: 0, ym: {}, notas: {}, clis: {}, meses: {}, ult: '' });
       g.valor += i.valor; g.valorNF += i.valorNF; if (!CALC.infoProd(i.prod).outro) g.qt += i.qtde;
-      var c = g.ym[i.ym] || (g.ym[i.ym] = { valor: 0, valorNF: 0, qt: 0 }); c.valor += i.valor; c.valorNF += i.valorNF; if (!CALC.infoProd(i.prod).outro) c.qt += i.qtde;
+      var c = g.ym[i.ym] || (g.ym[i.ym] = { valor: 0, valorNF: 0, qt: 0, nd: {} }); c.valor += i.valor; c.valorNF += i.valorNF; if (!CALC.infoProd(i.prod).outro) c.qt += i.qtde; c.nd[i.emp + i.doc] = 1;
       g.notas[i.emp + i.doc] = 1; if (!i.consumidor) g.clis[i.cliK] = 1; g.meses[i.ym] = 1;
       var d = i.ym + '-' + ('0' + i.dia).slice(-2); if (d > g.ult) g.ult = d;
     });
-    return Object.keys(G).map(function (k) { var g = G[k]; g.nNotas = Object.keys(g.notas).length; g.nClis = Object.keys(g.clis).length; g.nMeses = Object.keys(g.meses).length; return g; });
+    return Object.keys(G).map(function (k) { var g = G[k]; g.nNotas = g.nt = Object.keys(g.notas).length; Object.keys(g.ym).forEach(function (p) { g.ym[p].nt = Object.keys(g.ym[p].nd).length; }); g.nClis = Object.keys(g.clis).length; g.nMeses = Object.keys(g.meses).length; return g; });
   }
   function biPeriodos(itens) { var p = {}; itens.forEach(function (i) { p[i.ym] = 1; }); return Object.keys(p).sort(); }
   function biCampo() { return biF.imp.indexOf('valor') >= 0 ? 'valor' : 'valorNF'; }
@@ -4660,13 +4660,15 @@ var CALC = (function () {
   /* tabela "linhas x períodos" com totais (larga, com rolagem e primeira coluna fixa) */
   /* cfg.qtd = mostra quantidades em vez de R$; cfg.sub(l) = linhas que abrem ao clicar (ex.: empresas dentro da categoria) */
   function biMatriz(linhas, pers, cfg) {
-    cfg = cfg || {}; var qtd = !!cfg.qtd, campo = qtd ? 'qt' : biCampo(), dois = !qtd && biDois();
+    cfg = cfg || {}; var nt = !!cfg.vendas, qtd = !!cfg.qtd || nt, campo = nt ? 'nt' : qtd ? 'qt' : biCampo(), dois = !qtd && biDois();
     var fmt = qtd ? function (v) { return N(v); } : biK, fmtT = qtd ? function (v) { return N(v); } : R;
-    var tot = { valor: 0, valorNF: 0, qt: 0, ym: {} };
-    linhas.forEach(function (l) { tot.valor += l.valor; tot.valorNF += l.valorNF; tot.qt += l.qt; pers.forEach(function (p) { tot.ym[p] = (tot.ym[p] || 0) + ((l.ym[p] || {})[campo] || 0); }); });
+    var tot = { valor: 0, valorNF: 0, qt: 0, nt: 0, ym: {} };
+    linhas.forEach(function (l) { tot.valor += l.valor; tot.valorNF += l.valorNF; tot.qt += l.qt; tot.nt += l.nt || 0; pers.forEach(function (p) { tot.ym[p] = (tot.ym[p] || 0) + ((l.ym[p] || {})[campo] || 0); }); });
+    /* vendas (notas): uma nota pode ter várias categorias, então o total vem das notas distintas, não da soma das linhas */
+    if (nt && cfg.totNotas) { tot.nt = cfg.totNotas.t; tot.ym = cfg.totNotas.ym; }
     var base = tot[campo] || 1, extra = cfg.extra || [], idm = 'm' + Math.random().toString(36).slice(2, 7);
     var th = '<tr><th class="bi-fixa">' + esc(cfg.titulo || '') + '</th>' + pers.map(function (p) { return '<th class="r">' + biRotPer(p) + '</th>'; }).join('') +
-      (dois ? '<th class="r bi-tot">Total sem imposto</th><th class="r bi-tot">Total com imposto</th>' : '<th class="r bi-tot">' + (qtd ? 'Total (unid.)' : 'Total') + '</th>') + '<th class="r">% do total</th>' + extra.map(function (e) { return '<th class="r">' + e.h + '</th>'; }).join('') + '</tr>';
+      (dois ? '<th class="r bi-tot">Total sem imposto</th><th class="r bi-tot">Total com imposto</th>' : '<th class="r bi-tot">' + (nt ? 'Total (vendas)' : qtd ? 'Total (unid.)' : 'Total') + '</th>') + '<th class="r">% do total</th>' + extra.map(function (e) { return '<th class="r">' + e.h + '</th>'; }).join('') + '</tr>';
     var lin = function (l, forte, attr, nomeHtml) {
       return '<tr' + (forte ? ' class="forte"' : '') + (attr || '') + '><td class="bi-fixa">' + (nomeHtml || esc(l.nome)) + '</td>' + pers.map(function (p) { var v = forte ? tot.ym[p] : (l.ym[p] || {})[campo]; return '<td class="r num">' + (v ? fmt(v) : '<span class="bi-0">—</span>') + '</td>'; }).join('') +
         (dois ? '<td class="r num bi-tot">' + R(l.valor) + '</td><td class="r num bi-tot">' + R(l.valorNF) + '</td>' : '<td class="r num bi-tot">' + fmtT(l[campo]) + '</td>') +
@@ -4683,7 +4685,7 @@ var CALC = (function () {
     };
     var corpo = linhas.map(function (l, k) { return rend(l, 0, null, idm + k); }).join('');
     return '<div class="bi-tab"><table class="bi-mat"><thead>' + th + '</thead><tbody>' + corpo +
-      (cfg.semTotal ? '' : lin({ nome: 'Total', valor: tot.valor, valorNF: tot.valorNF, qt: tot.qt, ym: {} }, true)) + '</tbody></table></div>';
+      (cfg.semTotal ? '' : lin({ nome: 'Total', valor: tot.valor, valorNF: tot.valorNF, qt: tot.qt, nt: tot.nt, ym: {} }, true)) + '</tbody></table></div>';
   }
   /* linhas por empresa dentro de cada categoria (Naturalle, depois Selecto) */
   function biSubEmp(it) {
@@ -4889,17 +4891,23 @@ var CALC = (function () {
 
   /* Tabela ano × mês com níveis: ano → empresa → categoria. qtd = unidades em vez de R$. */
   function biTabAno(it, qtd) {
+    var nt = qtd === 'nt'; /* 'nt' = número de vendas (notas distintas) */
     var campo = biCampo(), dois = !qtd && biDois(), raiz = {}, mesesSel = {};
-    var novo = function (nome) { return { nome: nome, m: {}, valor: 0, valorNF: 0, qt: 0, f: {} }; };
+    var novo = function (nome) { return { nome: nome, m: {}, valor: 0, valorNF: 0, qt: 0, f: {}, sm: {}, st: {}, nt: 0 }; };
     it.forEach(function (i) {
       var a = i.ym.slice(0, 4), m = i.ym.slice(5); mesesSel[m] = 1;
       var q = CALC.infoProd(i.prod).outro ? 0 : i.qtde, v = qtd ? q : i[campo];
       var en = i.emp === 'JMJ' ? 'Naturalle' : 'Selecto', c = biCat(i);
       var n0 = raiz[a] || (raiz[a] = novo(a)), n1 = n0.f[i.emp] || (n0.f[i.emp] = novo(en)), n2 = n1.f[c] || (n1.f[c] = novo(c));
-      [n0, n1, n2].forEach(function (n) { n.m[m] = (n.m[m] || 0) + v; n.valor += i.valor; n.valorNF += i.valorNF; n.qt += q; });
+      var nota = i.emp + i.doc;
+      [n0, n1, n2].forEach(function (n) {
+        n.valor += i.valor; n.valorNF += i.valorNF; n.qt += q;
+        if (nt) { var sm = n.sm[m] || (n.sm[m] = {}); if (!sm[nota]) { sm[nota] = 1; n.m[m] = (n.m[m] || 0) + 1; } if (!n.st[nota]) { n.st[nota] = 1; n.nt++; } }
+        else n.m[m] = (n.m[m] || 0) + v;
+      });
     });
     var ms = Object.keys(mesesSel).sort(), as = Object.keys(raiz).sort(), idm = 'a' + Math.random().toString(36).slice(2, 7);
-    var val = function (n) { return n ? (qtd ? n.qt : n[campo]) : 0; };
+    var val = function (n) { return n ? (nt ? n.nt : qtd ? n.qt : n[campo]) : 0; };
     var fmt = qtd ? function (v) { return N(v); } : biK;
     var linha = function (n, ant, nivel, chave, pai, temFilhos) {
       var attr = (nivel ? ' data-de="' + pai + '" hidden' : '') + (temFilhos ? ' data-abre="' + chave + '"' : '');
@@ -4907,7 +4915,7 @@ var CALC = (function () {
       var nome = (temFilhos ? '<span class="bi-seta" aria-hidden="true">▸</span>' : '') + (nivel === 0 ? '<span class="dot" style="background:' + corDoAno(+n.nome) + '"></span> ' : '') + esc(n.nome);
       return '<tr' + (cls ? ' class="' + cls + '"' : '') + attr + '><td class="bi-fixa"><span class="' + (nivel ? 'bi-recuo' + nivel : '') + '">' + nome + '</span></td>' +
         ms.map(function (m) { return '<td class="r num">' + (n.m[m] ? fmt(n.m[m]) : '<span class="bi-0">—</span>') + '</td>'; }).join('') +
-        (dois ? '<td class="r num bi-tot">' + R(n.valor) + '</td><td class="r num bi-tot">' + R(n.valorNF) + '</td>' : '<td class="r num bi-tot">' + (qtd ? N(n.qt) : R(n[campo])) + '</td>') +
+        (dois ? '<td class="r num bi-tot">' + R(n.valor) + '</td><td class="r num bi-tot">' + R(n.valorNF) + '</td>' : '<td class="r num bi-tot">' + (nt ? N(n.nt) : qtd ? N(n.qt) : R(n[campo])) + '</td>') +
         '<td class="r num">' + (ant && val(ant) ? pct1((val(n) / val(ant) - 1) * 100, true) : '—') + '</td></tr>';
     };
     var ordEmp = function (o) { return Object.keys(o).sort(); };
@@ -4921,27 +4929,34 @@ var CALC = (function () {
       }).join('');
     }).join('');
     return '<div class="bi-tab"><table class="bi-mat"><thead><tr><th class="bi-fixa">Ano</th>' + ms.map(function (m) { return '<th class="r">' + MESES_AB[+m - 1] + '</th>'; }).join('') +
-      (dois ? '<th class="r bi-tot">Total sem imposto</th><th class="r bi-tot">Total com imposto</th>' : '<th class="r bi-tot">' + (qtd ? 'Total (unid.)' : 'Total') + '</th>') + '<th class="r">vs ano anterior</th></tr></thead><tbody>' + corpo + '</tbody></table></div>';
+      (dois ? '<th class="r bi-tot">Total sem imposto</th><th class="r bi-tot">Total com imposto</th>' : '<th class="r bi-tot">' + (nt ? 'Total (vendas)' : qtd ? 'Total (unid.)' : 'Total') + '</th>') + '<th class="r">vs ano anterior</th></tr></thead><tbody>' + corpo + '</tbody></table></div>';
   }
   function biGeral(el, it, pers) {
     var campo = biCampo(), anos = {}, mesesSel = {};
     it.forEach(function (i) { var a = i.ym.slice(0, 4), m = i.ym.slice(5); mesesSel[m] = 1; var o = anos[a] || (anos[a] = { m: {}, valor: 0, valorNF: 0 }); o.m[m] = (o.m[m] || 0) + i[campo]; o.valor += i.valor; o.valorNF += i.valorNF; });
     var ms = Object.keys(mesesSel).sort(), as = Object.keys(anos).sort();
-    var tabAno = biTabAno(it, false), tabAnoQ = biTabAno(it, true);
+    var tabAno = biTabAno(it, false), tabAnoQ = biTabAno(it, true), tabAnoV = biTabAno(it, 'nt');
+    /* total de vendas (notas distintas) por mês, para a linha Total das tabelas de vendas */
+    var totN = { t: 0, ym: {} }, vistoN = {}, vistoNm = {};
+    it.forEach(function (i) { var k = i.emp + i.doc; if (!vistoN[k]) { vistoN[k] = 1; totN.t++; } var km = i.ym + '|' + k; if (!vistoNm[km]) { vistoNm[km] = 1; totN.ym[i.ym] = (totN.ym[i.ym] || 0) + 1; } });
     var emp = biAgrupar(it, function (i) { return i.emp; }, function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }).sort(function (a, b) { return a.k.localeCompare(b.k); });
     var cats = biAgrupar(it, biCat).sort(function (a, b) { return b[campo] - a[campo]; });
     var catsQ = cats.filter(function (c) { return c.qt > 0; }).sort(function (a, b) { return b.qt - a.qt; });
+    var catsV = cats.slice().sort(function (a, b) { return b.nt - a.nt; });
     var subEmp = biSubEmp(it);
     el.innerHTML = '<div class="grade">' +
       biCard('c12', 'Evolução mês a mês por ano', 'Uma linha por ano escolhido no filtro.' + biNotaImp(), '<div class="graf alto"><canvas id="biEvol"></canvas></div>') +
       biCard('c12', 'Evolução mês a mês por ano - Quantidades', 'Uma linha por ano escolhido no filtro. Unidades vendidas (taxas e embalagens não entram).', '<div class="graf alto"><canvas id="biEvolQ"></canvas></div>') +
       biCard('c12', 'Faturamento por ano e mês', 'Comparação dos anos escolhidos, mês a mês.' + biNotaImp() + ' Clique num ano para abrir por empresa, e na empresa para abrir por categoria.', tabAno) +
       biCard('c12', 'Quantidade por ano e mês', 'Unidades vendidas, mês a mês (taxas e embalagens não entram). Clique num ano para abrir por empresa, e na empresa para abrir por categoria.', tabAnoQ) +
+      biCard('c12', 'Vendas por ano e por mês', 'Quantas vendas (notas fiscais) foram feitas em cada mês. Clique num ano para abrir por empresa, e na empresa para abrir por categoria (a nota conta em cada categoria que ela tem).', tabAnoV) +
       biCard('c6', 'Por empresa', 'Faturamento de cada empresa por ano.', '<div class="graf"><canvas id="biEmp"></canvas></div>') +
       biCard('c6', 'Por categoria de produto', 'Participação de cada categoria no período filtrado.', '<div class="graf"><canvas id="biCat"></canvas></div>') +
-      biCard('c12', 'Empresas mês a mês', biNotaImp().trim(), biMatriz(emp, pers, { titulo: 'Empresa' })) +
+      biCard('c12', 'Empresas mês a mês - Faturamento', biNotaImp().trim(), biMatriz(emp, pers, { titulo: 'Empresa' })) +
+      biCard('c12', 'Empresas mês a mês - Vendas', 'Quantas vendas (notas fiscais) cada empresa fez em cada mês.', biMatriz(emp, pers, { titulo: 'Empresa', vendas: true, totNotas: totN })) +
       biCard('c12', 'Categorias mês a mês - Valores', biNotaImp().trim() + ' Clique numa categoria para abrir por empresa.', biMatriz(cats, pers, { titulo: 'Categoria', sub: subEmp(function (x) { return x[campo]; }) })) +
-      biCard('c12', 'Categorias mês a mês - Quantidades', 'Unidades vendidas em cada mês (taxas e embalagens não entram). Clique numa categoria para abrir por empresa.', biMatriz(catsQ, pers, { titulo: 'Categoria', qtd: true, sub: subEmp(function (x) { return x.qt; }) })) + '</div>';
+      biCard('c12', 'Categorias mês a mês - Quantidades', 'Unidades vendidas em cada mês (taxas e embalagens não entram). Clique numa categoria para abrir por empresa.', biMatriz(catsQ, pers, { titulo: 'Categoria', qtd: true, sub: subEmp(function (x) { return x.qt; }) })) +
+      biCard('c12', 'Categorias mês a mês - Vendas', 'Em quantas vendas (notas fiscais) cada categoria apareceu em cada mês. Uma nota com picolé e sorvete conta nas duas; por isso a linha Total mostra as notas sem repetir. Clique numa categoria para abrir por empresa.', biMatriz(catsV, pers, { titulo: 'Categoria', vendas: true, totNotas: totN, sub: subEmp(function (x) { return x.nt; }) })) + '</div>';
     biLigarAbrir(el);
     var o = baseChart(); o.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
     biGraf('biEvol', { type: 'line', data: { labels: ms.map(function (m) { return MESES_AB[+m - 1]; }), datasets: as.map(function (a, k) { var ult = k === as.length - 1; return { label: a, data: ms.map(function (m) { return anos[a].m[m] == null ? null : anos[a].m[m]; }), borderColor: corDoAno(+a), backgroundColor: corDoAno(+a), borderWidth: ult ? 3 : 2, borderDash: [], tension: .3, pointRadius: ult ? 4 : 3, spanGaps: true }; }) }, options: o });
