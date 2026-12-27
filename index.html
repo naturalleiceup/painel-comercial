@@ -4971,6 +4971,7 @@ var CALC = (function () {
       m.data.forEach(function (el, i) {
         var val = ds.data[i]; if (val == null || !val) return;
         var t = ch.options._qtd ? qtdCurta(val) : valorCurto(val);
+        if (ch.options._tot) t += '  /  ' + P(val / ch.options._tot * 100, 1); /* só no ranking de produtos */
         if (deitado) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, el.x + 6, el.y); }
         else { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(t, el.x, el.y - (linha ? 7 : 5)); }
       });
@@ -5166,6 +5167,7 @@ var CALC = (function () {
     if (Lvend.length) {
       var op = baseChart(); op.indexAxis = 'y'; op.scales.y.ticks.callback = function (v) { return this.getLabelForValue(v); }; op.scales.y.grid = { display: false };
       op.scales.x.grid = { color: cssVar('--grid') }; op.scales.x.position = 'top'; op._qtd = porQt;
+      op._tot = Lvend.reduce(function (s2, l) { return s2 + valDe(l); }, 0) || 1; op.layout = { padding: { right: 110 } };
       op.scales.x.ticks.callback = porQt ? function (v) { return qtdCurta(v); } : function (v) { return compactoEixo(v); };
       op.plugins.tooltip.callbacks = { label: function (c) { return ' ' + (porQt ? N(c.parsed.x) + ' unid.' : R(c.parsed.x)); } };
       biGraf('biP', { type: 'bar', data: { labels: Lvend.map(function (l, k) { return '#' + ('000' + (k + 1)).slice(-dig) + '  ' + l.nome; }), datasets: [{ label: porQt ? 'Unidades' : 'Faturamento', data: Lvend.map(valDe), backgroundColor: '#C97A2C', maxBarThickness: 20 }] }, options: op });
