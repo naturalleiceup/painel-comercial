@@ -4685,7 +4685,13 @@ var CALC = (function () {
     ({ geral: biGeral, grupo: biGrupo, vendedor: biVendedor, cidade: biLocal, bairro: biLocal, dist: biDist, clientes: biClientes, produtos: biProdutos })[biAba](corpo, it, pers, M);
     corpo.querySelectorAll('[data-busca]').forEach(function (inp) {
       inp.oninput = function () { biF.busca[inp.dataset.busca] = inp.value; var q = biS(inp.value); var tb = inp.closest('section').querySelector('tbody'); if (!tb) return;
-        tb.querySelectorAll('tr:not(.forte)').forEach(function (tr) { tr.hidden = q && biS(tr.textContent).indexOf(q) < 0; }); };
+        /* em tabelas que abrem por clique, a busca olha só as linhas principais e fecha o que estiver aberto nas escondidas */
+        var fecharDe = function (ch) { tb.querySelectorAll('tr[data-de="' + ch + '"]').forEach(function (f) { f.hidden = true; if (f.dataset.abre) { f.classList.remove('aberto'); fecharDe(f.dataset.abre); } }); };
+        tb.querySelectorAll('tr:not(.forte):not([data-de])').forEach(function (tr) {
+          var esconder = !!(q && biS(tr.textContent).indexOf(q) < 0);
+          tr.hidden = esconder;
+          if (esconder && tr.dataset.abre) { tr.classList.remove('aberto'); fecharDe(tr.dataset.abre); }
+        }); };
       if (inp.value) inp.oninput();
     });
   }
@@ -4824,8 +4830,16 @@ var CALC = (function () {
   function biVendedor(el, it, pers) {
     var campo = biCampo(), L = biAgrupar(it, function (i) { return CALC.pessoaDe(i.vend); }).sort(function (a, b) { return b[campo] - a[campo]; });
     var ex = [{ h: 'Clientes', v: function (l) { return N(l.nClis); } }, { h: 'Notas', v: function (l) { return N(l.nNotas); } }, { h: 'Ticket médio', v: function (l) { return R(l.nNotas ? l[campo] / l.nNotas : 0); } }, { h: 'Unidades', v: function (l) { return N(l.qt); } }];
+    var exQ = [ex[0], ex[1]], qNota = 'Unidades vendidas em cada mês (taxas e embalagens não entram).';
+    var nE = [BI_NV.vend, BI_NV.emp], nC = [BI_NV.vend, BI_NV.cat];
+    var dE = ' Clique num vendedor para abrir por empresa.', dC = ' Clique num vendedor para abrir por categoria de produto.';
+    var tab = function (titulo, desc, id, arv, qtd) { return biCard('c12', titulo, desc, biBusca(id, 'Buscar vendedor…') + biMatriz(arv, pers, qtd ? { titulo: 'Vendedor', qtd: true, extra: exQ } : { titulo: 'Vendedor', extra: ex })); };
     el.innerHTML = '<div class="grade">' + biCard('c12', 'Ranking de vendedores', 'Os 20 maiores no período filtrado.', '<div class="graf" style="height:' + biAltura(L.length) + 'px"><canvas id="biV"></canvas></div>') +
-      biCard('c12', 'Vendedores mês a mês', biNotaImp().trim(), biBusca('vend', 'Buscar vendedor…') + biMatriz(L, pers, { titulo: 'Vendedor', extra: ex })) + '</div>';
+      tab('Vendedores mês a mês: Empresa - Valores', biNotaImp().trim() + dE, 'vendE', biArv(it, nE)) +
+      tab('Vendedores mês a mês: Empresa - Quantidade', qNota + dE, 'vendEQ', biArv(it, nE, true), true) +
+      tab('Vendedores mês a mês: Categoria de Produto - Valores', biNotaImp().trim() + dC, 'vendC', biArv(it, nC)) +
+      tab('Vendedores mês a mês: Categoria de Produto - Quantidade', qNota + dC, 'vendCQ', biArv(it, nC, true), true) + '</div>';
+    biLigarAbrir(el);
     biRanking('biV', L);
   }
   function biLocal(el) {
