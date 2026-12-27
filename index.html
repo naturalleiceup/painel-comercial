@@ -4472,7 +4472,7 @@ var CALC = (function () {
       meses: MESES_AB.map(function (m, k) { return [('0' + (k + 1)).slice(-2), m.charAt(0).toUpperCase() + m.slice(1)]; }),
       emp: [['JMJ', 'Naturalle'], ['JSM', 'Selecto']],
       imp: [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']],
-      grupos: ord(grupos).map(function (g) { return [g, g]; }),
+      grupos: ord(grupos).reverse().map(function (g) { return [g, g]; }),
       vends: ord(vends).map(function (v) { return [v, v]; }),
       cats: CALC.CATS.map(function (c) { return [c, c]; })
     });
