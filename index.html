@@ -886,6 +886,15 @@ table.bi-mat tbody tr:hover td.bi-fixa { background: #FDF8F1; }
 table.bi-mat .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
 @media (max-width: 900px) { .bi-filtros { position: static; } .msel, .msel-btn { min-width: 130px; } .bi-limpa { margin-left: 0; } }
 
+/* Análises BI: linhas que abrem por empresa */
+table.bi-mat tr.bi-pai { cursor: pointer; }
+table.bi-mat tr.bi-pai .bi-seta { display: inline-block; width: 16px; color: #A15F1D; font-size: 12px; transition: transform .15s; }
+table.bi-mat tr.bi-pai.aberto .bi-seta { transform: rotate(90deg); }
+table.bi-mat tr.bi-pai.aberto td { background: #FBF4EA; }
+table.bi-mat tr.bi-filho td { font-size: 13px; color: var(--text-secondary); background: #FFFCF8; }
+table.bi-mat tr.bi-filho td.bi-fixa { font-weight: 600; background: #FFFCF8; }
+table.bi-mat .bi-recuo { padding-left: 26px; display: inline-block; }
+
 </style>
 </head>
 <body>
@@ -4549,7 +4558,7 @@ var CALC = (function () {
       var k = chave(i); if (k == null) return;
       var g = G[k] || (G[k] = { k: k, nome: rotulo ? rotulo(i, k) : k, valor: 0, valorNF: 0, qt: 0, ym: {}, notas: {}, clis: {}, meses: {}, ult: '' });
       g.valor += i.valor; g.valorNF += i.valorNF; if (!CALC.infoProd(i.prod).outro) g.qt += i.qtde;
-      var c = g.ym[i.ym] || (g.ym[i.ym] = { valor: 0, valorNF: 0 }); c.valor += i.valor; c.valorNF += i.valorNF;
+      var c = g.ym[i.ym] || (g.ym[i.ym] = { valor: 0, valorNF: 0, qt: 0 }); c.valor += i.valor; c.valorNF += i.valorNF; if (!CALC.infoProd(i.prod).outro) c.qt += i.qtde;
       g.notas[i.emp + i.doc] = 1; if (!i.consumidor) g.clis[i.cliK] = 1; g.meses[i.ym] = 1;
       var d = i.ym + '-' + ('0' + i.dia).slice(-2); if (d > g.ult) g.ult = d;
     });
@@ -4563,20 +4572,37 @@ var CALC = (function () {
   function biData(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4) : '—'; }
 
   /* tabela "linhas x períodos" com totais (larga, com rolagem e primeira coluna fixa) */
+  /* cfg.qtd = mostra quantidades em vez de R$; cfg.sub(l) = linhas que abrem ao clicar (ex.: empresas dentro da categoria) */
   function biMatriz(linhas, pers, cfg) {
-    cfg = cfg || {}; var campo = biCampo(), dois = biDois();
-    var tot = { valor: 0, valorNF: 0, ym: {} };
-    linhas.forEach(function (l) { tot.valor += l.valor; tot.valorNF += l.valorNF; pers.forEach(function (p) { tot.ym[p] = (tot.ym[p] || 0) + ((l.ym[p] || {})[campo] || 0); }); });
-    var base = tot[campo] || 1, extra = cfg.extra || [];
+    cfg = cfg || {}; var qtd = !!cfg.qtd, campo = qtd ? 'qt' : biCampo(), dois = !qtd && biDois();
+    var fmt = qtd ? function (v) { return N(v); } : biK, fmtT = qtd ? function (v) { return N(v); } : R;
+    var tot = { valor: 0, valorNF: 0, qt: 0, ym: {} };
+    linhas.forEach(function (l) { tot.valor += l.valor; tot.valorNF += l.valorNF; tot.qt += l.qt; pers.forEach(function (p) { tot.ym[p] = (tot.ym[p] || 0) + ((l.ym[p] || {})[campo] || 0); }); });
+    var base = tot[campo] || 1, extra = cfg.extra || [], idm = 'm' + Math.random().toString(36).slice(2, 7);
     var th = '<tr><th class="bi-fixa">' + esc(cfg.titulo || '') + '</th>' + pers.map(function (p) { return '<th class="r">' + biRotPer(p) + '</th>'; }).join('') +
-      (dois ? '<th class="r bi-tot">Total sem imposto</th><th class="r bi-tot">Total com imposto</th>' : '<th class="r bi-tot">Total</th>') + '<th class="r">% do total</th>' + extra.map(function (e) { return '<th class="r">' + e.h + '</th>'; }).join('') + '</tr>';
-    var lin = function (l, forte) {
-      return '<tr' + (forte ? ' class="forte"' : '') + '><td class="bi-fixa">' + esc(l.nome) + '</td>' + pers.map(function (p) { var v = forte ? tot.ym[p] : (l.ym[p] || {})[campo]; return '<td class="r num">' + (v ? biK(v) : '<span class="bi-0">—</span>') + '</td>'; }).join('') +
-        (dois ? '<td class="r num bi-tot">' + R(l.valor) + '</td><td class="r num bi-tot">' + R(l.valorNF) + '</td>' : '<td class="r num bi-tot">' + R(l[campo]) + '</td>') +
+      (dois ? '<th class="r bi-tot">Total sem imposto</th><th class="r bi-tot">Total com imposto</th>' : '<th class="r bi-tot">' + (qtd ? 'Total (unid.)' : 'Total') + '</th>') + '<th class="r">% do total</th>' + extra.map(function (e) { return '<th class="r">' + e.h + '</th>'; }).join('') + '</tr>';
+    var lin = function (l, forte, attr, nomeHtml) {
+      return '<tr' + (forte ? ' class="forte"' : '') + (attr || '') + '><td class="bi-fixa">' + (nomeHtml || esc(l.nome)) + '</td>' + pers.map(function (p) { var v = forte ? tot.ym[p] : (l.ym[p] || {})[campo]; return '<td class="r num">' + (v ? fmt(v) : '<span class="bi-0">—</span>') + '</td>'; }).join('') +
+        (dois ? '<td class="r num bi-tot">' + R(l.valor) + '</td><td class="r num bi-tot">' + R(l.valorNF) + '</td>' : '<td class="r num bi-tot">' + fmtT(l[campo]) + '</td>') +
         '<td class="r num">' + P(l[campo] / base * 100, 1) + '</td>' + extra.map(function (e) { return '<td class="r num">' + (forte ? (e.tot ? e.tot() : '') : e.v(l)) + '</td>'; }).join('') + '</tr>';
     };
-    return '<div class="bi-tab"><table class="bi-mat"><thead>' + th + '</thead><tbody>' + linhas.map(function (l) { return lin(l); }).join('') +
-      (cfg.semTotal ? '' : lin({ nome: 'Total', valor: tot.valor, valorNF: tot.valorNF, ym: {} }, true)) + '</tbody></table></div>';
+    var corpo = linhas.map(function (l, k) {
+      var subs = cfg.sub ? cfg.sub(l) : null;
+      if (!subs || !subs.length) return lin(l);
+      var chave = idm + k;
+      return lin(l, false, ' class="bi-pai" data-abre="' + chave + '" title="Clique para ver por empresa"', '<span class="bi-seta" aria-hidden="true">▸</span>' + esc(l.nome)) +
+        subs.map(function (s2) { return lin(s2, false, ' class="bi-filho" data-de="' + chave + '" hidden', '<span class="bi-recuo">' + esc(s2.nome) + '</span>'); }).join('');
+    }).join('');
+    return '<div class="bi-tab"><table class="bi-mat"><thead>' + th + '</thead><tbody>' + corpo +
+      (cfg.semTotal ? '' : lin({ nome: 'Total', valor: tot.valor, valorNF: tot.valorNF, qt: tot.qt, ym: {} }, true)) + '</tbody></table></div>';
+  }
+  function biLigarAbrir(el) {
+    el.querySelectorAll('tr[data-abre]').forEach(function (tr) {
+      tr.onclick = function () {
+        var aberto = tr.classList.toggle('aberto');
+        el.querySelectorAll('tr[data-de="' + tr.dataset.abre + '"]').forEach(function (f) { f.hidden = !aberto; });
+      };
+    });
   }
   function biCard(cls, titulo, desc, corpo) { return '<section class="card ' + cls + '"><div class="card-cab"><div><h2>' + titulo + '</h2>' + (desc ? '<p class="desc">' + desc + '</p>' : '') + '</div></div>' + corpo + '</section>'; }
   function biNotaImp() { return biDois() ? ' Meses em R$ ' + (biCampo() === 'valor' ? 'sem' : 'com') + ' imposto; os totais mostram os dois lado a lado.' : ' Valores em R$ ' + (biCampo() === 'valor' ? 'sem' : 'com') + ' imposto.'; }
@@ -4624,13 +4650,18 @@ var CALC = (function () {
         (biDois() ? '<td class="r num bi-tot">' + R(o.valor) + '</td><td class="r num bi-tot">' + R(o.valorNF) + '</td>' : '<td class="r num bi-tot">' + R(o[campo]) + '</td>') + '<td class="r num">' + (ant && ant[campo] ? pct1((o[campo] / ant[campo] - 1) * 100, true) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     var emp = biAgrupar(it, function (i) { return i.emp; }, function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }).sort(function (a, b) { return a.k.localeCompare(b.k); });
     var cats = biAgrupar(it, biCat).sort(function (a, b) { return b[campo] - a[campo]; });
+    var catsQ = cats.filter(function (c) { return c.qt > 0; }).sort(function (a, b) { return b.qt - a.qt; });
+    var porCE = {}; biAgrupar(it, function (i) { return biCat(i) + '|' + i.emp; }, function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }).forEach(function (g) { var c = g.k.split('|')[0]; (porCE[c] = porCE[c] || []).push(g); });
+    var subEmp = function (val) { return function (l) { return (porCE[l.k] || []).filter(function (g) { return val(g) > 0; }).sort(function (a, b) { return a.k.localeCompare(b.k); }); }; };
     el.innerHTML = biKpis(it) + '<div class="grade">' +
       biCard('c12', 'Evolução mês a mês por ano', 'Uma linha por ano escolhido no filtro.' + biNotaImp(), '<div class="graf alto"><canvas id="biEvol"></canvas></div>') +
       biCard('c12', 'Faturamento por ano e mês', 'Comparação dos anos escolhidos, mês a mês.' + biNotaImp(), tabAno) +
       biCard('c6', 'Por empresa', 'Faturamento de cada empresa por ano.', '<div class="graf"><canvas id="biEmp"></canvas></div>') +
       biCard('c6', 'Por categoria de produto', 'Participação de cada categoria no período filtrado.', '<div class="graf"><canvas id="biCat"></canvas></div>') +
       biCard('c12', 'Empresas mês a mês', biNotaImp().trim(), biMatriz(emp, pers, { titulo: 'Empresa' })) +
-      biCard('c12', 'Categorias mês a mês', biNotaImp().trim(), biMatriz(cats, pers, { titulo: 'Categoria' })) + '</div>';
+      biCard('c12', 'Categorias mês a mês - Valores', biNotaImp().trim() + ' Clique numa categoria para abrir por empresa.', biMatriz(cats, pers, { titulo: 'Categoria', sub: subEmp(function (x) { return x[campo]; }) })) +
+      biCard('c12', 'Categorias mês a mês - Quantidades', 'Unidades vendidas em cada mês (taxas e embalagens não entram). Clique numa categoria para abrir por empresa.', biMatriz(catsQ, pers, { titulo: 'Categoria', qtd: true, sub: subEmp(function (x) { return x.qt; }) })) + '</div>';
+    biLigarAbrir(el);
     var o = baseChart(); o.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
     novoGrafico('biEvol', { type: 'line', data: { labels: ms.map(function (m) { return MESES_AB[+m - 1]; }), datasets: as.map(function (a, k) { var ult = k === as.length - 1; return { label: a, data: ms.map(function (m) { return anos[a].m[m] == null ? null : anos[a].m[m]; }), borderColor: corDoAno(+a), backgroundColor: corDoAno(+a), borderWidth: ult ? 3 : 2, borderDash: [], tension: .3, pointRadius: ult ? 4 : 3, spanGaps: true }; }) }, options: o });
     var o2 = baseChart(); o2.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
