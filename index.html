@@ -4462,25 +4462,50 @@ var CALC = (function () {
       return (!A || A[i.ym.slice(0, 4)]) && (!Ms || Ms[i.ym.slice(5)]) && (!E || E[i.emp]) && (!G || G[i.grupo]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]);
     });
   }
-  function biOpcoes(M) {
-    if (M._biOp) return M._biOp;
-    var anos = {}, grupos = {}, vends = {};
-    M.itens.forEach(function (i) { anos[i.ym.slice(0, 4)] = 1; if (i.grupo) grupos[i.grupo] = 1; vends[CALC.pessoaDe(i.vend)] = 1; });
-    var ord = function (o) { return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }); };
-    return (M._biOp = {
-      anos: Object.keys(anos).sort().reverse().map(function (a) { return [a, a]; }),
-      meses: MESES_AB.map(function (m, k) { return [('0' + (k + 1)).slice(-2), m.charAt(0).toUpperCase() + m.slice(1)]; }),
-      emp: [['JMJ', 'Naturalle'], ['JSM', 'Selecto']],
-      imp: [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']],
-      grupos: ord(grupos).reverse().map(function (g) { return [g, g]; }),
-      vends: ord(vends).map(function (v) { return [v, v]; }),
-      cats: CALC.CATS.map(function (c) { return [c, c]; })
+  /* Filtros ligados: as opções de cada filtro vêm só das vendas que passam pelos OUTROS filtros
+     (ex.: grupo Representantes marcado → em Vendedores só aparecem os representantes). */
+  var BI_DIMS = ['anos', 'meses', 'emp', 'grupos', 'vends', 'cats'];
+  var biUlt = null; /* último filtro aplicado: ele manda quando os outros precisam ser ajustados */
+  function biValDim(i) { return [i.ym.slice(0, 4), i.ym.slice(5), i.emp, i.grupo || '', CALC.pessoaDe(i.vend), biCat(i)]; }
+  function biOpcoesBrutas(M) {
+    var chave = JSON.stringify(BI_DIMS.map(function (d) { return biF[d]; }));
+    if (M._biOpK === chave) return M._biOp;
+    var sel = BI_DIMS.map(function (d) { return biConj(biF[d]); }), tem = BI_DIMS.map(function () { return {}; });
+    M.itens.forEach(function (i) {
+      var v = biValDim(i), falha = -1, n = 0;
+      for (var k = 0; k < 6; k++) if (sel[k] && !sel[k][v[k]]) { n++; falha = k; if (n > 1) return; }
+      if (n === 0) { for (var k2 = 0; k2 < 6; k2++) tem[k2][v[k2]] = 1; } else tem[falha][v[falha]] = 1;
     });
+    var ord = function (o) { return Object.keys(o).filter(function (x) { return x; }).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }); };
+    M._biOpK = chave;
+    return (M._biOp = {
+      anos: Object.keys(tem[0]).sort().reverse().map(function (a) { return [a, a]; }),
+      meses: MESES_AB.map(function (m, k) { return [('0' + (k + 1)).slice(-2), m.charAt(0).toUpperCase() + m.slice(1)]; }).filter(function (o) { return tem[1][o[0]]; }),
+      emp: [['JMJ', 'Naturalle'], ['JSM', 'Selecto']].filter(function (o) { return tem[2][o[0]]; }),
+      imp: [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']],
+      grupos: ord(tem[3]).reverse().map(function (g) { return [g, g]; }),
+      vends: ord(tem[4]).map(function (v) { return [v, v]; }),
+      cats: CALC.CATS.filter(function (c) { return tem[5][c]; }).map(function (c) { return [c, c]; })
+    });
+  }
+  function biOpcoes(M) {
+    /* tira dos outros filtros o que deixou de existir (ex.: vendedor da casa marcado e depois grupo Representantes) */
+    for (var volta = 0; volta < 4; volta++) {
+      var op = biOpcoesBrutas(M), mudou = false;
+      BI_DIMS.forEach(function (d) {
+        if (d === biUlt || !biF[d].length) return;
+        var ok = {}; op[d].forEach(function (o) { ok[o[0]] = 1; });
+        var f = biF[d].filter(function (x) { return ok[x]; });
+        if (f.length !== biF[d].length) { biF[d] = f; mudou = true; }
+      });
+      if (!mudou) return op;
+    }
+    return biOpcoesBrutas(M);
   }
   /* filtro de múltipla escolha */
   function biSel(id, rot, opcoes, sel, obrigatorio) {
     var tudo = !sel.length || sel.length === opcoes.length;
-    var txt = tudo ? (obrigatorio ? opcoes.map(function (o) { return o[1]; }).join(' + ') : 'Todos') : sel.length <= 2 ? opcoes.filter(function (o) { return sel.indexOf(o[0]) >= 0; }).map(function (o) { return o[1]; }).join(', ') : sel.length + ' selecionados';
+    var txt = (obrigatorio ? tudo : !sel.length) ? (obrigatorio ? opcoes.map(function (o) { return o[1]; }).join(' + ') : 'Todos') : sel.length <= 2 ? opcoes.filter(function (o) { return sel.indexOf(o[0]) >= 0; }).map(function (o) { return o[1]; }).join(', ') : sel.length + ' selecionados';
     return '<div class="msel" data-ms="' + id + '"><span class="msel-rot">' + rot + '</span><button type="button" class="msel-btn" aria-haspopup="true">' + esc(txt) + '<i aria-hidden="true">▾</i></button>' +
       '<div class="msel-pop" hidden>' + (obrigatorio ? '' : '<label class="msel-todos"><input type="checkbox" data-all' + (tudo ? ' checked' : '') + '> Todos</label>') +
       '<div class="msel-lista">' + opcoes.map(function (o) { return '<label><input type="checkbox" value="' + esc(o[0]) + '"' + (tudo || sel.indexOf(o[0]) >= 0 ? ' checked' : '') + '> ' + esc(o[1]) + '</label>'; }).join('') + '</div>' +
@@ -4500,7 +4525,7 @@ var CALC = (function () {
         if (id === 'imp') { if (!v.length) v = ['valor']; }
         else if (v.length === cks.length) v = [];
         else if (!v.length) v = [];
-        biF[id] = v; desenhar();
+        biF[id] = v; biUlt = id; desenhar();
       };
     });
     if (!document._biFecha) { document._biFecha = true; document.addEventListener('click', function () { document.querySelectorAll('.msel-pop').forEach(function (p) { p.hidden = true; }); }); }
@@ -4557,7 +4582,7 @@ var CALC = (function () {
       '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav><div id="biCorpo"></div>';
     el.innerHTML = h;
     biLigarSel(el);
-    $('#biLimpa').onclick = function () { biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], busca: {} }; desenhar(); };
+    $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], busca: {} }; desenhar(); };
     el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; desenhar(); }; });
     var corpo = $('#biCorpo');
     if (!it.length) { corpo.innerHTML = vazio('Nenhuma venda com esses filtros.'); return; }
