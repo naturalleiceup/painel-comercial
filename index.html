@@ -968,6 +968,10 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 .bi-rol { overflow-y: auto; overflow-x: hidden; border-top: 1px solid var(--grid); margin-top: 8px; }
 .bi-modo-p { margin-top: 2px; }
 .grade > .card.rz-h.bi-rank-card .bi-rol { flex: 1 1 auto; height: auto !important; min-height: 140px; }
+/* com Cidade e Bairro são 9 filtros: botões mais estreitos para caber numa linha */
+.bi-filtros:not(.bi-filtros-cli) { gap: 8px; }
+.bi-filtros:not(.bi-filtros-cli) .msel, .bi-filtros:not(.bi-filtros-cli) .msel-btn { min-width: 110px; }
+.bi-filtros:not(.bi-filtros-cli) .msel-btn { max-width: 170px; }
 
 </style>
 </head>
@@ -1059,11 +1063,42 @@ var QUESTOR = (function () {
     if (!r) return null;
     var c = cabecalho(r);
     if (!c.empresa) return null;
+    if (c.titulo.indexOf('ENTIDADES CADASTRADAS') >= 0 && achar(r, function (x) { return x === 'CODIGO:'; }) >= 0) { c.tipo = 'CADASTRO'; c.ini = c.fim = null; return c; }
     if (c.titulo.indexOf('POR VENDEDOR') >= 0 && achar(r, function (x) { return /^VENDEDOR :?/.test(x); }) >= 0) c.tipo = 'VENDEDOR';
     else if (c.titulo.indexOf('POR DOCUMENTO') >= 0 && achar(r, function (x) { return x.indexOf('DADOS DO DOCUMENTO') === 0; }) >= 0) c.tipo = 'ITENS';
     else if (c.titulo.indexOf('POR DOCUMENTO') >= 0 && achar(r, function (x) { return x === 'DOC.'; }) >= 0) c.tipo = 'DOCUMENTO';
     else return null;
     return c;
+  }
+
+  /* ---------- CADASTRO: "Relatório de Entidades Cadastradas" (endereço de cada cliente) ----------
+     O código da entidade é o mesmo nas duas empresas. Só guardamos CEP, bairro, cidade e UF. */
+  var BAIRRO_IGUAL = {
+    /* pedidos pelo Valmir: cada dupla conta como um bairro só */
+    'ENGENHEIRO LUCIANO CAVALCANTE': 'LUCIANO CAVALCANTE', 'ENG LUCIANO CAVALCANTE': 'LUCIANO CAVALCANTE',
+    'TAUAPE': 'SAO JOAO DO TAUAPE', 'S JOAO DO TAUAPE': 'SAO JOAO DO TAUAPE', 'SAO JOAO TAUAPE': 'SAO JOAO DO TAUAPE',
+    /* erros de digitação do cadastro */
+    'BAIRRO DE FATIMA': 'FATIMA', 'DIONISO TORRES': 'DIONISIO TORRES', 'CIDADE FUNCIONARIOS': 'CIDADE DOS FUNCIONARIOS', 'CIDADES DOS FUNCIORARIOS': 'CIDADE DOS FUNCIONARIOS',
+    'ITAPERY': 'ITAPERI', 'JOCKEY CLUBE': 'JOQUEI CLUBE', 'H JORGE': 'HENRIQUE JORGE', 'CANIDEZINHO': 'CANINDEZINHO',
+    'PLANALTO AIRTON SENNA': 'PLANALTO AYRTON SENNA', 'PLANALTO AYRTON SENA': 'PLANALTO AYRTON SENNA', 'JOSE WALTER': 'PREFEITO JOSE WALTER', 'PRAIA DO FUTURO 2': 'PRAIA DO FUTURO II',
+    'NAO INFORMADO': '', 'DESCONHECIDE': '', 'DESCONHECIDO': ''
+  };
+  function bairroPadrao(b) {
+    b = semAcento(b).replace(/^BAIRRO\s*:\s*/, '').replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
+    if (!/[A-Z]{2}/.test(b)) return ''; /* "A", "0 2"... = não informado */
+    return BAIRRO_IGUAL.hasOwnProperty(b) ? BAIRRO_IGUAL[b] : b;
+  }
+  function lerCadastro(rows) {
+    var vistos = {}, out = [];
+    rows.forEach(function (r) {
+      var cel = function (rot) { var k = achar(r, function (x) { return x === rot; }); return k >= 0 ? String(r[k + 1] == null ? '' : r[k + 1]).trim() : ''; };
+      var cod = so_digitos(cel('CODIGO:'));
+      if (!cod || vistos[cod]) return;
+      vistos[cod] = 1;
+      var cep = so_digitos(cel('CEP:'));
+      out.push({ cod: cod, cep: cep ? ('00000000' + cep).slice(-8) : '', bairro: bairroPadrao(cel('BAIRRO:')), cidade: semAcento(cel('CIDADE:')), uf: semAcento(cel('UF:')) });
+    });
+    return out;
   }
 
   /* ---------- ITENS: uma linha por produto de cada nota ---------- */
@@ -1143,6 +1178,7 @@ var QUESTOR = (function () {
     var c = classificar(rows);
     if (!c) return null;
     var res = { tipo: c.tipo, empresa: c.empresa, emitido: c.emitido, ini: c.ini, fim: c.fim, linhas: [] };
+    if (c.tipo === 'CADASTRO') { res.linhas = lerCadastro(rows); res.total = res.totalNF = 0; res.cobreIni = res.cobreFim = null; return res; }
     if (c.tipo === 'ITENS') res.linhas = lerItens(rows, c.empresa);
     else if (c.tipo === 'VENDEDOR') res.linhas = lerVendedores(rows, c.empresa);
     else res.linhas = lerDocumentos(rows, c.empresa);
@@ -1160,7 +1196,7 @@ var QUESTOR = (function () {
     return res;
   }
 
-  return { ler: ler, parseCSV: parseCSV, num: num, data: data, semAcento: semAcento };
+  return { ler: ler, parseCSV: parseCSV, num: num, data: data, semAcento: semAcento, bairroPadrao: bairroPadrao };
 })();
 
 
@@ -2554,7 +2590,7 @@ var CALC = (function () {
   /* dados prontos (API ou embutidos) */
   function receber(d) {
     estado.base = BASE.expandir(d);
-    estado.cad = { vendedores: d.vendedores || [], metas: d.metas || [], corridinha: d.corridinha || [], config: d.config || [], log: d.log || [], clientes: d.clientes || [] };
+    estado.cad = { vendedores: d.vendedores || [], metas: d.metas || [], corridinha: d.corridinha || [], config: d.config || [], log: d.log || [], clientes: d.clientes || [], enderecos: d.enderecos || null };
     estado.gerado = d.gerado;
     estado.remunServ = null; if (d.remun) { estado.remunServ = {}; d.remun.forEach(function (x) { estado.remunServ[x.ym] = x; }); }
     G = null; acessosCache = null;
@@ -4544,30 +4580,50 @@ var CALC = (function () {
      ===================================================================== */
   var BI_ABAS = [['geral', 'Geral'], ['grupo', 'Grupo Vendas'], ['vendedor', 'Vendedor'], ['cidade', 'Cidade'], ['bairro', 'Bairro'], ['dist', 'Distribuidores'], ['clientes', 'Clientes'], ['produtos', 'Produtos']];
   var MESES_AB = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-  var biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cliF: [], cliR: [], busca: {} };
+  var biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cids: [], bais: [], cliF: [], cliR: [], busca: {} };
+  /* endereço de cada cliente (cadastro do Questor), pelo código: vem com os dados de Vendas e com os anos antigos */
+  var biEndM = null, biEndChave = null;
+  function biEndMapa() {
+    var e1 = estado.cad && estado.cad.enderecos, e2 = biHist.end;
+    if (biEndM && biEndChave[0] === e1 && biEndChave[1] === e2) return biEndM;
+    var m = {}, n = 0;
+    [e2, e1].forEach(function (e) { if (!e || !e.r) return; e.r.forEach(function (x) { var c = e.c[x[2]] || ['', '']; m[x[0]] = { cep: x[1], cid: c[0], uf: c[1], bai: e.b[x[3]] || '' }; n++; }); });
+    biEndM = m; biEndM._n = n; biEndChave = [e1, e2]; return m;
+  }
+  function biTemEnd() { return biEndMapa()._n > 0; }
+  var BI_CF = 'CONSUMIDOR FINAL', BI_SC = 'SEM CADASTRO';
+  function biEndDe(i) { return i._end !== undefined ? i._end : (i._end = biEndMapa()[i.codCli] || null); }
+  function biCid(i) {
+    if (i._cid !== undefined) return i._cid;
+    var e = biEndDe(i); return (i._cid = i.consumidor ? BI_CF : !e || !e.cid ? BI_SC : e.cid + (e.uf ? ' - ' + e.uf : ''));
+  }
+  function biBai(i) {
+    if (i._bai !== undefined) return i._bai;
+    var e = biEndDe(i); return (i._bai = i.consumidor ? BI_CF : !e || !e.cid ? BI_SC : (e.bai || 'BAIRRO NÃO INFORMADO') + ' · ' + e.cid);
+  }
   var biAba = 'geral';
 
   function biCat(i) { return i._cat || (i._cat = CALC.infoProd(i.prod).cat); }
   function biConj(a) { if (!a || !a.length) return null; var o = {}; a.forEach(function (x) { o[x] = 1; }); return o; }
   function biItens(M) {
-    var A = biConj(biF.anos), Ms = biConj(biF.meses), E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats);
+    var A = biConj(biF.anos), Ms = biConj(biF.meses), E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais);
     return M.itens.filter(function (i) {
-      return (!A || A[i.ym.slice(0, 4)]) && (!Ms || Ms[i.ym.slice(5)]) && (!E || E[i.emp]) && (!G || G[i.grupo]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]);
+      return (!A || A[i.ym.slice(0, 4)]) && (!Ms || Ms[i.ym.slice(5)]) && (!E || E[i.emp]) && (!G || G[i.grupo]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]);
     });
   }
   /* Filtros ligados: as opções de cada filtro vêm só das vendas que passam pelos OUTROS filtros
      (ex.: grupo Representantes marcado → em Vendedores só aparecem os representantes). */
-  var BI_DIMS = ['anos', 'meses', 'emp', 'grupos', 'vends', 'cats'];
+  var BI_DIMS = ['anos', 'meses', 'emp', 'grupos', 'vends', 'cats', 'cids', 'bais'];
   var biUlt = null; /* último filtro aplicado: ele manda quando os outros precisam ser ajustados */
-  function biValDim(i) { return [i.ym.slice(0, 4), i.ym.slice(5), i.emp, i.grupo || '', CALC.pessoaDe(i.vend), biCat(i)]; }
+  function biValDim(i) { return [i.ym.slice(0, 4), i.ym.slice(5), i.emp, i.grupo || '', CALC.pessoaDe(i.vend), biCat(i), biCid(i), biBai(i)]; }
   function biOpcoesBrutas(M) {
     var chave = JSON.stringify(BI_DIMS.map(function (d) { return biF[d]; }));
     if (M._biOpK === chave) return M._biOp;
     var sel = BI_DIMS.map(function (d) { return biConj(biF[d]); }), tem = BI_DIMS.map(function () { return {}; });
     M.itens.forEach(function (i) {
       var v = biValDim(i), falha = -1, n = 0;
-      for (var k = 0; k < 6; k++) if (sel[k] && !sel[k][v[k]]) { n++; falha = k; if (n > 1) return; }
-      if (n === 0) { for (var k2 = 0; k2 < 6; k2++) tem[k2][v[k2]] = 1; } else tem[falha][v[falha]] = 1;
+      for (var k = 0; k < 8; k++) if (sel[k] && !sel[k][v[k]]) { n++; falha = k; if (n > 1) return; }
+      if (n === 0) { for (var k2 = 0; k2 < 8; k2++) tem[k2][v[k2]] = 1; } else tem[falha][v[falha]] = 1;
     });
     var ord = function (o) { return Object.keys(o).filter(function (x) { return x; }).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }); };
     M._biOpK = chave;
@@ -4578,9 +4634,13 @@ var CALC = (function () {
       imp: [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']],
       grupos: ord(tem[3]).reverse().map(function (g) { return [g, g]; }),
       vends: ord(tem[4]).map(function (v) { return [v, v]; }),
-      cats: CALC.CATS.filter(function (c) { return tem[5][c]; }).map(function (c) { return [c, c]; })
+      cats: CALC.CATS.filter(function (c) { return tem[5][c]; }).map(function (c) { return [c, c]; }),
+      cids: biOrdLocal(Object.keys(tem[6])).map(function (c) { return [c, c]; }),
+      bais: biOrdLocal(Object.keys(tem[7])).map(function (b) { return [b, b]; })
     });
   }
+  /* cidades/bairros em ordem alfabética; "Consumidor final" e "Sem cadastro" no fim */
+  function biOrdLocal(a) { var fim = function (x) { return x === BI_CF || x === BI_SC ? 1 : 0; }; return a.filter(Boolean).sort(function (x, y) { return fim(x) - fim(y) || x.localeCompare(y, 'pt-BR'); }); }
   function biOpcoes(M) {
     /* tira dos outros filtros o que deixou de existir (ex.: vendedor da casa marcado e depois grupo Representantes) */
     for (var volta = 0; volta < 4; volta++) {
@@ -4804,7 +4864,7 @@ var CALC = (function () {
     api('historico', { gz: typeof DecompressionStream !== 'undefined' })
       .then(function (j) { return j.dadosGz ? descompactar(j.dadosGz).then(function (t) { return JSON.parse(t); }) : j.dados; })
       .then(function (d) {
-        if (d && d.itens && d.itens.length) { biHist.base = BASE.expandir(d); biHist.ate = d.ate; biHist.st = 'ok'; }
+        if (d && d.itens && d.itens.length) { biHist.base = BASE.expandir(d); biHist.ate = d.ate; biHist.end = d.enderecos || null; biHist.st = 'ok'; }
         else biHist.st = 'vazio';
       })
       .catch(function () { biHist.st = 'erro'; })
@@ -4847,14 +4907,15 @@ var CALC = (function () {
     var h = cabecalho('Análises BI', 'Visão ampla, com vários anos, meses, empresas e vendedores ao mesmo tempo.') +
       '<div class="bi-filtros">' + biSel('anos', 'Ano', op.anos, biF.anos) + biSel('meses', 'Mês', op.meses, biF.meses) + biSel('emp', 'Empresa', op.emp, biF.emp) + biSel('imp', 'Imposto', op.imp, biF.imp, true) +
       biSel('grupos', 'Grupos', op.grupos, biF.grupos) + biSel('vends', 'Vendedores', op.vends, biF.vends) + biSel('cats', 'Produtos', op.cats, biF.cats) +
-      '<button type="button" class="bi-limpa" id="biLimpa">↺ Limpar filtros</button></div>' +
+      (biTemEnd() ? biSel('cids', 'Cidade', op.cids, biF.cids) + biSel('bais', 'Bairro', op.bais, biF.bais) : '') +
+      '<button type="button" class="bi-limpa" id="biLimpa" title="Limpar todos os filtros">↺ Limpar</button></div>' +
       (biHist.st === 'erro' ? '<div class="bi-aviso">Não consegui buscar os anos antigos agora; mostrando só os anos do painel de Vendas. <button type="button" id="biHistDeNovo">Tentar de novo</button></div>' : '') +
       '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' + filtroCli + '<div id="biTopo"></div><div id="biCorpo"></div>';
     el.innerHTML = h;
     biLigarSel(el);
     var bt = $('#biHistDeNovo'); if (bt) bt.onclick = function () { biHist.st = null; desenhar(); };
     var bcl = $('#biCliLimpa'); if (bcl) bcl.onclick = function () { biF.cliF = []; biF.cliR = []; desenhar(); };
-    $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cliF: [], cliR: [], busca: {} }; desenhar(); };
+    $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cids: [], bais: [], cliF: [], cliR: [], busca: {} }; desenhar(); };
     el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; desenhar(); }; });
     var corpo = $('#biCorpo');
     if (!it.length) { corpo.innerHTML = vazio('Nenhuma venda com esses filtros.'); return; }
@@ -5069,10 +5130,39 @@ var CALC = (function () {
     biLigarAbrir(el);
     biRanking('biV', L);
   }
-  function biLocal(el) {
-    var nome = biAba === 'cidade' ? 'Cidade' : 'Bairro';
-    el.innerHTML = '<div class="grade">' + biCard('c12', 'Vendas por ' + nome.toLowerCase(), '',
-      '<div class="bi-aguarda"><b>Aguardando o relatório de clientes do Questor.</b><p>Os relatórios que o robô lê hoje não trazem a cidade nem o bairro do cliente. Quando você enviar o cadastro de clientes do Questor (código, cidade e bairro), esta aba passa a mostrar o faturamento, os clientes e o ticket por ' + nome.toLowerCase() + ', mês a mês, com os mesmos filtros.</p></div>') + '</div>';
+  function biLocal(el, it, pers) {
+    var cidade = biAba === 'cidade', nome = cidade ? 'Cidade' : 'Bairro', plural = cidade ? 'Cidades' : 'Bairros';
+    if (!biTemEnd()) {
+      el.innerHTML = '<div class="grade">' + biCard('c12', 'Vendas por ' + nome.toLowerCase(), '', '<div class="bi-aguarda"><b>Aguardando o cadastro de clientes do Questor.</b><p>Coloque o "Relatório de Entidades Cadastradas" na pasta do Drive: o robô lê o CEP, o bairro e a cidade de cada cliente e esta aba passa a mostrar as vendas por ' + nome.toLowerCase() + '.</p></div>') + '</div>';
+      return;
+    }
+    var campo = biCampo(), kL = cidade ? biCid : biBai;
+    var nL = { k: kL, ord: 'valor' }, nB = { k: biBai, nome: function (i) { return biBai(i).split(' · ')[0]; } };
+    var nCli = { k: function (i) { return i.cliK; }, nome: function (i) { return i.loja; } };
+    var L = biAgrupar(it, kL).sort(function (a, b) { return b[campo] - a[campo]; });
+    var semCad = it.filter(function (i) { return kL(i) === BI_SC; }).reduce(function (s, i) { return s + i[campo]; }, 0), tot = it.reduce(function (s, i) { return s + i[campo]; }, 0) || 1;
+    var ex = [{ h: 'Clientes', v: function (l) { return N(l.nClis); } }, { h: 'Notas', v: function (l) { return N(l.nNotas); } }, { h: 'Ticket médio', v: function (l) { return R(l.nNotas ? l[campo] / l.nNotas : 0); } }, { h: 'Unidades', v: function (l) { return N(l.qt); } }];
+    var exQ = [ex[0], ex[1]], qNota = 'Unidades vendidas em cada mês (taxas e embalagens não entram).';
+    var obs = ' Endereço pelo cadastro de clientes do Questor; "Consumidor final" = vendas sem cliente identificado' + (semCad ? '; "Sem cadastro" = clientes que ainda não estão no relatório de cadastro (' + (semCad / tot < 0.001 ? 'menos de 0,1%' : P(semCad / tot * 100, 1)) + ' do faturamento)' : '') + '.';
+    var sing = nome.toLowerCase(), art = cidade ? 'numa cidade' : 'num bairro';
+    var tabs = cidade ? [
+      ['Cidades mês a mês: Bairro - Valores', biNotaImp().trim() + ' Clique ' + art + ' para abrir por bairro.', [nL, nB], false],
+      ['Cidades mês a mês: Empresa - Valores', biNotaImp().trim() + ' Clique ' + art + ' para abrir por empresa, e na empresa para abrir por categoria.', [nL, BI_NV.emp, BI_NV.cat], false],
+      ['Cidades mês a mês: Empresa - Quantidades', qNota + ' Clique ' + art + ' para abrir por empresa, e na empresa para abrir por categoria.', [nL, BI_NV.emp, BI_NV.cat], true],
+      ['Cidades mês a mês: Vendedor - Valores', biNotaImp().trim() + ' Clique ' + art + ' para abrir por vendedor.', [nL, BI_NV.vend], false]
+    ] : [
+      ['Bairros mês a mês: Cliente - Valores', biNotaImp().trim() + ' Clique ' + art + ' para ver os clientes dele.', [nL, nCli], false],
+      ['Bairros mês a mês: Empresa - Valores', biNotaImp().trim() + ' Clique ' + art + ' para abrir por empresa, e na empresa para abrir por categoria.', [nL, BI_NV.emp, BI_NV.cat], false],
+      ['Bairros mês a mês: Empresa - Quantidades', qNota + ' Clique ' + art + ' para abrir por empresa, e na empresa para abrir por categoria.', [nL, BI_NV.emp, BI_NV.cat], true],
+      ['Bairros mês a mês: Vendedor - Valores', biNotaImp().trim() + ' Clique ' + art + ' para abrir por vendedor.', [nL, BI_NV.vend], false]
+    ];
+    el.innerHTML = '<div class="grade">' +
+      biCard('c12', 'Faturamento por ' + sing, (L.length > 20 ? (cidade ? 'As 20 maiores' : 'Os 20 maiores') + ' no período filtrado.' : 'Total do período filtrado.') + obs, '<div class="graf" style="height:' + biAltura(L.length) + 'px"><canvas id="biLoc"></canvas></div>') +
+      tabs.map(function (t, k) {
+        return biCard('c12', t[0], t[1], biBusca('loc' + biAba + k, 'Buscar ' + sing + '…') + biMatriz(biArv(it, t[2], t[3]), pers, t[3] ? { titulo: nome, qtd: true, extra: exQ } : { titulo: nome, extra: ex }));
+      }).join('') + '</div>';
+    biLigarAbrir(el);
+    biRanking('biLoc', L, 20, cidade ? '#2F4B7C' : '#3F7D52');
   }
   function biDist(el, it, pers, M) {
     var campo = biCampo(), di = it.filter(function (i) { return CALC.ehDistribuidor(M, i); });
