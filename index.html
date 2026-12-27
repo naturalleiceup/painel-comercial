@@ -4468,7 +4468,7 @@ var CALC = (function () {
     M.itens.forEach(function (i) { anos[i.ym.slice(0, 4)] = 1; if (i.grupo) grupos[i.grupo] = 1; vends[CALC.pessoaDe(i.vend)] = 1; });
     var ord = function (o) { return Object.keys(o).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }); };
     return (M._biOp = {
-      anos: Object.keys(anos).sort().map(function (a) { return [a, a]; }),
+      anos: Object.keys(anos).sort().reverse().map(function (a) { return [a, a]; }),
       meses: MESES_AB.map(function (m, k) { return [('0' + (k + 1)).slice(-2), m.charAt(0).toUpperCase() + m.slice(1)]; }),
       emp: [['JMJ', 'Naturalle'], ['JSM', 'Selecto']],
       imp: [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']],
