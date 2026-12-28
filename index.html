@@ -5389,7 +5389,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   }
   /* ---------- Situação dos clientes num mês escolhido (mesmas listas da Carteira de clientes em Vendas) ----------
      Usa todos os filtros das Análises BI menos Ano e Mês, porque compara com os meses anteriores ao mês escolhido. */
-  var biSit = { ym: null, lista: 'ncm', lbusca: '', ord: {}, semVend: true, finMeses: 12, finMinC: 0, finMinT: 0 }; /* sem a coluna Vendedor (pedido do Valmir) */
+  var biSit = { ym: null, lista: 'fin', lbusca: '', ord: {}, semVend: true, finMeses: 12, finMinC: 0, finMinT: 0 }; /* sem a coluna Vendedor (pedido do Valmir) */
   function biItensSemPeriodo(M) {
     var chave = JSON.stringify(BI_DIMS.slice(2).map(function (d) { return biF[d]; }));
     if (M._biSpK === chave) return M._biSp;
@@ -5427,9 +5427,9 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var c = CALC.carteira2(Mf, biSit.ym, { emp: 'todas', grupo: 'todos', vend: 'todos', campo: biCampo() });
     var ma3 = CALC.curtoMes(c.ant).slice(0, 3), mm3 = CALC.curtoMes(c.ym).slice(0, 3);
     /* só 3 das 6 listas da Carteira (pedido do Valmir em 28/12) */
-    var abas = [['ncm', 'Não compraram no mês'], ['cm', 'Comprando menos'], ['iv', 'Passaram do intervalo de compra'], ['fin', 'Clientes finalizados']];
+    var abas = [['fin', 'Clientes finalizados'], ['ncm', 'Não compraram no mês'], ['cm', 'Comprando menos'], ['iv', 'Passaram do intervalo de compra']];
     biClientesFinalizados(c, Mf.itens);
-    if (!abas.some(function (t) { return t[0] === biSit.lista; })) biSit.lista = 'ncm';
+    if (!abas.some(function (t) { return t[0] === biSit.lista; })) biSit.lista = 'fin';
     var sel = '<label class="bi-sit-mes"><span>Mês de referência</span><select id="biSitMes">' + mesesF.map(function (m) { return '<option value="' + m + '"' + (m === biSit.ym ? ' selected' : '') + '>' + CALC.nomeMes(m) + '</option>'; }).join('') + '</select></label>';
     var html = '<section class="card c12 bi-sit"><div class="card-cab"><div><h2>Situação dos clientes</h2><p class="desc">Mesmas listas da Carteira de clientes (Vendas), para qualquer mês e com os filtros acima (empresa, grupo, vendedor, produto, cidade e bairro). Compara o mês escolhido com o mês anterior.</p></div>' + sel + '</div>' +
       '<div class="cart-subtabs">' + abas.map(function (t) { return '<button data-sitl="' + t[0] + '" class="' + (biSit.lista === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
