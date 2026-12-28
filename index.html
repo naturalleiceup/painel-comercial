@@ -995,6 +995,12 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 .bi-sit .cart-ltools { align-items: center; column-gap: 18px; }
 .bi-sit .cart-ltools .busca { max-width: 340px; flex: 0 1 340px; }
 .bi-sit .cart-ltools .desc { flex-basis: 100%; }
+.bi-sit-n { margin-left: auto; padding: 7px 14px; border-radius: 999px; background: #F6E6D4; color: #6A3B12; font: 800 14px var(--font-dados); white-space: nowrap; }
+.bi-sit .cart-ltools { column-gap: 14px; }
+.bi-sit .cart-ltools .busca { max-width: 280px; flex: 0 1 280px; }
+.bi-sit-fin input { width: 84px; }
+.bi-sit .cart-ltools .busca { max-width: 240px; flex: 0 1 240px; }
+.bi-sit-fin input { width: 78px; }
 
 </style>
 </head>
@@ -3397,7 +3403,9 @@ function listaCarteira(root, c, st, mm3, ma3) {
       nv: 'Compraram em ' + mm3 + ' e não compraram em nenhum dia de ' + ma3 + ' (01 a ' + ('0' + c.diasAnt).slice(-2) + '/' + ma3 + ').',
       pn: 'Primeira compra na empresa: clientes cuja primeira compra registrada na base (desde ' + CALC.curtoMes(c.iniBase) + ', Naturalle ou Selecto) caiu neste mês. Mesmos clientes do 3º Ranking — Novos clientes. Consumidor final não entra.',
       iv: 'Já passaram do tempo que costumam levar entre uma compra e outra (mediana de ' + ma3 + ' e ' + mm3 + '; compras em dias seguidos contam como um pedido; precisa de 3 ciclos de compra ou mais). Contado até ' + c.corte + '/' + mm3 + '.' }[tipo];
-    root.querySelector('[data-ldesc]').textContent = rows.length + (rows.length === 1 ? ' cliente · ' : ' clientes · ') + desc;
+    var nEl = root.querySelector('[data-lcount]'), nTxt = rows.length.toLocaleString('pt-BR') + (rows.length === 1 ? ' cliente' : ' clientes');
+    if (nEl) nEl.textContent = nTxt; /* contador no canto da linha de filtros (Análises BI) */
+    root.querySelector('[data-ldesc]').textContent = (nEl ? '' : nTxt + ' · ') + desc;
     var dRs = function (x) { return x ? R(x) : '—'; }, ud = function (x) { return x < 0 ? 'rank-down' : x > 0 ? 'rank-up' : ''; };
     var diaMes = function (d, ym) { return d ? ('0' + d).slice(-2) + '/' + ym.slice(5) : '—'; };
     var diasNc = function (x) { var dt = new Date(+c.ant.slice(0, 4), +c.ant.slice(5) - 1, x.ultAntMes || 1), hj = new Date(+c.ym.slice(0, 4), +c.ym.slice(5) - 1, c.corte); return Math.round((hj - dt) / 864e5); };
@@ -5428,7 +5436,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
       '<div class="cart-ltools"><input class="busca" id="biSitBusca" placeholder="Buscar cliente…" value="' + esc(biSit.lbusca) + '">' +
       '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Sem comprar há mais de <select id="biSitFin">' + [6, 12, 18, 24, 36].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select></label>' +
       '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Quant. mínima de compras <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinC" placeholder="0" value="' + (biSit.finMinC || '') + '"></label>' +
-      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Ticket médio mínimo R$ <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinT" placeholder="0" value="' + (biSit.finMinT || '') + '"></label>' + '<span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
+      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Ticket médio mínimo R$ <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinT" placeholder="0" value="' + (biSit.finMinT || '') + '"></label>' + '<span class="bi-sit-n" data-lcount></span><span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
     return { html: html, ligar: function () {
       var raiz = el.querySelector('.bi-sit'); if (!raiz) return;
       var rend = function () { listaCarteira(raiz, c, biSit, mm3, ma3); };
