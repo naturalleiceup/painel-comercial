@@ -5171,6 +5171,12 @@ var CALC = (function () {
       o.plugins = o.plugins || {}; o.plugins.tooltip = Object.assign({}, o.plugins.tooltip, { mode: 'nearest', intersect: true });
       (cfg.data.datasets || []).forEach(function (d) { d.pointHitRadius = 5; d.pointHoverRadius = (d.pointRadius || 3) + 2; });
     }
+    /* barras deitadas (rankings): o balão só aparece com o cursor em cima de uma barra */
+    if (cfg.type === 'bar' && o.indexAxis === 'y') {
+      o.interaction = { mode: 'nearest', intersect: true, axis: 'y' };
+      o.hover = { mode: 'nearest', intersect: true };
+      o.plugins = o.plugins || {}; o.plugins.tooltip = Object.assign({}, o.plugins.tooltip, { mode: 'nearest', intersect: true });
+    }
     novoGrafico(id, cfg);
   }
   function biRanking(id, linhas, n, cor) {
