@@ -3397,8 +3397,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var diasNc = function (x) { var dt = new Date(+c.ant.slice(0, 4), +c.ant.slice(5) - 1, x.ultAntMes || 1), hj = new Date(+c.ym.slice(0, 4), +c.ym.slice(5) - 1, c.corte); return Math.round((hj - dt) / 864e5); };
     var base = st.semVend ? [{ f: 'nome', h: 'Cliente' }] : [{ f: 'vend', h: 'Vendedor' }, { f: 'nome', h: 'Cliente' }];
     var dataBr = function (n) { n = String(n); return n.slice(6, 8) + '/' + n.slice(4, 6) + '/' + n.slice(0, 4); };
-    var cols = tipo === 'fin' ? [{ f: 'nome', h: 'Cliente' }, { f: 'priN', h: 'Período de compra', num: 1, esq: 1, fmt: function (v, r) { return r.periodo; } }, { f: 'ultN', h: 'Última compra', num: 1, fmt: dataBr },
-        { f: 'dias', h: 'Dias sem comprar', num: 1 }, { f: 'ped', h: 'Compras', num: 1 }, { f: 'vN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'vS', h: 'Selecto', num: 1, fmt: dRs }, { f: 'tot', h: 'Total', num: 1, fmt: R }]
+    var cols = tipo === 'fin' ? [{ f: 'nome', h: 'Cliente' }, { f: 'priN', h: 'Período de compra', num: 1, esq: 1, fmt: function (v, r) { return '<span style="white-space:nowrap">' + esc(r.periodo) + '</span>'; } }, { f: 'ultN', h: 'Última compra', num: 1, fmt: dataBr },
+        { f: 'dias', h: 'Dias sem comprar', num: 1 }, { f: 'ped', h: 'Compras', num: 1 }, { f: 'vN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'vS', h: 'Selecto', num: 1, fmt: dRs }, { f: 'tot', h: 'Total', num: 1, fmt: R }, { f: 'tmN', h: 'Ticket médio Naturalle', num: 1, fmt: dRs }, { f: 'tmS', h: 'Ticket médio Selecto', num: 1, fmt: dRs }]
       : tipo === 'iv' ? base.concat([{ f: 'intervalo', h: 'Compra a cada', num: 1, fmt: function (v) { return Math.round(v) + (Math.round(v) === 1 ? ' dia' : ' dias'); } }, { f: 'diasSem', h: 'Dias sem comprar', num: 1 }, { f: 'atraso', h: 'Atraso', num: 1, fmt: function (v) { return '+' + Math.round(v) + (Math.round(v) === 1 ? ' dia' : ' dias'); }, cls: function (v) { return v >= 7 ? 'rank-down' : ''; } }, { f: 'ult', h: 'Última compra', num: 1, fmt: function (v, r) { return r.ultTxt; } }, { f: 'nCompras', h: 'Compras (2 meses)', num: 1 }, { f: 'ticket', h: 'Valor por compra', num: 1, fmt: R }])
       : tipo === 'nc' ? base.concat([{ f: 'ultAntMes', h: 'Última compra', num: 1, fmt: function (v) { return diaMes(v, c.ant); } }, { f: 'dias', h: 'Dias sem comprar', num: 1, cls: function (v) { return v >= 30 ? 'rank-down' : ''; } }, { f: 'pedAnt', h: 'Pedidos ' + ma3, num: 1 }, { f: 'ant', h: 'Período ' + ma3, num: 1, fmt: R }, { f: 'antN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'antS', h: 'Selecto', num: 1, fmt: dRs }])
       : tipo === 'ncm' ? base.concat([{ f: 'ult', h: 'Última compra', num: 1, fmt: function (v, r) { return r.ultTxt; } }, { f: 'dias', h: 'Dias sem comprar', num: 1, cls: function (v) { return v >= 30 ? 'rank-down' : ''; } }, { f: 'ped', h: 'Pedidos (3 meses)', num: 1 }, { f: 'meses', h: 'Meses com compra', num: 1 }, { f: 'tot', h: 'Total 3 meses', num: 1, fmt: R }, { f: 'nat', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'sel', h: 'Selecto', num: 1, fmt: dRs }])
@@ -5394,14 +5394,17 @@ function listaCarteira(root, c, st, mm3, ma3) {
       if (!ini || i.ym < ini) ini = i.ym;
       var x = C[i.cliK] || (C[i.cliK] = { nome: i.loja, pri: i.data, ult: i.data, notas: {}, vN: 0, vS: 0 });
       if (i.data < x.pri) x.pri = i.data; if (i.data > x.ult) { x.ult = i.data; x.nome = i.loja; }
-      x.notas[i.emp + i.doc + i.data] = 1; if (i.emp === 'JMJ') x.vN += i[campo]; else x.vS += i[campo];
+      x.notas[i.emp + i.doc + i.data] = i.emp; if (i.emp === 'JMJ') x.vN += i[campo]; else x.vS += i[campo];
     });
     var mesAno = function (d) { return MESES_AB[+d.slice(5, 7) - 1] + '/' + d.slice(0, 4); }, dia = function (d) { return Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); };
     c.fin = Object.keys(C).map(function (k) { return C[k]; }).filter(function (x) { return x.ult < lim; }).map(function (x) {
-      return { nome: x.nome, periodo: mesAno(x.pri) + ' a ' + mesAno(x.ult), priN: +x.pri.replace(/-/g, ''), ultN: +x.ult.replace(/-/g, ''), dias: Math.round((dia(ref) - dia(x.ult)) / 864e5), ped: Object.keys(x.notas).length, vN: x.vN, vS: x.vS, tot: x.vN + x.vS };
+      /* ticket médio de cada empresa = valor da empresa ÷ número de compras (notas) naquela empresa */
+      var ks = Object.keys(x.notas), nN = ks.filter(function (k) { return x.notas[k] === 'JMJ'; }).length, nS = ks.length - nN;
+      return { nome: x.nome, periodo: mesAno(x.pri) + ' a ' + mesAno(x.ult), priN: +x.pri.replace(/-/g, ''), ultN: +x.ult.replace(/-/g, ''), dias: Math.round((dia(ref) - dia(x.ult)) / 864e5), ped: ks.length, vN: x.vN, vS: x.vS, tot: x.vN + x.vS,
+        tmN: nN ? x.vN / nN : null, tmS: nS ? x.vS / nS : null };
     });
     var br = function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4); };
-    c.finDesc = 'Compraram antes e não compram há mais de ' + n + ' meses: última compra antes de ' + br(lim) + ' (contado até ' + br(ref) + '). Compras e valores somam todo o histórico' + (ini ? ' desde ' + mesAno(ini + '-01') : '') + '.' + biNotaImp() + ' Consumidor final não entra.';
+    c.finDesc = 'Compraram antes e não compram há mais de ' + n + ' meses: última compra antes de ' + br(lim) + ' (contado até ' + br(ref) + '). Compras e valores somam todo o histórico' + (ini ? ' desde ' + mesAno(ini + '-01') : '') + '.' + biNotaImp() + ' Ticket médio = valor da empresa ÷ número de compras naquela empresa. Consumidor final não entra.';
   }
   function biSituacao(el, it, M) {
     var mesesF = biPeriodos(it).reverse(); if (!mesesF.length) return '';
