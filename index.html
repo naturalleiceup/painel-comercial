@@ -990,6 +990,11 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 .bi-sit-fin { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
 .bi-sit-fin[hidden] { display: none; }
 .bi-sit-fin select { font: 700 13.5px var(--font-dados); color: var(--text-primary); padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.bi-sit-fin input { width: 96px; font: 700 13.5px var(--font-dados); color: var(--text-primary); padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.bi-sit .cart-ltools { flex-wrap: wrap; row-gap: 8px; }
+.bi-sit .cart-ltools { align-items: center; column-gap: 18px; }
+.bi-sit .cart-ltools .busca { max-width: 340px; flex: 0 1 340px; }
+.bi-sit .cart-ltools .desc { flex-basis: 100%; }
 
 </style>
 </head>
@@ -3384,6 +3389,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var tipo = st.lista, q = QUESTOR.semAcento(st.lbusca || '');
     var fonte = tipo === 'fin' ? c.fin : tipo === 'ncm' ? c.ncm : tipo === 'iv' ? c.iv : tipo === 'nv' ? c.lista.filter(function (x) { return x.atu > 0 && !(x.antMes > 0); }) /* novos: sem compra em nenhum dia do mês anterior */ : tipo === 'pn' ? c.lista.filter(function (x) { return x.atu > 0 && x.prim; }) /* primeira compra na empresa (nada desde jan do ano anterior) */ : c.lista.filter(function (x) { return x.st === tipo; });
     var rows = fonte.filter(function (x) { return !q || QUESTOR.semAcento(x.nome + ' ' + (x.vend || '')).indexOf(q) >= 0; });
+    if (tipo === 'fin') rows = rows.filter(function (x) { return (!st.finMinC || x.ped >= st.finMinC) && (!st.finMinT || (x.tmT || 0) >= st.finMinT * 100); }); /* mínimos digitados na aba Clientes finalizados (valores internos em centavos) */
     var m3n = c.m3.map(function (m) { return CALC.curtoMes(m).slice(0, 3); });
     var desc = { fin: c.finDesc, ncm: 'Compraram pelo menos uma vez em ' + m3n.join(', ') + ' e ainda não compraram em ' + mm3 + ' (dados até ' + c.corte + '/' + mm3 + '). "Dias sem comprar" conta da última compra até ' + c.corte + '/' + mm3 + '; vendedor = quem fez a última venda.',
       nc: 'Compraram de 01 a ' + c.corteAnt + '/' + ma3 + ' e ainda não compraram em ' + mm3 + '. "Dias sem comprar" conta da última compra (qualquer dia de ' + ma3 + ') até ' + c.corte + '/' + mm3 + '.',
@@ -5375,7 +5381,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   }
   /* ---------- Situação dos clientes num mês escolhido (mesmas listas da Carteira de clientes em Vendas) ----------
      Usa todos os filtros das Análises BI menos Ano e Mês, porque compara com os meses anteriores ao mês escolhido. */
-  var biSit = { ym: null, lista: 'ncm', lbusca: '', ord: {}, semVend: true, finMeses: 12 }; /* sem a coluna Vendedor (pedido do Valmir) */
+  var biSit = { ym: null, lista: 'ncm', lbusca: '', ord: {}, semVend: true, finMeses: 12, finMinC: 0, finMinT: 0 }; /* sem a coluna Vendedor (pedido do Valmir) */
   function biItensSemPeriodo(M) {
     var chave = JSON.stringify(BI_DIMS.slice(2).map(function (d) { return biF[d]; }));
     if (M._biSpK === chave) return M._biSp;
@@ -5420,11 +5426,15 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var html = '<section class="card c12 bi-sit"><div class="card-cab"><div><h2>Situação dos clientes</h2><p class="desc">Mesmas listas da Carteira de clientes (Vendas), para qualquer mês e com os filtros acima (empresa, grupo, vendedor, produto, cidade e bairro). Compara o mês escolhido com o mês anterior.</p></div>' + sel + '</div>' +
       '<div class="cart-subtabs">' + abas.map(function (t) { return '<button data-sitl="' + t[0] + '" class="' + (biSit.lista === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="cart-ltools"><input class="busca" id="biSitBusca" placeholder="Buscar cliente…" value="' + esc(biSit.lbusca) + '">' +
-      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Sem comprar há mais de <select id="biSitFin">' + [6, 12, 18, 24, 36].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select></label>' + '<span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
+      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Sem comprar há mais de <select id="biSitFin">' + [6, 12, 18, 24, 36].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select></label>' +
+      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Quant. mínima de compras <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinC" placeholder="0" value="' + (biSit.finMinC || '') + '"></label>' +
+      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Ticket médio mínimo R$ <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinT" placeholder="0" value="' + (biSit.finMinT || '') + '"></label>' + '<span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
     return { html: html, ligar: function () {
       var raiz = el.querySelector('.bi-sit'); if (!raiz) return;
       var rend = function () { listaCarteira(raiz, c, biSit, mm3, ma3); };
-      raiz.querySelectorAll('[data-sitl]').forEach(function (b) { b.onclick = function () { biSit.lista = b.dataset.sitl; raiz.querySelectorAll('[data-sitl]').forEach(function (x) { x.classList.toggle('on', x === b); }); raiz.querySelector('.bi-sit-fin').hidden = biSit.lista !== 'fin'; rend(); }; });
+      raiz.querySelectorAll('[data-sitl]').forEach(function (b) { b.onclick = function () { biSit.lista = b.dataset.sitl; raiz.querySelectorAll('[data-sitl]').forEach(function (x) { x.classList.toggle('on', x === b); }); raiz.querySelectorAll('.bi-sit-fin').forEach(function (x) { x.hidden = biSit.lista !== 'fin'; }); rend(); }; });
+      $('#biSitMinC').oninput = function (e) { biSit.finMinC = Math.max(0, +e.target.value || 0); rend(); };
+      $('#biSitMinT').oninput = function (e) { biSit.finMinT = Math.max(0, +String(e.target.value).replace(',', '.') || 0); rend(); };
       $('#biSitFin').onchange = function (e) { biSit.finMeses = +e.target.value; biClientesFinalizados(c, Mf.itens); rend(); };
       $('#biSitBusca').oninput = function (e) { biSit.lbusca = e.target.value; rend(); };
       $('#biSitMes').onchange = function (e) { biSit.ym = e.target.value; desenhar(); };
