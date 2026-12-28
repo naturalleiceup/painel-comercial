@@ -1003,6 +1003,13 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 .bi-sit-fin input { width: 78px; }
 .bi-quebra { flex-basis: 100%; height: 0; }
 .bi-quebra[hidden] { display: none; }
+/* Clientes finalizados: busca, período, mínimos e contador numa linha só */
+.bi-sit .cart-ltools { column-gap: 12px; }
+.bi-sit .cart-ltools .busca { max-width: 190px; flex: 0 1 190px; min-width: 140px; }
+.bi-sit-fin { gap: 6px; font-size: 12.5px; }
+.bi-sit-fin select { padding: 7px 6px; }
+.bi-sit-fin input { width: 70px; }
+.bi-sit-n { padding: 7px 12px; }
 
 </style>
 </head>
@@ -5437,11 +5444,10 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var html = '<section class="card c12 bi-sit"><div class="card-cab"><div><h2>Situação dos clientes</h2><p class="desc">Mesmas listas da Carteira de clientes (Vendas), para qualquer mês e com os filtros acima (empresa, grupo, vendedor, produto, cidade e bairro). Compara o mês escolhido com o mês anterior.</p></div>' + sel + '</div>' +
       '<div class="cart-subtabs">' + abas.map(function (t) { return '<button data-sitl="' + t[0] + '" class="' + (biSit.lista === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="cart-ltools"><input class="busca" id="biSitBusca" placeholder="Buscar cliente…" value="' + esc(biSit.lbusca) + '">' +
-      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Sem comprar há mais de <select id="biSitFin">' + [6, 12, 18, 24, 36].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select></label>' +
-      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Sem comprar há menos de <select id="biSitFinMax"><option value="0">sem limite</option>' + [12, 18, 24, 36, 48, 60, 72, 84].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMaxMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select></label>' +
-      '<span class="bi-sit-fin bi-quebra"' + (biSit.lista === 'fin' ? '' : ' hidden') + '></span>' +
-      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Quant. mínima de compras <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinC" placeholder="0" value="' + (biSit.finMinC || '') + '"></label>' +
-      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Ticket médio mínimo R$ <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinT" placeholder="0" value="' + (biSit.finMinT || '') + '"></label>' + '<span class="bi-sit-n" data-lcount></span><span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
+      /* todos os filtros numa linha só: período sem comprar (mais de / menos de) num rótulo único */
+      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Sem comprar há mais de <select id="biSitFin">' + [6, 12, 18, 24, 36].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select> e menos de <select id="biSitFinMax"><option value="0">sem limite</option>' + [12, 18, 24, 36, 48, 60, 72, 84].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMaxMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select></label>' +
+      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Quant. mín. compras <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinC" placeholder="0" value="' + (biSit.finMinC || '') + '"></label>' +
+      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Ticket médio mín. R$ <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinT" placeholder="0" value="' + (biSit.finMinT || '') + '"></label>' + '<span class="bi-sit-n" data-lcount></span><span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
     return { html: html, ligar: function () {
       var raiz = el.querySelector('.bi-sit'); if (!raiz) return;
       var rend = function () { listaCarteira(raiz, c, biSit, mm3, ma3); };
