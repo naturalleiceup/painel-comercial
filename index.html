@@ -1001,6 +1001,8 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 .bi-sit-fin input { width: 84px; }
 .bi-sit .cart-ltools .busca { max-width: 240px; flex: 0 1 240px; }
 .bi-sit-fin input { width: 78px; }
+.bi-quebra { flex-basis: 100%; height: 0; }
+.bi-quebra[hidden] { display: none; }
 
 </style>
 </head>
@@ -5389,7 +5391,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   }
   /* ---------- Situação dos clientes num mês escolhido (mesmas listas da Carteira de clientes em Vendas) ----------
      Usa todos os filtros das Análises BI menos Ano e Mês, porque compara com os meses anteriores ao mês escolhido. */
-  var biSit = { ym: null, lista: 'fin', lbusca: '', ord: {}, semVend: true, finMeses: 12, finMinC: 0, finMinT: 0 }; /* sem a coluna Vendedor (pedido do Valmir) */
+  var biSit = { ym: null, lista: 'fin', lbusca: '', ord: {}, semVend: true, finMeses: 12, finMaxMeses: 0, finMinC: 0, finMinT: 0 }; /* sem a coluna Vendedor (pedido do Valmir) */
   function biItensSemPeriodo(M) {
     var chave = JSON.stringify(BI_DIMS.slice(2).map(function (d) { return biF[d]; }));
     if (M._biSpK === chave) return M._biSp;
@@ -5401,7 +5403,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
      Valores e compras somam todo o histórico carregado (Naturalle = JMJ, Selecto = JSM). */
   function biClientesFinalizados(c, itens) {
     var n = biSit.finMeses, campo = biCampo(), ref = c.ym + '-' + ('0' + c.corte).slice(-2);
-    var d0 = new Date(+ref.slice(0, 4), +ref.slice(5, 7) - 1 - n, +ref.slice(8, 10)), lim = d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2) + '-' + ('0' + d0.getDate()).slice(-2);
+    var menos = function (m) { var d = new Date(+ref.slice(0, 4), +ref.slice(5, 7) - 1 - m, +ref.slice(8, 10)); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+    var lim = menos(n), nMax = biSit.finMaxMeses, limMax = nMax ? menos(nMax) : null; /* "há menos de": última compra depois desta data */
     var C = {}, ini = null;
     itens.forEach(function (i) {
       if (i.consumidor || i.data > ref) return;
@@ -5411,14 +5414,14 @@ function listaCarteira(root, c, st, mm3, ma3) {
       x.notas[i.emp + i.doc + i.data] = i.emp; if (i.emp === 'JMJ') x.vN += i[campo]; else x.vS += i[campo];
     });
     var mesAno = function (d) { return MESES_AB[+d.slice(5, 7) - 1] + '/' + d.slice(0, 4); }, dia = function (d) { return Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); };
-    c.fin = Object.keys(C).map(function (k) { return C[k]; }).filter(function (x) { return x.ult < lim; }).map(function (x) {
+    c.fin = Object.keys(C).map(function (k) { return C[k]; }).filter(function (x) { return x.ult < lim && (!limMax || x.ult >= limMax); }).map(function (x) {
       /* ticket médio de cada empresa = valor da empresa ÷ número de compras (notas) naquela empresa */
       var ks = Object.keys(x.notas), nN = ks.filter(function (k) { return x.notas[k] === 'JMJ'; }).length, nS = ks.length - nN;
       return { nome: x.nome, periodo: mesAno(x.pri) + ' a ' + mesAno(x.ult), priN: +x.pri.replace(/-/g, ''), ultN: +x.ult.replace(/-/g, ''), dias: Math.round((dia(ref) - dia(x.ult)) / 864e5), ped: ks.length, vN: x.vN, vS: x.vS, tot: x.vN + x.vS,
         tmN: nN ? x.vN / nN : null, tmS: nS ? x.vS / nS : null, tmT: ks.length ? (x.vN + x.vS) / ks.length : null };
     });
     var br = function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4); };
-    c.finDesc = 'Compraram antes e não compram há mais de ' + n + ' meses: última compra antes de ' + br(lim) + ' (contado até ' + br(ref) + '). Compras e valores somam todo o histórico' + (ini ? ' desde ' + mesAno(ini + '-01') : '') + '.' + biNotaImp() + ' Ticket médio de cada empresa = valor da empresa ÷ compras naquela empresa; ticket médio total = valor total ÷ todas as notas das duas empresas. Consumidor final não entra.';
+    c.finDesc = 'Compraram antes e não compram há mais de ' + n + ' meses' + (nMax ? ' e há menos de ' + nMax + ' meses: última compra entre ' + br(limMax) + ' e ' + br(lim) : ': última compra antes de ' + br(lim)) + ' (contado até ' + br(ref) + ')' + (nMax && nMax <= n ? ' — "há menos de" precisa ser maior que "há mais de"' : '') + '. Compras e valores somam todo o histórico' + (ini ? ' desde ' + mesAno(ini + '-01') : '') + '.' + biNotaImp() + ' Ticket médio de cada empresa = valor da empresa ÷ compras naquela empresa; ticket médio total = valor total ÷ todas as notas das duas empresas. Consumidor final não entra.';
   }
   function biSituacao(el, it, M) {
     var mesesF = biPeriodos(it).reverse(); if (!mesesF.length) return '';
@@ -5435,6 +5438,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
       '<div class="cart-subtabs">' + abas.map(function (t) { return '<button data-sitl="' + t[0] + '" class="' + (biSit.lista === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="cart-ltools"><input class="busca" id="biSitBusca" placeholder="Buscar cliente…" value="' + esc(biSit.lbusca) + '">' +
       '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Sem comprar há mais de <select id="biSitFin">' + [6, 12, 18, 24, 36].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select></label>' +
+      '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Sem comprar há menos de <select id="biSitFinMax"><option value="0">sem limite</option>' + [12, 18, 24, 36, 48, 60, 72, 84].map(function (n) { return '<option value="' + n + '"' + (n === biSit.finMaxMeses ? ' selected' : '') + '>' + n + ' meses</option>'; }).join('') + '</select></label>' +
+      '<span class="bi-sit-fin bi-quebra"' + (biSit.lista === 'fin' ? '' : ' hidden') + '></span>' +
       '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Quant. mínima de compras <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinC" placeholder="0" value="' + (biSit.finMinC || '') + '"></label>' +
       '<label class="bi-sit-fin"' + (biSit.lista === 'fin' ? '' : ' hidden') + '>Ticket médio mínimo R$ <input type="number" min="0" step="1" inputmode="numeric" id="biSitMinT" placeholder="0" value="' + (biSit.finMinT || '') + '"></label>' + '<span class="bi-sit-n" data-lcount></span><span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
     return { html: html, ligar: function () {
@@ -5444,6 +5449,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
       $('#biSitMinC').oninput = function (e) { biSit.finMinC = Math.max(0, +e.target.value || 0); rend(); };
       $('#biSitMinT').oninput = function (e) { biSit.finMinT = Math.max(0, +String(e.target.value).replace(',', '.') || 0); rend(); };
       $('#biSitFin').onchange = function (e) { biSit.finMeses = +e.target.value; biClientesFinalizados(c, Mf.itens); rend(); };
+      $('#biSitFinMax').onchange = function (e) { biSit.finMaxMeses = +e.target.value; biClientesFinalizados(c, Mf.itens); rend(); };
       $('#biSitBusca').oninput = function (e) { biSit.lbusca = e.target.value; rend(); };
       $('#biSitMes').onchange = function (e) { biSit.ym = e.target.value; desenhar(); };
       rend();
