@@ -5170,6 +5170,8 @@ var CALC = (function () {
       var t = o.scales[k].ticks = o.scales[k].ticks || {};
       t.font = Object.assign({ size: 13, weight: '600' }, t.font);
       if ((o.indexAxis === 'y' && k === 'y') || (o.indexAxis !== 'y' && k === 'x')) t.color = tinta;
+      /* nomes das barras deitadas (bairro, cidade, vendedor…): mesma letra do valor na ponta da barra */
+      if (o.indexAxis === 'y' && k === 'y') t.font = { size: 13, weight: '700', family: cssVar('--font-dados') || 'sans-serif' };
     });
     o.plugins = o.plugins || {}; o.plugins.tooltip = Object.assign({}, o.plugins.tooltip, { titleFont: { size: 13, weight: '700' }, bodyFont: { size: 13, weight: '600' } });
     cfg.plugins = (cfg.plugins || []).concat(cfg.type === 'line' ? [biRotulos, biMira] : [biRotulos]);
