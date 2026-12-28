@@ -972,6 +972,8 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 .bi-filtros:not(.bi-filtros-cli) { gap: 8px; }
 .bi-filtros:not(.bi-filtros-cli) .msel, .bi-filtros:not(.bi-filtros-cli) .msel-btn { min-width: 110px; }
 .bi-filtros:not(.bi-filtros-cli) .msel-btn { max-width: 170px; }
+/* Análises BI: cartões fora da tela não são desenhados até a pessoa rolar até eles (abas com tabelas grandes abrem mais rápido) */
+#biCorpo > .grade > section.card { content-visibility: auto; contain-intrinsic-size: auto 700px; }
 
 </style>
 </head>
@@ -994,8 +996,14 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 var QUESTOR = (function () {
   'use strict';
 
+  /* guarda os textos já convertidos (nomes de clientes e vendedores se repetem em milhares de linhas) */
+  var SA_ = {}, SA_n = 0;
   function semAcento(s) {
-    return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+    var k = s == null ? '' : String(s);
+    if (SA_.hasOwnProperty(k)) return SA_[k];
+    var r = k.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+    if (SA_n++ > 50000) { SA_ = {}; SA_n = 0; }
+    return (SA_[k] = r);
   }
 
   /* CSV com aspas; separador "," ou ";" (descobre sozinho) */
@@ -1080,13 +1088,23 @@ var QUESTOR = (function () {
     /* erros de digitação do cadastro */
     'BAIRRO DE FATIMA': 'FATIMA', 'DIONISO TORRES': 'DIONISIO TORRES', 'CIDADE FUNCIONARIOS': 'CIDADE DOS FUNCIONARIOS', 'CIDADES DOS FUNCIORARIOS': 'CIDADE DOS FUNCIONARIOS',
     'ITAPERY': 'ITAPERI', 'JOCKEY CLUBE': 'JOQUEI CLUBE', 'H JORGE': 'HENRIQUE JORGE', 'CANIDEZINHO': 'CANINDEZINHO',
-    'PLANALTO AIRTON SENNA': 'PLANALTO AYRTON SENNA', 'PLANALTO AYRTON SENA': 'PLANALTO AYRTON SENNA', 'JOSE WALTER': 'PREFEITO JOSE WALTER', 'PRAIA DO FUTURO 2': 'PRAIA DO FUTURO II',
+    'PLANALTO AIRTON SENNA': 'PLANALTO AYRTON SENNA', 'PLANALTO AYRTON SENA': 'PLANALTO AYRTON SENNA', 'JOSE WALTER': 'PREFEITO JOSE WALTER',
     'NAO INFORMADO': '', 'DESCONHECIDE': '', 'DESCONHECIDO': ''
   };
-  function bairroPadrao(b) {
+  /* juntados por cidade (pedido do Valmir em 28/12) */
+  var BAIRRO_CIDADE = {
+    'CRUZ': function (b) { return /\bPREA\b/.test(b) ? 'PREA' : b; },
+    'JIJOCA DE JERICOACOARA': function (b) { return /JERICOA|^CORREGO DO URUBU( II)?$/.test(b) ? 'JIJOCA DE JERICOACOARA' : b; },
+    'MARCO': function (b) { return /^TRIANGULO( DO MARCO)?$/.test(b) ? 'MARCO' : b; },
+    'MARACANAU': function (b) { return /^(DISTRITO )?INDUSTRIAL( I)?$/.test(b) ? 'MARACANAU' : b; },
+    'FORTALEZA': function (b) { return /^PRAIA DO FUTURO( I| II| 1| 2)?$/.test(b) ? 'PRAIA DO FUTURO' : b; }
+  };
+  function bairroPadrao(b, cidade) {
     b = semAcento(b).replace(/^BAIRRO\s*:\s*/, '').replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
     if (!/[A-Z]{2}/.test(b)) return ''; /* "A", "0 2"... = não informado */
-    return BAIRRO_IGUAL.hasOwnProperty(b) ? BAIRRO_IGUAL[b] : b;
+    if (BAIRRO_IGUAL.hasOwnProperty(b)) b = BAIRRO_IGUAL[b];
+    var f = cidade && BAIRRO_CIDADE[semAcento(cidade)];
+    return f && b ? f(b) : b;
   }
   function lerCadastro(rows) {
     var vistos = {}, out = [];
@@ -1096,7 +1114,7 @@ var QUESTOR = (function () {
       if (!cod || vistos[cod]) return;
       vistos[cod] = 1;
       var cep = so_digitos(cel('CEP:'));
-      out.push({ cod: cod, cep: cep ? ('00000000' + cep).slice(-8) : '', bairro: bairroPadrao(cel('BAIRRO:')), cidade: semAcento(cel('CIDADE:')), uf: semAcento(cel('UF:')) });
+      out.push({ cod: cod, cep: cep ? ('00000000' + cep).slice(-8) : '', bairro: bairroPadrao(cel('BAIRRO:'), cel('CIDADE:')), cidade: semAcento(cel('CIDADE:')), uf: semAcento(cel('UF:')) });
     });
     return out;
   }
@@ -2526,17 +2544,33 @@ var CALC = (function () {
     $('#usarArq').onclick = function () { estado.modo = 'arquivos'; telaArquivos(); };
   }
 
+  /* Abre na hora com os dados guardados neste aparelho (se houver) e pergunta ao servidor se mudaram:
+     se mudaram, baixa e redesenha; se não, nem baixa. */
   function carregarApi() {
-    raiz.innerHTML = '<div class="carregando">Carregando os dados…</div>';
-    Promise.all([api('eu'), api('dados', { gz: typeof DecompressionStream !== 'undefined' })])
-      .then(function (r) {
+    var gz = typeof DecompressionStream !== 'undefined', ck = 'dados:' + ((sessao.me && sessao.me.usuario) || ''), mostrou = false, tinha = !!estado.base;
+    if (!tinha) raiz.innerHTML = '<div class="carregando">Carregando os dados…</div>';
+    var usar = function (j) {
+      if (j.dadosGz) { if (j.ver) cacheGravar(ck, { ver: j.ver, gz: j.dadosGz }); return descompactar(j.dadosGz).then(function (t) { receber(JSON.parse(t)); if (mostrou) aviso('Dados atualizados.'); }); }
+      receber(j.dados);
+    };
+    cacheLer(ck).then(function (c) {
+      var serv = Promise.all([api('eu'), api('dados', { gz: gz, tenho: (c && c.ver) || '' })]);
+      serv.catch(function () { });
+      var local = !tinha && c && c.gz && gz ? descompactar(c.gz).then(function (t) { if (!estado.base) { receber(JSON.parse(t)); mostrou = true; } }).catch(function () { }) : Promise.resolve();
+      return local.then(function () { return serv; }).then(function (r) {
         var me = r[0].me, st = localStorage.getItem('painel_token') ? localStorage : sessionStorage;
         sessao.me = me; st.setItem('painel_eu', JSON.stringify(me));
         var j = r[1];
-        if (j.dadosGz) return descompactar(j.dadosGz).then(function (t) { receber(JSON.parse(t)); });
-        receber(j.dados);
-      })
-      .catch(function (e) { if (sessao.token) telaLogin(/sess/i.test(e.message) ? '' : e.message || 'Não consegui falar com o servidor. Confira a internet.'); });
+        if (!j.mesmo) return usar(j);
+        if (mostrou) return;
+        if (estado.base) { desenhar(); if (tinha) aviso('Os dados já estão atualizados.'); return; }
+        return api('dados', { gz: gz }).then(usar); /* o guardado sumiu: baixa de novo */
+      });
+    }).catch(function (e) {
+      if (!sessao.token) return;
+      if (estado.base) { if (!mostrou) desenhar(); aviso('Sem conexão com o servidor: mostrando os dados guardados neste aparelho.', true); return; }
+      telaLogin(/sess/i.test(e.message) ? '' : e.message || 'Não consegui falar com o servidor. Confira a internet.');
+    });
   }
 
   function descompactar(b64) {
@@ -3729,6 +3763,21 @@ var CALC = (function () {
     var t = document.createElement('div'); t.className = 'toast' + (erro ? ' erro' : ''); t.textContent = txt; document.body.appendChild(t);
     setTimeout(function () { t.classList.add('sai'); }, 2600); setTimeout(function () { t.remove(); }, 3200);
   }
+  /* ---------- dados guardados no aparelho (IndexedDB), só quando a pessoa marcou "lembrar": apagados ao sair ---------- */
+  function cacheUsar() { try { return !!localStorage.getItem('painel_token') && !!window.indexedDB; } catch (e) { return false; } }
+  function cacheDb() {
+    return new Promise(function (ok, falha) {
+      var r = indexedDB.open('painel-cache', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('d'); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { falha(r.error); };
+    });
+  }
+  function cacheLer(k) {
+    if (!cacheUsar()) return Promise.resolve(null);
+    return cacheDb().then(function (db) { return new Promise(function (ok) { var q = db.transaction('d').objectStore('d').get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }).catch(function () { return null; });
+  }
+  function cacheGravar(k, v) { if (!cacheUsar()) return; cacheDb().then(function (db) { db.transaction('d', 'readwrite').objectStore('d').put(v, k); }).catch(function () { }); }
+  function cacheLimpar() { try { if (window.indexedDB) cacheDb().then(function (db) { db.transaction('d', 'readwrite').objectStore('d').clear(); }).catch(function () { }); } catch (e) { } }
   function api(acao, extra) {
     var corpo = Object.assign({ acao: acao }, extra || {});
     if (acao !== 'entrar') corpo.token = sessao.token;
@@ -3761,6 +3810,7 @@ var CALC = (function () {
   function sairSessao(silencioso) {
     if (sessao.token && !silencioso) api('sair').catch(function () { });
     ['painel_token', 'painel_eu', 'painel_senha'].forEach(function (k) { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+    cacheLimpar();
     sessao.token = null; sessao.me = null; G = null; estado.M = null; estado.Mbase = null; estado.Mcat = {}; estado.base = null; biHistZerar();
     telaLogin(silencioso ? 'Sua sessão terminou. Entre de novo.' : '');
   }
@@ -4606,6 +4656,11 @@ var CALC = (function () {
   function biCat(i) { return i._cat || (i._cat = CALC.infoProd(i.prod).cat); }
   function biConj(a) { if (!a || !a.length) return null; var o = {}; a.forEach(function (x) { o[x] = 1; }); return o; }
   function biItens(M) {
+    var chave = JSON.stringify(BI_DIMS.map(function (d) { return biF[d]; })); /* mesma lista enquanto os filtros não mudam: as abas reaproveitam as somas */
+    if (M._biItK === chave) return M._biIt;
+    M._biItK = chave; return (M._biIt = biItensF(M));
+  }
+  function biItensF(M) {
     var A = biConj(biF.anos), Ms = biConj(biF.meses), E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais);
     return M.itens.filter(function (i) {
       return (!A || A[i.ym.slice(0, 4)]) && (!Ms || Ms[i.ym.slice(5)]) && (!E || E[i.emp]) && (!G || G[i.grupo]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]);
@@ -4698,15 +4753,18 @@ var CALC = (function () {
   }
 
   /* agregação genérica */
+  /* campos de cada item calculados uma vez só (nota, taxa/embalagem, data) */
+  function biPrep(i) { i._nk = i.emp + i.doc; i._out = !!CALC.infoProd(i.prod).outro; i._d = i.ym + '-' + ('0' + i.dia).slice(-2); }
   function biAgrupar(itens, chave, rotulo) {
     var G = {};
     itens.forEach(function (i) {
       var k = chave(i); if (k == null) return;
+      if (i._nk === undefined) biPrep(i);
       var g = G[k] || (G[k] = { k: k, nome: rotulo ? rotulo(i, k) : k, valor: 0, valorNF: 0, qt: 0, ym: {}, notas: {}, clis: {}, meses: {}, ult: '' });
-      g.valor += i.valor; g.valorNF += i.valorNF; if (!CALC.infoProd(i.prod).outro) g.qt += i.qtde;
-      var c = g.ym[i.ym] || (g.ym[i.ym] = { valor: 0, valorNF: 0, qt: 0, nd: {} }); c.valor += i.valor; c.valorNF += i.valorNF; if (!CALC.infoProd(i.prod).outro) c.qt += i.qtde; c.nd[i.emp + i.doc] = 1;
-      g.notas[i.emp + i.doc] = 1; if (!i.consumidor) g.clis[i.cliK] = 1; g.meses[i.ym] = 1;
-      var d = i.ym + '-' + ('0' + i.dia).slice(-2); if (d > g.ult) g.ult = d;
+      g.valor += i.valor; g.valorNF += i.valorNF; if (!i._out) g.qt += i.qtde;
+      var c = g.ym[i.ym] || (g.ym[i.ym] = { valor: 0, valorNF: 0, qt: 0, nd: {} }); c.valor += i.valor; c.valorNF += i.valorNF; if (!i._out) c.qt += i.qtde; c.nd[i._nk] = 1;
+      g.notas[i._nk] = 1; if (!i.consumidor) g.clis[i.cliK] = 1; g.meses[i.ym] = 1;
+      if (i._d > g.ult) g.ult = i._d;
     });
     return Object.keys(G).map(function (k) { var g = G[k]; g.nNotas = g.nt = Object.keys(g.notas).length; Object.keys(g.ym).forEach(function (p) { g.ym[p].nt = Object.keys(g.ym[p].nd).length; }); g.nClis = Object.keys(g.clis).length; g.nMeses = Object.keys(g.meses).length; return g; });
   }
@@ -4735,13 +4793,14 @@ var CALC = (function () {
         '<td class="r num">' + P(l[campo] / base * 100, 1) + '</td>' + extra.map(function (e) { return '<td class="r num">' + (forte ? (e.tot ? e.tot() : '') : e.v(l)) + '</td>'; }).join('') + '</tr>';
     };
     /* linhas em árvore: l.filhos (ou cfg.sub) abre ao clicar; até 3 níveis */
+    /* as linhas de baixo só são montadas quando a pessoa abre a de cima (BI_LAZY): a página fica leve mesmo com 8 anos */
     var rend = function (l, nivel, pai, chave) {
-      var subs = l.filhos || (nivel === 0 && cfg.sub ? cfg.sub(l) : null), tem = subs && subs.length;
+      var subs = l.filhos || (nivel === 0 && cfg.sub ? cfg.sub(l) : null), depois = l.filhosFn || null, tem = (subs && subs.length) || !!depois;
       var cls = [nivel ? 'bi-filho' : '', nivel > 1 ? 'bi-neto' : '', tem ? 'bi-pai' : ''].filter(Boolean).join(' ');
-      var attr = (cls ? ' class="' + cls + '"' : '') + (nivel ? ' data-de="' + pai + '" hidden' : '') + (tem ? ' data-abre="' + chave + '"' : '');
+      var attr = (cls ? ' class="' + cls + '"' : '') + (nivel ? ' data-de="' + pai + '"' : '') + (tem ? ' data-abre="' + chave + '"' : '');
       var nome = (tem ? '<span class="bi-seta" aria-hidden="true">▸</span>' : '') + (cfg.nomeHtml ? cfg.nomeHtml(l, nivel) : esc(l.nome));
-      return lin(l, false, attr, nivel ? '<span class="bi-recuo' + nivel + '">' + nome + '</span>' : nome) +
-        (tem ? subs.map(function (f, j) { return rend(f, nivel + 1, chave, chave + '_' + j); }).join('') : '');
+      if (tem) BI_LAZY[chave] = function () { return (subs || depois()).map(function (f, j) { return rend(f, nivel + 1, chave, chave + '_' + j); }).join(''); };
+      return lin(l, false, attr, nivel ? '<span class="bi-recuo' + nivel + '">' + nome + '</span>' : nome);
     };
     var corpo = linhas.map(function (l, k) { return rend(l, 0, null, idm + k); }).join('');
     return '<div class="bi-tab"><table class="bi-mat"><thead>' + th + '</thead><tbody>' + corpo +
@@ -4753,13 +4812,21 @@ var CALC = (function () {
     return function (val) { return function (l) { return (porCE[l.k] || []).filter(function (g) { return val(g) > 0; }).sort(function (a, b) { return a.k.localeCompare(b.k); }); }; };
   }
   /* agrupa em níveis: niveis = [{ k: chave, nome: rótulo, ord: 'nome' | 'valor' }]; cada grupo ganha .filhos */
+  /* o 1º nível de cada lista de itens é guardado (várias tabelas da mesma aba usam o mesmo); os níveis de baixo só são somados quando abrem */
+  var biArvW = new WeakMap();
   function biArv(it, niveis, qtd) {
-    var n = niveis[0], campo = qtd ? 'qt' : biCampo(), por = {};
-    it.forEach(function (i) { var k = n.k(i); (por[k] = por[k] || []).push(i); });
-    var L = biAgrupar(it, n.k, n.nome ? function (i) { return n.nome(i); } : null);
+    var n = niveis[0], campo = qtd ? 'qt' : biCampo();
+    var m = biArvW.get(it); if (!m) biArvW.set(it, m = new Map());
+    var c = m.get(n.k);
+    if (!c) {
+      var por = {};
+      it.forEach(function (i) { var k = n.k(i); (por[k] = por[k] || []).push(i); });
+      c = { L: biAgrupar(it, n.k, n.nome ? function (i) { return n.nome(i); } : null), por: por }; m.set(n.k, c);
+    }
+    var L = c.L.map(function (g) { return Object.assign({}, g); });
     if (qtd) L = L.filter(function (g) { return g.qt > 0; }); /* em quantidades, taxas e embalagens não entram */
     L.sort(n.ord === 'nome' ? function (a, b) { return String(a.k).localeCompare(String(b.k), 'pt-BR'); } : function (a, b) { return b[campo] - a[campo]; });
-    if (niveis.length > 1) L.forEach(function (g) { g.filhos = biArv(por[g.k], niveis.slice(1), qtd); });
+    if (niveis.length > 1) L.forEach(function (g) { var its = c.por[g.k], resto = niveis.slice(1); g.filhosFn = function () { return biArv(its, resto, qtd); }; });
     return L;
   }
   var BI_NV = {
@@ -4768,16 +4835,18 @@ var CALC = (function () {
     vend: { k: function (i) { return CALC.pessoaDe(i.vend); } },
     grupo: { k: function (i) { return i.grupo || 'Sem grupo'; } }
   };
+  var BI_LAZY = {};
   function biLigarAbrir(el) {
-    var fechar = function (chave) {
-      el.querySelectorAll('tr[data-de="' + chave + '"]').forEach(function (f) { f.hidden = true; if (f.dataset.abre) { f.classList.remove('aberto'); fechar(f.dataset.abre); } });
+    if (el._biAbre) return; el._biAbre = true; /* um só ouvinte por área: vale também para as linhas criadas depois */
+    var fechar = function (raiz, chave) {
+      raiz.querySelectorAll('tr[data-de="' + chave + '"]').forEach(function (f) { f.hidden = true; if (f.dataset.abre) { f.classList.remove('aberto'); fechar(raiz, f.dataset.abre); } });
     };
-    el.querySelectorAll('tr[data-abre]').forEach(function (tr) {
-      tr.onclick = function () {
-        var aberto = tr.classList.toggle('aberto');
-        if (aberto) el.querySelectorAll('tr[data-de="' + tr.dataset.abre + '"]').forEach(function (f) { f.hidden = false; });
-        else fechar(tr.dataset.abre);
-      };
+    el.addEventListener('click', function (e) {
+      var tr = e.target.closest && e.target.closest('tr[data-abre]'); if (!tr || !el.contains(tr)) return;
+      var ch = tr.dataset.abre, tb = tr.parentNode, aberto = tr.classList.toggle('aberto');
+      if (!aberto) { fechar(tb, ch); return; }
+      if (!tr.dataset.feito) { tr.dataset.feito = '1'; tr.insertAdjacentHTML('afterend', BI_LAZY[ch] ? BI_LAZY[ch]() : ''); }
+      else tb.querySelectorAll('tr[data-de="' + ch + '"]').forEach(function (f) { f.hidden = false; });
     });
   }
 
@@ -4861,14 +4930,25 @@ var CALC = (function () {
   function biCarregarHist() {
     if (biHist.st || !biComApi()) return;
     biHist.st = 'carregando';
-    api('historico', { gz: typeof DecompressionStream !== 'undefined' })
-      .then(function (j) { return j.dadosGz ? descompactar(j.dadosGz).then(function (t) { return JSON.parse(t); }) : j.dados; })
-      .then(function (d) {
-        if (d && d.itens && d.itens.length) { biHist.base = BASE.expandir(d); biHist.ate = d.ate; biHist.end = d.enderecos || null; biHist.st = 'ok'; }
-        else biHist.st = 'vazio';
-      })
-      .catch(function () { biHist.st = 'erro'; })
-      .then(function () { if (estado.sec === 'bi') desenhar(); });
+    var gz = typeof DecompressionStream !== 'undefined', ck = 'hist:' + ((sessao.me && sessao.me.usuario) || ''), usou = false;
+    var aplicar = function (d) {
+      if (d && d.itens && d.itens.length) { biHist.base = BASE.expandir(d); biHist.ate = d.ate; biHist.end = d.enderecos || null; biHist.de = null; biHist.st = 'ok'; }
+      else { biHist.base = null; biHist.st = 'vazio'; }
+      if (estado.sec === 'bi') desenhar();
+    };
+    var doServidor = function (j) {
+      if (j.dadosGz) { if (j.ver) cacheGravar(ck, { ver: j.ver, gz: j.dadosGz }); return descompactar(j.dadosGz).then(function (t) { aplicar(JSON.parse(t)); }); }
+      aplicar(j.dados);
+    };
+    /* os anos antigos quase nunca mudam: ficam guardados no aparelho e só são baixados de novo quando mudam */
+    cacheLer(ck).then(function (c) {
+      var serv = api('historico', { gz: gz, tenho: (c && c.ver) || '' }); serv.catch(function () { });
+      var local = c && c.gz && gz ? descompactar(c.gz).then(function (t) { aplicar(JSON.parse(t)); usou = true; }).catch(function () { }) : Promise.resolve();
+      return local.then(function () { return serv; }).then(function (j) {
+        if (!j.mesmo) return doServidor(j);
+        if (!usou) return api('historico', { gz: gz }).then(doServidor);
+      });
+    }).catch(function () { if (biHist.st !== 'ok') { biHist.st = 'erro'; if (estado.sec === 'bi') desenhar(); } });
   }
   /* modelo das Análises BI: o de Vendas + os anos antigos (o de Vendas continua sem eles) */
   function biModelo() {
@@ -4922,6 +5002,7 @@ var CALC = (function () {
     /* mesmos cartões de resumo da aba Geral, em todas as abas; em Distribuidores, só as vendas para distribuidores */
     if (biAba === 'dist') { var diK = it.filter(function (i) { return CALC.ehDistribuidor(M, i); }); $('#biTopo').innerHTML = diK.length ? biKpis(diK, { dist: true, total: it.reduce(function (s2, i) { return s2 + i[biCampo()]; }, 0) }) : ''; }
     else $('#biTopo').innerHTML = biKpis(it);
+    BI_LAZY = {};
     ({ geral: biGeral, grupo: biGrupo, vendedor: biVendedor, cidade: biLocal, bairro: biLocal, dist: biDist, clientes: biClientes, produtos: biProdutos })[biAba](corpo, it, pers, M);
     biOrdenaveis(corpo);
     corpo.querySelectorAll('[data-busca]').forEach(function (inp) {
@@ -4942,7 +5023,7 @@ var CALC = (function () {
   function biKpis(it, cfg) {
     cfg = cfg || {};
     var campo = biCampo(), notas = {}, clis = {}, qt = 0, v = 0, vNF = 0;
-    it.forEach(function (i) { v += i.valor; vNF += i.valorNF; notas[i.emp + i.doc] = 1; if (!i.consumidor) clis[i.cliK] = 1; if (!CALC.infoProd(i.prod).outro) qt += i.qtde; });
+    it.forEach(function (i) { if (i._nk === undefined) biPrep(i); v += i.valor; vNF += i.valorNF; notas[i._nk] = 1; if (!i.consumidor) clis[i.cliK] = 1; if (!i._out) qt += i.qtde; });
     var nN = Object.keys(notas).length, nC = Object.keys(clis).length, fat = campo === 'valor' ? v : vNF;
     var k = function (t, val, det) { return '<div class="kpi centro"><div class="rot">' + t + '</div><div class="val num">' + val + '</div>' + (det ? '<div class="det">' + det + '</div>' : '') + '</div>'; };
     var pct = cfg.dist && cfg.total ? ' · ' + P(fat / cfg.total * 100, 1) + ' do total' : '';
@@ -5187,7 +5268,7 @@ var CALC = (function () {
   }
   /* Clientes: analisar por nome fantasia (cada loja) ou por razão social (junta as lojas da mesma empresa) */
   var biCliModo = 'fant';
-  function biRazaoK(i) { return 'R:' + biS(i.cli).replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function biRazaoK(i) { return i._rz || (i._rz = 'R:' + biS(i.cli).replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()); }
   /* cliente escolhido com clique no nome (tabelas da aba Clientes) */
   var biCliSel = null;
   function biCliNome(t, l) {
