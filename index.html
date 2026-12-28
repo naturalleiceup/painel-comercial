@@ -3392,7 +3392,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var dRs = function (x) { return x ? R(x) : '—'; }, ud = function (x) { return x < 0 ? 'rank-down' : x > 0 ? 'rank-up' : ''; };
     var diaMes = function (d, ym) { return d ? ('0' + d).slice(-2) + '/' + ym.slice(5) : '—'; };
     var diasNc = function (x) { var dt = new Date(+c.ant.slice(0, 4), +c.ant.slice(5) - 1, x.ultAntMes || 1), hj = new Date(+c.ym.slice(0, 4), +c.ym.slice(5) - 1, c.corte); return Math.round((hj - dt) / 864e5); };
-    var base = [{ f: 'vend', h: 'Vendedor' }, { f: 'nome', h: 'Cliente' }];
+    var base = st.semVend ? [{ f: 'nome', h: 'Cliente' }] : [{ f: 'vend', h: 'Vendedor' }, { f: 'nome', h: 'Cliente' }];
     var cols = tipo === 'iv' ? base.concat([{ f: 'intervalo', h: 'Compra a cada', num: 1, fmt: function (v) { return Math.round(v) + (Math.round(v) === 1 ? ' dia' : ' dias'); } }, { f: 'diasSem', h: 'Dias sem comprar', num: 1 }, { f: 'atraso', h: 'Atraso', num: 1, fmt: function (v) { return '+' + Math.round(v) + (Math.round(v) === 1 ? ' dia' : ' dias'); }, cls: function (v) { return v >= 7 ? 'rank-down' : ''; } }, { f: 'ult', h: 'Última compra', num: 1, fmt: function (v, r) { return r.ultTxt; } }, { f: 'nCompras', h: 'Compras (2 meses)', num: 1 }, { f: 'ticket', h: 'Valor por compra', num: 1, fmt: R }])
       : tipo === 'nc' ? base.concat([{ f: 'ultAntMes', h: 'Última compra', num: 1, fmt: function (v) { return diaMes(v, c.ant); } }, { f: 'dias', h: 'Dias sem comprar', num: 1, cls: function (v) { return v >= 30 ? 'rank-down' : ''; } }, { f: 'pedAnt', h: 'Pedidos ' + ma3, num: 1 }, { f: 'ant', h: 'Período ' + ma3, num: 1, fmt: R }, { f: 'antN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'antS', h: 'Selecto', num: 1, fmt: dRs }])
       : tipo === 'ncm' ? base.concat([{ f: 'ult', h: 'Última compra', num: 1, fmt: function (v, r) { return r.ultTxt; } }, { f: 'dias', h: 'Dias sem comprar', num: 1, cls: function (v) { return v >= 30 ? 'rank-down' : ''; } }, { f: 'ped', h: 'Pedidos (3 meses)', num: 1 }, { f: 'meses', h: 'Meses com compra', num: 1 }, { f: 'tot', h: 'Total 3 meses', num: 1, fmt: R }, { f: 'nat', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'sel', h: 'Selecto', num: 1, fmt: dRs }])
@@ -5369,7 +5369,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   }
   /* ---------- Situação dos clientes num mês escolhido (mesmas listas da Carteira de clientes em Vendas) ----------
      Usa todos os filtros das Análises BI menos Ano e Mês, porque compara com os meses anteriores ao mês escolhido. */
-  var biSit = { ym: null, lista: 'nc', lbusca: '', ord: {} };
+  var biSit = { ym: null, lista: 'nc', lbusca: '', ord: {}, semVend: true }; /* sem a coluna Vendedor (pedido do Valmir) */
   function biItensSemPeriodo(M) {
     var chave = JSON.stringify(BI_DIMS.slice(2).map(function (d) { return biF[d]; }));
     if (M._biSpK === chave) return M._biSp;
@@ -5387,7 +5387,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var sel = '<label class="bi-sit-mes"><span>Mês de referência</span><select id="biSitMes">' + mesesF.map(function (m) { return '<option value="' + m + '"' + (m === biSit.ym ? ' selected' : '') + '>' + CALC.nomeMes(m) + '</option>'; }).join('') + '</select></label>';
     var html = '<section class="card c12 bi-sit"><div class="card-cab"><div><h2>Situação dos clientes</h2><p class="desc">Mesmas listas da Carteira de clientes (Vendas), para qualquer mês e com os filtros acima (empresa, grupo, vendedor, produto, cidade e bairro). Compara o mês escolhido com o mês anterior.</p></div>' + sel + '</div>' +
       '<div class="cart-subtabs">' + abas.map(function (t) { return '<button data-sitl="' + t[0] + '" class="' + (biSit.lista === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="cart-ltools"><input class="busca" id="biSitBusca" placeholder="Buscar cliente ou vendedor…" value="' + esc(biSit.lbusca) + '"><span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
+      '<div class="cart-ltools"><input class="busca" id="biSitBusca" placeholder="Buscar cliente…" value="' + esc(biSit.lbusca) + '"><span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
     return { html: html, ligar: function () {
       var raiz = el.querySelector('.bi-sit'); if (!raiz) return;
       var rend = function () { listaCarteira(raiz, c, biSit, mm3, ma3); };
