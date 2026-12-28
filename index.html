@@ -983,6 +983,10 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
 .bi-evol-anos button i { width: 11px; height: 11px; border-radius: 50%; background: var(--cor); opacity: .35; }
 .bi-evol-anos button.on { border-color: var(--cor); color: #2E2420; background: #FFFDFA; box-shadow: inset 0 0 0 1px var(--cor); }
 .bi-evol-anos button.on i { opacity: 1; }
+/* Análises BI · Clientes: situação dos clientes num mês escolhido */
+.bi-sit .card-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.bi-sit-mes { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
+.bi-sit-mes select { font: 700 14px var(--font-dados); color: var(--text-primary); padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; min-width: 190px; text-transform: none; letter-spacing: 0; }
 
 </style>
 </head>
@@ -3371,6 +3375,40 @@ var CALC = (function () {
 
   /* ================= CARTEIRA DE CLIENTES ================= */
   var estadoCart = { busca: '', cli: null, seg: null, rfvBusca: '', lista: 'nc', lbusca: '', ord: {} };
+  /* tabela das listas de clientes por situação (Carteira de clientes em Vendas e aba Clientes das Análises BI) */
+function listaCarteira(root, c, st, mm3, ma3) {
+  var renderLista = function () { listaCarteira(root, c, st, mm3, ma3); };
+    var tipo = st.lista, q = QUESTOR.semAcento(st.lbusca || '');
+    var fonte = tipo === 'ncm' ? c.ncm : tipo === 'iv' ? c.iv : tipo === 'nv' ? c.lista.filter(function (x) { return x.atu > 0 && !(x.antMes > 0); }) /* novos: sem compra em nenhum dia do mês anterior */ : tipo === 'pn' ? c.lista.filter(function (x) { return x.atu > 0 && x.prim; }) /* primeira compra na empresa (nada desde jan do ano anterior) */ : c.lista.filter(function (x) { return x.st === tipo; });
+    var rows = fonte.filter(function (x) { return !q || QUESTOR.semAcento(x.nome + ' ' + (x.vend || '')).indexOf(q) >= 0; });
+    var m3n = c.m3.map(function (m) { return CALC.curtoMes(m).slice(0, 3); });
+    var desc = { ncm: 'Compraram pelo menos uma vez em ' + m3n.join(', ') + ' e ainda não compraram em ' + mm3 + ' (dados até ' + c.corte + '/' + mm3 + '). "Dias sem comprar" conta da última compra até ' + c.corte + '/' + mm3 + '; vendedor = quem fez a última venda.',
+      nc: 'Compraram de 01 a ' + c.corteAnt + '/' + ma3 + ' e ainda não compraram em ' + mm3 + '. "Dias sem comprar" conta da última compra (qualquer dia de ' + ma3 + ') até ' + c.corte + '/' + mm3 + '.',
+      cm: 'Compraram nos dois meses, mas menos em ' + mm3 + ' no mesmo período. Ordenado pela maior queda em reais.',
+      nv: 'Compraram em ' + mm3 + ' e não compraram em nenhum dia de ' + ma3 + ' (01 a ' + ('0' + c.diasAnt).slice(-2) + '/' + ma3 + ').',
+      pn: 'Primeira compra na empresa: clientes cuja primeira compra registrada na base (desde ' + CALC.curtoMes(c.iniBase) + ', Naturalle ou Selecto) caiu neste mês. Mesmos clientes do 3º Ranking — Novos clientes. Consumidor final não entra.',
+      iv: 'Já passaram do tempo que costumam levar entre uma compra e outra (mediana de ' + ma3 + ' e ' + mm3 + '; compras em dias seguidos contam como um pedido; precisa de 3 ciclos de compra ou mais). Contado até ' + c.corte + '/' + mm3 + '.' }[tipo];
+    root.querySelector('[data-ldesc]').textContent = rows.length + (rows.length === 1 ? ' cliente · ' : ' clientes · ') + desc;
+    var dRs = function (x) { return x ? R(x) : '—'; }, ud = function (x) { return x < 0 ? 'rank-down' : x > 0 ? 'rank-up' : ''; };
+    var diaMes = function (d, ym) { return d ? ('0' + d).slice(-2) + '/' + ym.slice(5) : '—'; };
+    var diasNc = function (x) { var dt = new Date(+c.ant.slice(0, 4), +c.ant.slice(5) - 1, x.ultAntMes || 1), hj = new Date(+c.ym.slice(0, 4), +c.ym.slice(5) - 1, c.corte); return Math.round((hj - dt) / 864e5); };
+    var base = [{ f: 'vend', h: 'Vendedor' }, { f: 'nome', h: 'Cliente' }];
+    var cols = tipo === 'iv' ? base.concat([{ f: 'intervalo', h: 'Compra a cada', num: 1, fmt: function (v) { return Math.round(v) + (Math.round(v) === 1 ? ' dia' : ' dias'); } }, { f: 'diasSem', h: 'Dias sem comprar', num: 1 }, { f: 'atraso', h: 'Atraso', num: 1, fmt: function (v) { return '+' + Math.round(v) + (Math.round(v) === 1 ? ' dia' : ' dias'); }, cls: function (v) { return v >= 7 ? 'rank-down' : ''; } }, { f: 'ult', h: 'Última compra', num: 1, fmt: function (v, r) { return r.ultTxt; } }, { f: 'nCompras', h: 'Compras (2 meses)', num: 1 }, { f: 'ticket', h: 'Valor por compra', num: 1, fmt: R }])
+      : tipo === 'nc' ? base.concat([{ f: 'ultAntMes', h: 'Última compra', num: 1, fmt: function (v) { return diaMes(v, c.ant); } }, { f: 'dias', h: 'Dias sem comprar', num: 1, cls: function (v) { return v >= 30 ? 'rank-down' : ''; } }, { f: 'pedAnt', h: 'Pedidos ' + ma3, num: 1 }, { f: 'ant', h: 'Período ' + ma3, num: 1, fmt: R }, { f: 'antN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'antS', h: 'Selecto', num: 1, fmt: dRs }])
+      : tipo === 'ncm' ? base.concat([{ f: 'ult', h: 'Última compra', num: 1, fmt: function (v, r) { return r.ultTxt; } }, { f: 'dias', h: 'Dias sem comprar', num: 1, cls: function (v) { return v >= 30 ? 'rank-down' : ''; } }, { f: 'ped', h: 'Pedidos (3 meses)', num: 1 }, { f: 'meses', h: 'Meses com compra', num: 1 }, { f: 'tot', h: 'Total 3 meses', num: 1, fmt: R }, { f: 'nat', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'sel', h: 'Selecto', num: 1, fmt: dRs }])
+      : tipo === 'cm' ? base.concat([{ f: 'ant', h: 'Período ' + ma3, num: 1, fmt: R }, { f: 'atu', h: 'Período ' + mm3, num: 1, fmt: R }, { f: 'dif', h: 'Var. R$', num: 1, fmt: R, cls: ud }, { f: 'pct', h: 'Var. %', num: 1, fmt: function (v) { return pct1(v); }, cls: ud }, { f: 'pedAnt', h: 'Ped. ' + ma3, num: 1 }, { f: 'pedAtu', h: 'Ped. ' + mm3, num: 1 }, { f: 'obs', h: 'Observação', fmt: function (v) { return '<span class="sub">' + esc(v || '') + '</span>'; } }])
+      : base.concat([{ f: 'atu', h: 'Período ' + mm3, num: 1, fmt: R }, { f: 'atuN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'atuS', h: 'Selecto', num: 1, fmt: dRs }, { f: 'pedAtu', h: 'Pedidos', num: 1 }, { f: 'ultAtu', h: 'Última compra', num: 1, fmt: function (v) { return diaMes(v, c.ym); } }]);
+    if (tipo === 'nc') rows.forEach(function (x) { x.dias = diasNc(x); });
+    var padrao = { nc: ['ant', 'desc'], ncm: ['tot', 'desc'], cm: ['dif', 'asc'], nv: ['atu', 'desc'], pn: ['atu', 'desc'], iv: ['atraso', 'desc'] }[tipo];
+    var o = st.ord[tipo] || padrao, col = cols.filter(function (x) { return x.f === o[0]; })[0] || cols[0];
+    rows = rows.slice().sort(function (p1, p2) { var x = p1[col.f], y = p2[col.f], d = col.num ? (Number(x == null ? -Infinity : x) - Number(y == null ? -Infinity : y)) : String(x || '').localeCompare(String(y || ''), 'pt-BR'); return o[1] === 'desc' ? -d : d; });
+    var ht = '<table class="rank-table"><thead><tr>' + cols.map(function (x) { return '<th class="' + (x.num ? 'r' : '') + '"><button type="button" data-f="' + x.f + '">' + x.h + (x.f === o[0] ? (o[1] === 'desc' ? ' ▼' : ' ▲') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody>';
+    if (!rows.length) ht += '<tr><td colspan="' + cols.length + '" class="sub">Nenhum cliente nesta situação para o filtro escolhido.</td></tr>';
+    rows.forEach(function (r) { ht += '<tr>' + cols.map(function (x) { var v = r[x.f], t = x.fmt ? x.fmt(v, r) : esc(v == null ? '' : v); return '<td class="' + [x.num ? 'r num' : '', x.cls ? x.cls(v, r) : ''].join(' ').trim() + '">' + t + '</td>'; }).join('') + '</tr>'; });
+    root.querySelector('[data-lwrap]').innerHTML = ht + '</tbody></table>';
+    root.querySelector('[data-lwrap]').querySelectorAll('th button').forEach(function (b) { b.onclick = function () { var cur = st.ord[tipo] || padrao; st.ord[tipo] = [b.dataset.f, cur[0] === b.dataset.f && cur[1] === 'desc' ? 'asc' : 'desc']; renderLista(); }; });
+  }
+
   function vCarteira(el) {
     var M = estado.M, f = { emp: estado.emp, grupo: estado.grupo, vend: estado.vend, campo: estado.campo };
     var v = CALC.visao(M, estado.ym, f), c = CALC.carteira2(M, estado.ym, f), Rs = c.R, rf = CALC.rfv(M, f);
@@ -3424,41 +3462,11 @@ var CALC = (function () {
     /* listas de clientes por situação (mesmas abas da consultoria) */
     var abasL = [['nc', 'Não compraram de 01 a ' + c.corte], ['ncm', 'Não compraram no mês'], ['cm', 'Comprando menos'], ['nv', 'Compraram esse mês e não compraram em ' + CALC.curtoMes(c.ant).replace(/^./, function (x) { return x.toUpperCase(); })], ['pn', 'Clientes Novos'], ['iv', 'Passaram do intervalo de compra']];
     h += '<section class="card c12"><div class="cart-subtabs">' + abasL.map(function (t) { return '<button data-lista="' + t[0] + '" class="' + (estadoCart.lista === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="cart-ltools"><input id="buscaLista" class="busca" placeholder="Buscar cliente ou vendedor…" value="' + esc(estadoCart.lbusca) + '"><span class="desc" id="listaDesc"></span></div><div class="tab-wrap cart-scroll" id="listaWrap"></div></section>';
+      '<div class="cart-ltools"><input id="buscaLista" class="busca" placeholder="Buscar cliente ou vendedor…" value="' + esc(estadoCart.lbusca) + '"><span class="desc" id="listaDesc" data-ldesc></span></div><div class="tab-wrap cart-scroll" id="listaWrap" data-lwrap></div></section>';
     h += '</div>';
     el.innerHTML = h;
     /* tabela da aba de clientes escolhida */
-    function renderLista() {
-      var tipo = estadoCart.lista, q = QUESTOR.semAcento(estadoCart.lbusca || '');
-      var fonte = tipo === 'ncm' ? c.ncm : tipo === 'iv' ? c.iv : tipo === 'nv' ? c.lista.filter(function (x) { return x.atu > 0 && !(x.antMes > 0); }) /* novos: sem compra em nenhum dia do mês anterior */ : tipo === 'pn' ? c.lista.filter(function (x) { return x.atu > 0 && x.prim; }) /* primeira compra na empresa (nada desde jan do ano anterior) */ : c.lista.filter(function (x) { return x.st === tipo; });
-      var rows = fonte.filter(function (x) { return !q || QUESTOR.semAcento(x.nome + ' ' + (x.vend || '')).indexOf(q) >= 0; });
-      var m3n = c.m3.map(function (m) { return CALC.curtoMes(m).slice(0, 3); });
-      var desc = { ncm: 'Compraram pelo menos uma vez em ' + m3n.join(', ') + ' e ainda não compraram em ' + mm3 + ' (dados até ' + c.corte + '/' + mm3 + '). "Dias sem comprar" conta da última compra até ' + c.corte + '/' + mm3 + '; vendedor = quem fez a última venda.',
-        nc: 'Compraram de 01 a ' + c.corteAnt + '/' + ma3 + ' e ainda não compraram em ' + mm3 + '. "Dias sem comprar" conta da última compra (qualquer dia de ' + ma3 + ') até ' + c.corte + '/' + mm3 + '.',
-        cm: 'Compraram nos dois meses, mas menos em ' + mm3 + ' no mesmo período. Ordenado pela maior queda em reais.',
-        nv: 'Compraram em ' + mm3 + ' e não compraram em nenhum dia de ' + ma3 + ' (01 a ' + ('0' + c.diasAnt).slice(-2) + '/' + ma3 + ').',
-        pn: 'Primeira compra na empresa: clientes cuja primeira compra registrada na base (desde ' + CALC.curtoMes(c.iniBase) + ', Naturalle ou Selecto) caiu neste mês. Mesmos clientes do 3º Ranking — Novos clientes. Consumidor final não entra.',
-        iv: 'Já passaram do tempo que costumam levar entre uma compra e outra (mediana de ' + ma3 + ' e ' + mm3 + '; compras em dias seguidos contam como um pedido; precisa de 3 ciclos de compra ou mais). Contado até ' + c.corte + '/' + mm3 + '.' }[tipo];
-      $('#listaDesc').textContent = rows.length + (rows.length === 1 ? ' cliente · ' : ' clientes · ') + desc;
-      var dRs = function (x) { return x ? R(x) : '—'; }, ud = function (x) { return x < 0 ? 'rank-down' : x > 0 ? 'rank-up' : ''; };
-      var diaMes = function (d, ym) { return d ? ('0' + d).slice(-2) + '/' + ym.slice(5) : '—'; };
-      var diasNc = function (x) { var dt = new Date(+c.ant.slice(0, 4), +c.ant.slice(5) - 1, x.ultAntMes || 1), hj = new Date(+c.ym.slice(0, 4), +c.ym.slice(5) - 1, c.corte); return Math.round((hj - dt) / 864e5); };
-      var base = [{ f: 'vend', h: 'Vendedor' }, { f: 'nome', h: 'Cliente' }];
-      var cols = tipo === 'iv' ? base.concat([{ f: 'intervalo', h: 'Compra a cada', num: 1, fmt: function (v) { return Math.round(v) + (Math.round(v) === 1 ? ' dia' : ' dias'); } }, { f: 'diasSem', h: 'Dias sem comprar', num: 1 }, { f: 'atraso', h: 'Atraso', num: 1, fmt: function (v) { return '+' + Math.round(v) + (Math.round(v) === 1 ? ' dia' : ' dias'); }, cls: function (v) { return v >= 7 ? 'rank-down' : ''; } }, { f: 'ult', h: 'Última compra', num: 1, fmt: function (v, r) { return r.ultTxt; } }, { f: 'nCompras', h: 'Compras (2 meses)', num: 1 }, { f: 'ticket', h: 'Valor por compra', num: 1, fmt: R }])
-        : tipo === 'nc' ? base.concat([{ f: 'ultAntMes', h: 'Última compra', num: 1, fmt: function (v) { return diaMes(v, c.ant); } }, { f: 'dias', h: 'Dias sem comprar', num: 1, cls: function (v) { return v >= 30 ? 'rank-down' : ''; } }, { f: 'pedAnt', h: 'Pedidos ' + ma3, num: 1 }, { f: 'ant', h: 'Período ' + ma3, num: 1, fmt: R }, { f: 'antN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'antS', h: 'Selecto', num: 1, fmt: dRs }])
-        : tipo === 'ncm' ? base.concat([{ f: 'ult', h: 'Última compra', num: 1, fmt: function (v, r) { return r.ultTxt; } }, { f: 'dias', h: 'Dias sem comprar', num: 1, cls: function (v) { return v >= 30 ? 'rank-down' : ''; } }, { f: 'ped', h: 'Pedidos (3 meses)', num: 1 }, { f: 'meses', h: 'Meses com compra', num: 1 }, { f: 'tot', h: 'Total 3 meses', num: 1, fmt: R }, { f: 'nat', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'sel', h: 'Selecto', num: 1, fmt: dRs }])
-        : tipo === 'cm' ? base.concat([{ f: 'ant', h: 'Período ' + ma3, num: 1, fmt: R }, { f: 'atu', h: 'Período ' + mm3, num: 1, fmt: R }, { f: 'dif', h: 'Var. R$', num: 1, fmt: R, cls: ud }, { f: 'pct', h: 'Var. %', num: 1, fmt: function (v) { return pct1(v); }, cls: ud }, { f: 'pedAnt', h: 'Ped. ' + ma3, num: 1 }, { f: 'pedAtu', h: 'Ped. ' + mm3, num: 1 }, { f: 'obs', h: 'Observação', fmt: function (v) { return '<span class="sub">' + esc(v || '') + '</span>'; } }])
-        : base.concat([{ f: 'atu', h: 'Período ' + mm3, num: 1, fmt: R }, { f: 'atuN', h: 'Naturalle', num: 1, fmt: dRs }, { f: 'atuS', h: 'Selecto', num: 1, fmt: dRs }, { f: 'pedAtu', h: 'Pedidos', num: 1 }, { f: 'ultAtu', h: 'Última compra', num: 1, fmt: function (v) { return diaMes(v, c.ym); } }]);
-      if (tipo === 'nc') rows.forEach(function (x) { x.dias = diasNc(x); });
-      var padrao = { nc: ['ant', 'desc'], ncm: ['tot', 'desc'], cm: ['dif', 'asc'], nv: ['atu', 'desc'], pn: ['atu', 'desc'], iv: ['atraso', 'desc'] }[tipo];
-      var o = estadoCart.ord[tipo] || padrao, col = cols.filter(function (x) { return x.f === o[0]; })[0] || cols[0];
-      rows = rows.slice().sort(function (p1, p2) { var x = p1[col.f], y = p2[col.f], d = col.num ? (Number(x == null ? -Infinity : x) - Number(y == null ? -Infinity : y)) : String(x || '').localeCompare(String(y || ''), 'pt-BR'); return o[1] === 'desc' ? -d : d; });
-      var ht = '<table class="rank-table"><thead><tr>' + cols.map(function (x) { return '<th class="' + (x.num ? 'r' : '') + '"><button type="button" data-f="' + x.f + '">' + x.h + (x.f === o[0] ? (o[1] === 'desc' ? ' ▼' : ' ▲') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody>';
-      if (!rows.length) ht += '<tr><td colspan="' + cols.length + '" class="sub">Nenhum cliente nesta situação para o filtro escolhido.</td></tr>';
-      rows.forEach(function (r) { ht += '<tr>' + cols.map(function (x) { var v = r[x.f], t = x.fmt ? x.fmt(v, r) : esc(v == null ? '' : v); return '<td class="' + [x.num ? 'r num' : '', x.cls ? x.cls(v, r) : ''].join(' ').trim() + '">' + t + '</td>'; }).join('') + '</tr>'; });
-      $('#listaWrap').innerHTML = ht + '</tbody></table>';
-      $('#listaWrap').querySelectorAll('th button').forEach(function (b) { b.onclick = function () { var cur = estadoCart.ord[tipo] || padrao; estadoCart.ord[tipo] = [b.dataset.f, cur[0] === b.dataset.f && cur[1] === 'desc' ? 'asc' : 'desc']; renderLista(); }; });
-    }
+    function renderLista() { listaCarteira(el, c, estadoCart, mm3, ma3); }
     el.querySelectorAll('[data-lista]').forEach(function (b) { b.onclick = function () { estadoCart.lista = b.dataset.lista; el.querySelectorAll('[data-lista]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderLista(); }; });
     /* cartão de resumo clicável: abre a lista correspondente e rola até ela */
     el.querySelectorAll('[data-ir-lista]').forEach(function (k) {
@@ -5359,7 +5367,37 @@ var CALC = (function () {
     oq.plugins.tooltip.callbacks = { label: function (c) { return ' ' + N(c.parsed.y) + ' unid.'; } };
     biGraf(idQ, { type: 'line', data: { labels: lab, datasets: ds(Q, 'Unidades') }, options: oq });
   }
-  function biClientes(el, it, pers) {
+  /* ---------- Situação dos clientes num mês escolhido (mesmas listas da Carteira de clientes em Vendas) ----------
+     Usa todos os filtros das Análises BI menos Ano e Mês, porque compara com os meses anteriores ao mês escolhido. */
+  var biSit = { ym: null, lista: 'nc', lbusca: '', ord: {} };
+  function biItensSemPeriodo(M) {
+    var chave = JSON.stringify(BI_DIMS.slice(2).map(function (d) { return biF[d]; }));
+    if (M._biSpK === chave) return M._biSp;
+    var E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais);
+    M._biSpK = chave;
+    return (M._biSp = M.itens.filter(function (i) { return (!E || E[i.emp]) && (!G || G[i.grupo]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]); }));
+  }
+  function biSituacao(el, it, M) {
+    var mesesF = biPeriodos(it).reverse(); if (!mesesF.length) return '';
+    if (!biSit.ym || mesesF.indexOf(biSit.ym) < 0) biSit.ym = mesesF[0];
+    var Mf = Object.assign({}, M, { itens: biItensSemPeriodo(M) }); delete Mf._prim;
+    var c = CALC.carteira2(Mf, biSit.ym, { emp: 'todas', grupo: 'todos', vend: 'todos', campo: biCampo() });
+    var ma3 = CALC.curtoMes(c.ant).slice(0, 3), mm3 = CALC.curtoMes(c.ym).slice(0, 3);
+    var abas = [['nc', 'Não compraram de 01 a ' + c.corte], ['ncm', 'Não compraram no mês'], ['cm', 'Comprando menos'], ['nv', 'Compraram esse mês e não compraram em ' + CALC.curtoMes(c.ant).replace(/^./, function (x) { return x.toUpperCase(); })], ['pn', 'Clientes Novos'], ['iv', 'Passaram do intervalo de compra']];
+    var sel = '<label class="bi-sit-mes"><span>Mês de referência</span><select id="biSitMes">' + mesesF.map(function (m) { return '<option value="' + m + '"' + (m === biSit.ym ? ' selected' : '') + '>' + CALC.nomeMes(m) + '</option>'; }).join('') + '</select></label>';
+    var html = '<section class="card c12 bi-sit"><div class="card-cab"><div><h2>Situação dos clientes</h2><p class="desc">Mesmas listas da Carteira de clientes (Vendas), para qualquer mês e com os filtros acima (empresa, grupo, vendedor, produto, cidade e bairro). Compara o mês escolhido com o mês anterior.</p></div>' + sel + '</div>' +
+      '<div class="cart-subtabs">' + abas.map(function (t) { return '<button data-sitl="' + t[0] + '" class="' + (biSit.lista === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="cart-ltools"><input class="busca" id="biSitBusca" placeholder="Buscar cliente ou vendedor…" value="' + esc(biSit.lbusca) + '"><span class="desc" data-ldesc></span></div><div class="tab-wrap cart-scroll" data-lwrap></div></section>';
+    return { html: html, ligar: function () {
+      var raiz = el.querySelector('.bi-sit'); if (!raiz) return;
+      var rend = function () { listaCarteira(raiz, c, biSit, mm3, ma3); };
+      raiz.querySelectorAll('[data-sitl]').forEach(function (b) { b.onclick = function () { biSit.lista = b.dataset.sitl; raiz.querySelectorAll('[data-sitl]').forEach(function (x) { x.classList.toggle('on', x === b); }); rend(); }; });
+      $('#biSitBusca').oninput = function (e) { biSit.lbusca = e.target.value; rend(); };
+      $('#biSitMes').onchange = function (e) { biSit.ym = e.target.value; desenhar(); };
+      rend();
+    } };
+  }
+  function biClientes(el, it, pers, M) {
     var campo = biCampo(), sem = it.filter(function (i) { return !i.consumidor; }), razao = biCliModo === 'razao';
     var kFn = razao ? biRazaoK : function (i) { return i.cliK; };
     var L = biAgrupar(sem, kFn, razao ? function (i) { return i.cli; } : function (i) { return i.loja; }).sort(function (a, b) { return b[campo] - a[campo]; });
@@ -5388,9 +5426,11 @@ var CALC = (function () {
     var graf = function (t, id, desc) { return biCard('c12 bi-cli-graf', t + ' · ' + cliT, desc, !biCliSel ? semSel : !selIts.length ? vazio('Esse cliente não comprou no período dos filtros.') : '<div class="graf alto"><canvas id="' + id + '"></canvas></div>'); };
     var grafs = graf('Faturamento mês a mês', 'biCliV', 'Mês a mês, em ordem, nos anos e meses dos filtros; a cor de cada ponto é a do ano.' + biNotaImp() + (biCliSel ? ' <button type="button" class="bi-cli-x" id="biCliX">✕ limpar cliente</button>' : '')) +
       graf('Quantidade mês a mês', 'biCliQ', 'Mês a mês, em ordem, nos anos e meses dos filtros. Unidades (taxas e embalagens não entram).');
+    var sit = M ? biSituacao(el, it, M) : null;
     el.innerHTML = '<div class="grade">' + modo + '<div class="c12 kpis bi-kpis">' + kc('A', 'até 80%') + kc('B', '80% a 95%') + kc('C', 'últimos 5%') + '</div>' + grafs +
       biCard('c12', 'Clientes do período', 'Curva ABC: A = clientes que somam os primeiros 80% do faturamento, B = até 95%, C = o restante.' + biNotaImp() + (L.length > 500 ? ' Mostrando os 500 maiores; use a busca para achar os outros.' : ''), biBusca('cli', 'Buscar cliente ou vendedor…') + tab) +
-      biCard('c12', 'Maiores clientes mês a mês', (razao ? 'As 30 maiores razões sociais do período; clique para ver as lojas.' : 'Os 30 maiores clientes do período.') + biNotaImp(), biMatriz(L.slice(0, 30), pers, { titulo: razao ? 'Razão social' : 'Cliente', semTotal: true, nomeHtml: function (l, nv) { return biCliNome(razao && !nv ? 'razao' : 'fant', l); } })) + '</div>';
+      biCard('c12', 'Maiores clientes mês a mês', (razao ? 'As 30 maiores razões sociais do período; clique para ver as lojas.' : 'Os 30 maiores clientes do período.') + biNotaImp(), biMatriz(L.slice(0, 30), pers, { titulo: razao ? 'Razão social' : 'Cliente', semTotal: true, nomeHtml: function (l, nv) { return biCliNome(razao && !nv ? 'razao' : 'fant', l); } })) + (sit ? sit.html : '') + '</div>';
+    if (sit) sit.ligar();
     if (biCliSel && selIts.length) biLinhasAno('biCliV', 'biCliQ', selIts, pers);
     el.querySelectorAll('[data-cli-k]').forEach(function (sp) {
       var escolher = function (e) { e.stopPropagation(); biCliSel = { t: sp.dataset.cliT, k: sp.dataset.cliK, n: sp.dataset.cliN }; desenhar(); var g = document.querySelector('.bi-cli-graf'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
