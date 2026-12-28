@@ -2883,7 +2883,8 @@ var CALC = (function () {
       },
     };
   }
-  function novoGrafico(id, cfg) { var el = document.getElementById(id); if (!el || !window.Chart) return; graficos.push(new Chart(el, cfg)); }
+  /* desenha em resolução dobrada: textos e barras ficam nítidos também em telas com zoom de 125%/150% */
+  function novoGrafico(id, cfg) { var el = document.getElementById(id); if (!el || !window.Chart) return; cfg.options = cfg.options || {}; if (cfg.options.devicePixelRatio == null) cfg.options.devicePixelRatio = Math.max(2, Math.ceil(window.devicePixelRatio || 1)); graficos.push(new Chart(el, cfg)); }
   function barrasEmp(dsJMJ, dsJSM) {
     var ds = [];
     if (estado.emp !== 'JSM') ds.push({ label: 'Naturalle', data: dsJMJ, backgroundColor: cssVar('--c-jmj'), borderRadius: 6, borderSkipped: 'start', maxBarThickness: 26, borderColor: '#fff', borderWidth: { top: 2 } });
@@ -5121,7 +5122,7 @@ var CALC = (function () {
   function qtdCurta(q) { var a = Math.abs(q || 0); if (Math.round(a / 1e3) >= 1000) return (q / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'M'; if (a >= 1e3) return (q / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: a < 1e4 ? 1 : 0 }) + 'k'; return Math.round(q || 0).toLocaleString('pt-BR'); }
   var biRotulos = { id: 'biRotulos', afterDatasetsDraw: function (ch) {
     var ctx = ch.ctx, deitado = ch.options.indexAxis === 'y', linha = ch.config.type === 'line';
-    ctx.save(); ctx.font = '700 ' + (linha ? 10 : 11) + 'px ' + (cssVar('--font-dados') || 'sans-serif');
+    ctx.save(); ctx.font = '700 ' + (linha ? 11 : 13) + 'px ' + (cssVar('--font-dados') || 'sans-serif');
     ch.data.datasets.forEach(function (ds, di) {
       var m = ch.getDatasetMeta(di); if (m.hidden || !ch.isDatasetVisible(di)) return;
       ctx.fillStyle = linha ? (ds.borderColor || cssVar('--text-primary')) : cssVar('--text-primary');
@@ -5161,8 +5162,16 @@ var CALC = (function () {
   function biGraf(id, cfg) {
     var o = cfg.options = cfg.options || {}, pad = o.layout && o.layout.padding || {};
     if (typeof pad === 'number') pad = { top: pad, right: pad, bottom: pad, left: pad };
-    if (o.indexAxis === 'y') pad.right = Math.max(pad.right || 0, 52); else pad.top = Math.max(pad.top || 0, 18);
+    if (o.indexAxis === 'y') pad.right = Math.max(pad.right || 0, 64); else pad.top = Math.max(pad.top || 0, 18);
     o.layout = Object.assign({}, o.layout, { padding: pad });
+    /* letras maiores e mais escuras nos eixos e no balão das Análises BI */
+    var tinta = cssVar('--text-primary');
+    Object.keys(o.scales || {}).forEach(function (k) {
+      var t = o.scales[k].ticks = o.scales[k].ticks || {};
+      t.font = Object.assign({ size: 13, weight: '600' }, t.font);
+      if ((o.indexAxis === 'y' && k === 'y') || (o.indexAxis !== 'y' && k === 'x')) t.color = tinta;
+    });
+    o.plugins = o.plugins || {}; o.plugins.tooltip = Object.assign({}, o.plugins.tooltip, { titleFont: { size: 13, weight: '700' }, bodyFont: { size: 13, weight: '600' } });
     cfg.plugins = (cfg.plugins || []).concat(cfg.type === 'line' ? [biRotulos, biMira] : [biRotulos]);
     /* linhas: o balão só aparece com o cursor em cima da bolinha */
     if (cfg.type === 'line') {
@@ -5185,7 +5194,7 @@ var CALC = (function () {
     o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.x); } };
     biGraf(id, { type: 'bar', data: { labels: top.map(function (l) { return l.nome; }), datasets: [{ label: 'Faturamento', data: top.map(function (l) { return l[campo]; }), backgroundColor: cor || '#C97A2C', maxBarThickness: 22 }] }, options: o });
   }
-  function biAltura(n) { return Math.max(240, Math.min(n, 20) * 28 + 40); }
+  function biAltura(n) { return Math.max(260, Math.min(n, 20) * 32 + 44); }
 
   function biGrupo(el, it, pers) {
     var campo = biCampo(), L = biAgrupar(it, function (i) { return i.grupo || 'Sem grupo'; }).sort(function (a, b) { return b[campo] - a[campo]; });
