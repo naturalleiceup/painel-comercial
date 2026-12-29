@@ -4748,6 +4748,10 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var e = biEndDe(i); return (i._bai = i.consumidor ? BI_CF : !e || !e.cid ? BI_SC : (e.bai || 'BAIRRO NÃO INFORMADO') + ' · ' + e.cid);
   }
   var biAba = 'geral';
+  /* grupo nas Análises BI: vendas a clientes distribuidores (lista "distribuidores" da Config) formam o grupo "Distribuidores",
+     separado dos grupos dos vendedores. Só aqui: no painel de Vendas os grupos continuam os dos vendedores (metas e comissões). */
+  var BI_GD = 'Distribuidores', biMg = null;
+  function biGrp(i) { return i._grp !== undefined ? i._grp : (i._grp = biMg && CALC.ehDistribuidor(biMg, i) ? BI_GD : (i.grupo || '')); }
 
   function biCat(i) { return i._cat || (i._cat = CALC.infoProd(i.prod).cat); }
   function biConj(a) { if (!a || !a.length) return null; var o = {}; a.forEach(function (x) { o[x] = 1; }); return o; }
@@ -4759,14 +4763,14 @@ function listaCarteira(root, c, st, mm3, ma3) {
   function biItensF(M) {
     var A = biConj(biF.anos), Ms = biConj(biF.meses), E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais);
     return M.itens.filter(function (i) {
-      return (!A || A[i.ym.slice(0, 4)]) && (!Ms || Ms[i.ym.slice(5)]) && (!E || E[i.emp]) && (!G || G[i.grupo]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]);
+      return (!A || A[i.ym.slice(0, 4)]) && (!Ms || Ms[i.ym.slice(5)]) && (!E || E[i.emp]) && (!G || G[biGrp(i)]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]);
     });
   }
   /* Filtros ligados: as opções de cada filtro vêm só das vendas que passam pelos OUTROS filtros
      (ex.: grupo Representantes marcado → em Vendedores só aparecem os representantes). */
   var BI_DIMS = ['anos', 'meses', 'emp', 'grupos', 'vends', 'cats', 'cids', 'bais'];
   var biUlt = null; /* último filtro aplicado: ele manda quando os outros precisam ser ajustados */
-  function biValDim(i) { return [i.ym.slice(0, 4), i.ym.slice(5), i.emp, i.grupo || '', CALC.pessoaDe(i.vend), biCat(i), biCid(i), biBai(i)]; }
+  function biValDim(i) { return [i.ym.slice(0, 4), i.ym.slice(5), i.emp, biGrp(i), CALC.pessoaDe(i.vend), biCat(i), biCid(i), biBai(i)]; }
   function biOpcoesBrutas(M) {
     var chave = JSON.stringify(BI_DIMS.map(function (d) { return biF[d]; }));
     if (M._biOpK === chave) return M._biOp;
@@ -4930,7 +4934,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     emp: { k: function (i) { return i.emp; }, nome: function (i) { return i.emp === 'JMJ' ? 'Naturalle' : 'Selecto'; }, ord: 'nome' },
     cat: { k: function (i) { return biCat(i); } },
     vend: { k: function (i) { return CALC.pessoaDe(i.vend); } },
-    grupo: { k: function (i) { return i.grupo || 'Sem grupo'; } }
+    grupo: { k: function (i) { return biGrp(i) || 'Sem grupo'; } }
   };
   var BI_LAZY = {};
   function biLigarAbrir(el) {
@@ -5064,7 +5068,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
         '<div class="card bi-aguarda"><b>Buscando os anos anteriores a ' + ((estado.Mbase || estado.M).meses[0] || '').slice(0, 4) + '…</b><p>Só na primeira vez que você abre as Análises BI. Leva alguns segundos.</p></div>';
       return;
     }
-    var M = biModelo(), op = biOpcoes(M);
+    var M = biModelo(); biMg = M; var op = biOpcoes(M);
     if (!BI_ABAS.some(function (a) { return a[0] === biAba; })) biAba = 'geral';
     var it = biItens(M), pers = biPeriodos(it), filtroCli = '';
     /* aba Produtos: filtrar por cliente (nome fantasia e/ou razão social) */
@@ -5340,7 +5344,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   function biAltura(n) { return Math.max(260, Math.min(n, 20) * 32 + 44); }
 
   function biGrupo(el, it, pers) {
-    var campo = biCampo(), L = biAgrupar(it, function (i) { return i.grupo || 'Sem grupo'; }).sort(function (a, b) { return b[campo] - a[campo]; });
+    var campo = biCampo(), L = biAgrupar(it, function (i) { return biGrp(i) || 'Sem grupo'; }).sort(function (a, b) { return b[campo] - a[campo]; });
     var ex = [{ h: 'Clientes', v: function (l) { return N(l.nClis); } }, { h: 'Notas', v: function (l) { return N(l.nNotas); } }, { h: 'Ticket médio', v: function (l) { return R(l.nNotas ? l[campo] / l.nNotas : 0); } }];
     var nE = [BI_NV.grupo, BI_NV.emp, BI_NV.cat], nV = [BI_NV.grupo, BI_NV.vend, BI_NV.cat];
     var exQ = [ex[0], ex[1]], qNota = 'Unidades vendidas em cada mês (taxas e embalagens não entram).';
@@ -5461,7 +5465,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     if (M._biSpK === chave) return M._biSp;
     var E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais);
     M._biSpK = chave;
-    return (M._biSp = M.itens.filter(function (i) { return (!E || E[i.emp]) && (!G || G[i.grupo]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]); }));
+    return (M._biSp = M.itens.filter(function (i) { return (!E || E[i.emp]) && (!G || G[biGrp(i)]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]); }));
   }
   /* "Clientes finalizados": compraram antes e estão sem comprar há mais de N meses, contados até o último dia com venda do mês de referência.
      Valores e compras somam todo o histórico carregado (Naturalle = JMJ, Selecto = JSM). */
