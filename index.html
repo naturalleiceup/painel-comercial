@@ -2893,15 +2893,37 @@ var CALC = (function () {
 
   /* redesenhar a tela mantendo a rolagem onde estava (filtros, botões); trocar de aba ou de seção volta ao topo */
   var irTopo = false;
+  /* âncora: o cartão que está logo abaixo do topo fixo; depois de redesenhar, volta a pôr esse mesmo cartão no mesmo lugar da tela */
+  function linhaFixa() { var f = document.querySelector('.topo, .bi-fixo'), r = f && f.getBoundingClientRect(); return r && r.bottom > 0 ? r.bottom : 0; }
+  function chaveCartao(c) {
+    var cv = c.querySelector('canvas[id]'); if (cv) return '#' + cv.id;
+    var h = c.querySelector('h2, h3, .kpi-rot, .rot'); return (h ? h.textContent : c.className).replace(/[\d.,%R$]+/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function cartoes() { return [].slice.call(document.querySelectorAll('#corpo .card, #corpo .kpi')); }
+  function pegarAncora() {
+    var y0 = linhaFixa() + 8, lista = cartoes(), achado = null, cont = {};
+    lista.forEach(function (c) { var k = chaveCartao(c); cont[k] = (cont[k] || 0) + 1; var r = c.getBoundingClientRect(); if (!achado && r.bottom > y0 && r.height) achado = { k: k, n: cont[k], top: r.top }; });
+    return achado;
+  }
+  function voltarAncora(a, y) {
+    if (!a) { window.scrollTo(0, y); return; }
+    var cont = {}, alvo = null;
+    cartoes().forEach(function (c) { var k = chaveCartao(c); cont[k] = (cont[k] || 0) + 1; if (!alvo && k === a.k && cont[k] === a.n) alvo = c; });
+    if (!alvo) { window.scrollTo(0, y); return; }
+    window.scrollBy(0, alvo.getBoundingClientRect().top - a.top);
+  }
+  /* redesenhar a tela mantendo a rolagem onde estava (filtros, botões); trocar de aba ou de seção volta ao topo */
+  var irTopo = false;
   function desenhar() {
     if (irTopo) { irTopo = false; desenharTela(); return; }
-    var y = window.scrollY || 0, b = document.body;
-    if (y > 0) b.style.minHeight = document.documentElement.scrollHeight + 'px';
+    var y = window.scrollY || 0, b = document.body, a = y > 0 ? pegarAncora() : null;
+    if (y > 0) b.style.minHeight = (document.documentElement.scrollHeight + window.innerHeight) + 'px';
     try { desenharTela(); } finally {
       if (y > 0) {
-        window.scrollTo(0, y);
+        voltarAncora(a, y); var y1 = window.scrollY;
         clearTimeout(desenhar._t);
-        desenhar._t = setTimeout(function () { if (Math.abs((window.scrollY || 0) - y) < 2) { b.style.minHeight = ''; window.scrollTo(0, y); } else b.style.minHeight = ''; }, 600);
+        /* se a pessoa não rolou nesse meio tempo, confere de novo depois que os gráficos assentam */
+        desenhar._t = setTimeout(function () { if (Math.abs(window.scrollY - y1) < 2) voltarAncora(a, y); b.style.minHeight = ''; }, 400);
       }
     }
   }
