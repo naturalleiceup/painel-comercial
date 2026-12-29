@@ -5230,7 +5230,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
      valores = números em todas as bolinhas; limpas = sem números (valor ao passar o mouse); destaque = anos escolhidos fortes, os outros claros */
   var biEvol = (function () { try { var x = JSON.parse(localStorage.getItem('painel.bi.evol') || 'null'); if (x && x.modo) return x; } catch (e) { } return { modo: 'valores', dest: null }; })();
   function biEvolGravar() { try { localStorage.setItem('painel.bi.evol', JSON.stringify(biEvol)); } catch (e) { } }
-  function biEvolDest(as) { var d = (biEvol.dest || []).filter(function (a) { return as.indexOf(a) >= 0; }); return d.length ? d : as.slice(-2); }
+  /* lista vazia escolhida pela pessoa = nenhum ano em destaque (todas as linhas claras); sem escolha ainda = os 2 últimos anos */
+  function biEvolDest(as) { if (Array.isArray(biEvol.dest) && !biEvol.dest.length) return []; var d = (biEvol.dest || []).filter(function (a) { return as.indexOf(a) >= 0; }); return d.length ? d : as.slice(-2); }
   function biEvolCtrl(as) {
     var b = function (m, t) { return '<button type="button" data-evmodo="' + m + '" class="' + (biEvol.modo === m ? 'on' : '') + '">' + t + '</button>'; };
     var dest = biEvolDest(as);
@@ -5257,7 +5258,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   var biEvolRedesenhar = null;
   function biEvolTrocarAno(a, as) {
     var d = biEvolDest(as).slice(), i = d.indexOf(a);
-    if (i >= 0) { if (d.length > 1) d.splice(i, 1); } else d.push(a);
+    if (i >= 0) d.splice(i, 1); else d.push(a); /* clicar num ano marcado desmarca, mesmo que seja o único */
     biEvol.dest = d; biEvolGravar(); if (biEvolRedesenhar) biEvolRedesenhar();
   }
   var biRotulos = { id: 'biRotulos', afterDatasetsDraw: function (ch) {
