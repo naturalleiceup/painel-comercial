@@ -1944,8 +1944,8 @@ var CALC = (function () {
     var L = {}, campo = f.campo || 'valor';
     M.itens.forEach(function (i) {
       if (i.ym !== ym || (f.emp !== 'todas' && i.emp !== f.emp)) return;
-      var l = L[i.vend] || (L[i.vend] = { vend: i.vend, grupo: i.grupo, venda: 0, meta: null, dias: {}, JMJ: 0, JSM: 0, dist: 0, distDias: {} });
-      l.venda += i[campo]; l.dias[i.dia] = (l.dias[i.dia] || 0) + i[campo]; l[i.emp] += i[campo];
+      var l = L[i.vend] || (L[i.vend] = { vend: i.vend, grupo: i.grupo, venda: 0, qt: 0, meta: null, dias: {}, JMJ: 0, JSM: 0, dist: 0, distDias: {} });
+      l.venda += i[campo]; if (!infoProd(i.prod).outro) l.qt += i.qtde || 0; l.dias[i.dia] = (l.dias[i.dia] || 0) + i[campo]; l[i.emp] += i[campo];
       if (ehDistribuidor(M, i)) { l.dist += i[campo]; l.distDias[i.dia] = (l.distDias[i.dia] || 0) + i[campo]; }
     });
     if (f.emp === 'todas' && campo === 'valor') {
@@ -1954,7 +1954,7 @@ var CALC = (function () {
       Object.keys(M.vendPorNome).forEach(function (n) {
         var m = metaVend(M, ym, n); if (!m) return;
         if (vistos[S(n)] && vistos[S(n)] !== n) n = vistos[S(n)]; vistos[S(n)] = n;
-        var l = L[n] || (L[n] = { vend: n, grupo: M.vendPorNome[n].grupo, venda: 0, meta: null, dias: {}, JMJ: 0, JSM: 0, dist: 0, distDias: {} });
+        var l = L[n] || (L[n] = { vend: n, grupo: M.vendPorNome[n].grupo, venda: 0, qt: 0, meta: null, dias: {}, JMJ: 0, JSM: 0, dist: 0, distDias: {} });
         l.meta = m;
       });
     }
@@ -2017,7 +2017,8 @@ var CALC = (function () {
     var ant = mesAnterior(ym, 1);
     var mesMap = {};
     var fEsc = { emp: f.emp, campo: f.campo };
-    M.meses.forEach(function (m) { mesMap[m] = somaL(linhasMes(M, m, fEsc).filter(escopo)); });
+    var qtdMap = {}; /* unidades por mês (taxas e embalagens não entram), para a evolução de quantidades */
+    M.meses.forEach(function (m) { var lm = linhasMes(M, m, fEsc).filter(escopo); mesMap[m] = somaL(lm); qtdMap[m] = somaL(lm, function (l) { return l.qt || 0; }); });
     var yoy = [2, 1].map(function (b) { var m = mesAnterior(ym, 12 * b); return mesMap[m] != null ? { ym: m, venda: mesMap[m] } : null; }).filter(Boolean);
     yoy.push({ ym: ym, venda: S.realizado });
     var lsAnt = linhasMes(M, ant, f).filter(escopo), temAnt = mesMap[ant] != null;
@@ -2115,6 +2116,7 @@ var CALC = (function () {
     /* evolução mensal dos anos na base (até 3) */
     var anos = Array.from(new Set(M.meses.map(function (m) { return m.slice(0, 4); }))).sort().slice(-3);
     var evol = anos.map(function (a) { return { ano: a, valores: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { var k = a + '-' + ('0' + m).slice(-2); return mesMap[k] == null ? null : mesMap[k]; }) }; });
+    var evolQ = anos.map(function (a) { return { ano: a, valores: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { var k = a + '-' + ('0' + m).slice(-2); return qtdMap[k] == null ? null : qtdMap[k]; }) }; });
 
     return {
       ym: ym, aberto: aberto, corte: corte, duTotal: duTotal, duPassados: duPassados, duRestam: duRestam, duAteCorte: duAteCorte,
@@ -2122,7 +2124,7 @@ var CALC = (function () {
       S: S, faltaMeta: faltaMeta, ritmo: faltaMeta > 0 && duRestam > 0 ? faltaMeta / duRestam : 0, metaAte: metaAte,
       heroi: heroi, yoy: yoy, mom: temAnt ? { ym: ant, venda: mesMap[ant] } : null, ant: ant, antMesmo: antMesmo, corteAnt: corteAnt, antInteiro: temAnt ? mesMap[ant] : null,
       fech: fech, canais: canais, sxs: sxs, acumAno: acumAno, mesesAno: mesesAno.length, mediaMovel: tres.length ? tres.reduce(function (a, b) { return a + b; }, 0) / tres.length : 0, nTres: tres.length,
-      grupos: grupos, totalG: totalG, ranking: ranking, diasUteis: diasUteis, diario: diario2, evol: evol,
+      grupos: grupos, totalG: totalG, ranking: ranking, diasUteis: diasUteis, diario: diario2, evol: evol, evolQ: evolQ,
       porEmp: { JMJ: somaL(ls, function (l) { return l.JMJ; }), JSM: somaL(ls, function (l) { return l.JSM; }) },
       vendedoresMes: todas.map(function (l) { return { nome: l.vend, grupo: l.grupo }; }),
     };
@@ -3065,7 +3067,10 @@ var CALC = (function () {
     }
 
     /* ---- evolução mensal ---- */
-    h += card('c12', 'Evolução mensal — ' + (v.evol.length ? v.evol[0].ano + (v.evol.length > 1 ? ' a ' + v.evol[v.evol.length - 1].ano : '') : ''), 'Faturamento total por mês, ano sobre ano. O ano do filtro acima aparece em destaque.', '<div class="graf"><canvas id="gEvol"></canvas></div>');
+    var anosEv = v.evol.length ? v.evol[0].ano + (v.evol.length > 1 ? ' a ' + v.evol[v.evol.length - 1].ano : '') : '';
+    var perEv = evolPerVendas(), descEv = perEv === 'ano' ? 'Total de cada ano (o ano em andamento vai até hoje).' : (perEv === 'tri' ? 'Por trimestre' : 'Mês a mês') + ', ano sobre ano. O ano do filtro acima aparece em destaque.';
+    h += card('c12', 'Evolução - Valores', 'Faturamento de ' + anosEv + '. ' + descEv, evolCtrlVendas() + '<div class="graf"><canvas id="gEvol"></canvas></div>');
+    h += card('c12', 'Evolução - Quantidades', 'Unidades vendidas de ' + anosEv + ' (taxas e embalagens não entram). ' + descEv, evolCtrlVendas() + '<div class="graf"><canvas id="gEvolQ"></canvas></div>');
 
     /* ---- roscas ---- */
     h += card('c6', 'Faturamento por empresa', 'Naturalle (JMJ) x Selecto (JSM) no mês e no filtro selecionados.', '<div class="graf"><canvas id="gEmp"></canvas></div>');
@@ -3210,16 +3215,45 @@ var CALC = (function () {
         var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textBaseline = 'middle';
         ch.getDatasetMeta(0).data.forEach(function (b, i) { var x = v.ranking[i]; ctx.fillText(R(x.venda) + (x.pct != null ? '  (' + P(x.pct) + ')' : ''), b.x + 6, b.y); }); ctx.restore(); } }] });
     }
-    /* evolução */
-    var oe = baseChart(); oe.scales.x.ticks.color = txt; oe.scales.x.ticks.font = { size: 11 }; oe.layout = { padding: { top: 18, right: 14 } }; oe.scales.y.beginAtZero = false; oe.plugins.legend = { display: true, position: 'bottom', labels: { color: txt, boxWidth: 12, font: { size: 11 }, usePointStyle: true } }; oe.plugins.tooltip.callbacks = { label: function (c) { return c.parsed.y == null ? null : ' ' + c.dataset.label + ': ' + R(c.parsed.y); } };
-    novoGrafico('gEvol', { type: 'line', data: { labels: ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'], datasets: v.evol.map(function (e, i) {
-      var atual = e.ano === v.ym.slice(0, 4); var cor = corDoAno(+e.ano); return { label: e.ano, data: e.valores, borderColor: cor, backgroundColor: cor, pointBackgroundColor: cor, borderWidth: atual ? 3.5 : 2, borderDash: [], pointRadius: atual ? 3 : 2.5, tension: 0.15, spanGaps: false };
-    }) }, options: oe, plugins: [{ id: 'rotEvol', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.font = '700 10px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center';
-      ch.data.datasets.forEach(function (ds, di) { if (ds.label !== v.ym.slice(0, 4)) return; var m = ch.getDatasetMeta(di); if (m.hidden) return; ctx.fillStyle = ds.borderColor; m.data.forEach(function (pt, i) { var x = ds.data[i]; if (x == null) return; ctx.fillText('R$' + (x / 100000).toFixed(0) + 'k', pt.x, pt.y - 8); }); }); ctx.restore(); } }] });
+    /* evolução: valores e quantidades, por mês, trimestre ou ano */
+    desenharEvolVendas('gEvol', v.evol, v.ym, false);
+    desenharEvolVendas('gEvolQ', v.evolQ, v.ym, true);
+    document.querySelectorAll('[data-evperv]').forEach(function (b) { b.onclick = function () { try { localStorage.setItem('painel.vendas.evolper', b.dataset.evperv); } catch (e) { } desenhar(); }; });
     /* roscas */
     var od = { responsive: true, maintainAspectRatio: false, cutout: '58%', plugins: { legend: { display: true, position: 'bottom', labels: { color: txt, boxWidth: 12, font: { size: 11.5 }, usePointStyle: true, padding: 14 } }, tooltip: { backgroundColor: cssVar('--c-tooltip') || '#2E2420', padding: 10, cornerRadius: 8, callbacks: { label: function (c) { var t = c.dataset.data.reduce(function (a, b) { return a + b; }, 0); return ' ' + c.label + ': ' + R(c.parsed) + ' (' + P(t ? c.parsed / t * 100 : 0) + ')'; } } } } };
     novoGrafico('gEmp', { type: 'doughnut', data: { labels: ['Naturalle', 'Selecto'], datasets: [{ data: [v.porEmp.JMJ, v.porEmp.JSM], backgroundColor: [cssVar('--c-jmj'), cssVar('--c-jsm')], borderColor: '#fff', borderWidth: 2 }] }, options: od, plugins: [rotulosRosca] });
     novoGrafico('gGrupoPizza', { type: 'doughnut', data: { labels: CALC.GRUPOS.map(function (g) { return NOME_GRUPO[g]; }), datasets: [{ data: v.grupos.map(function (g) { return g.venda; }), backgroundColor: [cssVar('--c-g1'), cssVar('--c-g2'), cssVar('--c-g3')], borderColor: '#fff', borderWidth: 2 }] }, options: od, plugins: [rotulosRosca] });
+  }
+  function evolPerVendas() { var p = null; try { p = localStorage.getItem('painel.vendas.evolper'); } catch (e) { } return p === 'tri' || p === 'ano' ? p : 'mes'; }
+  function evolCtrlVendas() {
+    var per = evolPerVendas(), b = function (m, t) { return '<button type="button" data-evperv="' + m + '" class="' + (per === m ? 'on' : '') + '">' + t + '</button>'; };
+    return '<div class="bi-evol-ctrl"><div class="bi-modo"><span>Ver por</span>' + b('mes', 'Mês') + b('tri', 'Trimestre') + b('ano', 'Ano') + '</div></div>';
+  }
+  /* lista = [{ ano, valores[12] }]; qtd = unidades (senão R$ em centavos) */
+  function desenharEvolVendas(id, lista, ym, qtd) {
+    var txt = cssVar('--text-secondary'), per = evolPerVendas(), anoF = ym.slice(0, 4);
+    var curto = function (x) { return qtd ? qtdCurta(x) : 'R$' + valorCurto(x); };
+    var soma = function (vals) { var t = null; vals.forEach(function (x) { if (x != null) t = (t || 0) + x; }); return t; };
+    var oe = baseChart(); oe.scales.x.ticks.color = txt; oe.scales.x.ticks.font = { size: 11 }; oe.layout = { padding: { top: 20, right: 34, left: 14 } }; oe.scales.y.beginAtZero = false;
+    if (qtd) oe.scales.y.ticks.callback = function (x) { return qtdCurta(x); };
+    oe.plugins.legend = { display: per !== 'ano', position: 'bottom', labels: { color: txt, boxWidth: 12, font: { size: 11 }, usePointStyle: true } };
+    oe.plugins.tooltip.callbacks = { label: function (c) { return c.parsed.y == null ? null : ' ' + c.dataset.label + ': ' + (qtd ? N(c.parsed.y) + ' unid.' : R(c.parsed.y)); } };
+    var labels, sets;
+    if (per === 'ano') {
+      labels = lista.map(function (e) { return e.ano; });
+      var cor0 = cssVar('--accent') || '#A15F1D';
+      sets = [{ label: 'Total do ano', data: lista.map(function (e) { return soma(e.valores); }), borderColor: cor0, backgroundColor: lista.map(function (e) { return corDoAno(+e.ano); }), pointBackgroundColor: lista.map(function (e) { return corDoAno(+e.ano); }), borderWidth: 3, pointRadius: 6, tension: 0.15, rotulo: true }];
+    } else {
+      var tri = per === 'tri';
+      labels = tri ? ['1º trimestre', '2º trimestre', '3º trimestre', '4º trimestre'] : ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+      sets = lista.map(function (e) {
+        var atual = e.ano === anoF, cor = corDoAno(+e.ano);
+        var d = tri ? [0, 1, 2, 3].map(function (q) { return soma(e.valores.slice(q * 3, q * 3 + 3)); }) : e.valores;
+        return { label: e.ano, data: d, borderColor: cor, backgroundColor: cor, pointBackgroundColor: cor, borderWidth: atual ? 3.5 : 2, borderDash: [], pointRadius: atual ? 3.5 : 2.5, tension: 0.15, spanGaps: false, rotulo: atual };
+      });
+    }
+    novoGrafico(id, { type: 'line', data: { labels: labels, datasets: sets }, options: oe, plugins: [{ id: 'rotEvol', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.font = '700 ' + (per === 'mes' ? 10 : 11.5) + 'px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center';
+      ch.data.datasets.forEach(function (ds, di) { if (!ds.rotulo) return; var m = ch.getDatasetMeta(di); if (m.hidden) return; ctx.fillStyle = ds.borderColor; m.data.forEach(function (pt, i) { var x = ds.data[i]; if (x == null) return; ctx.fillText(curto(x), pt.x, pt.y - 9); }); }); ctx.restore(); } }] });
   }
   function baseChartRotulo() { var o = baseChart(); o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.y); } }; return o; }
   var rotulosBarra = { id: 'rotulosBarra', afterDatasetsDraw: function (ch) { var ctx = ch.ctx; ctx.save(); ctx.fillStyle = cssVar('--text-primary'); ctx.font = '700 11px ' + (cssVar('--font-dados') || 'sans-serif'); ctx.textAlign = 'center';
@@ -5218,8 +5252,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var catsV = cats.slice().sort(function (a, b) { return b.nt - a.nt; });
     var subEmp = biSubEmp(it);
     el.innerHTML = '<div class="grade">' +
-      biCard('c12', 'Evolução mês a mês por ano', 'Uma linha por ano escolhido no filtro.' + biNotaImp(), '<div class="bi-evol-c" data-evc></div><div class="graf bi-evol"><canvas id="biEvol"></canvas></div>') +
-      biCard('c12', 'Evolução mês a mês por ano - Quantidades', 'Uma linha por ano escolhido no filtro. Unidades vendidas (taxas e embalagens não entram).', '<div class="bi-evol-c" data-evc></div><div class="graf bi-evol"><canvas id="biEvolQ"></canvas></div>') +
+      biCard('c12', 'Evolução - Valores', '<span data-evdesc></span>' + biNotaImp(), '<div class="bi-evol-c" data-evc></div><div class="graf bi-evol"><canvas id="biEvol"></canvas></div>') +
+      biCard('c12', 'Evolução - Quantidades', '<span data-evdesc></span> Unidades vendidas (taxas e embalagens não entram).', '<div class="bi-evol-c" data-evc></div><div class="graf bi-evol"><canvas id="biEvolQ"></canvas></div>') +
       biCard('c12', 'Faturamento por ano e mês', 'Comparação dos anos escolhidos, mês a mês.' + biNotaImp() + ' Clique num ano para abrir por empresa, e na empresa para abrir por categoria.', tabAno) +
       biCard('c12', 'Quantidade por ano e mês', 'Unidades vendidas, mês a mês (taxas e embalagens não entram). Clique num ano para abrir por empresa, e na empresa para abrir por categoria.', tabAnoQ) +
       biCard('c12', 'Vendas por ano e por mês', 'Quantas vendas (notas fiscais) foram feitas em cada mês. Clique num ano para abrir por empresa, e na empresa para abrir por categoria (a nota conta em cada categoria que ela tem).', tabAnoV) +
@@ -5243,6 +5277,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
     biEvolRedesenhar = function () {
       ['biEvol', 'biEvolQ'].forEach(function (id) { var cv = document.getElementById(id), ch = cv && window.Chart && Chart.getChart(cv); if (ch) { ch.destroy(); graficos = graficos.filter(function (g) { return g !== ch; }); } });
       el.querySelectorAll('[data-evc]').forEach(function (c) { c.innerHTML = biEvolCtrl(as); });
+      el.querySelectorAll('[data-evdesc]').forEach(function (c) { c.textContent = biEvolPer() === 'ano' ? 'Total de cada ano escolhido no filtro (só os meses do filtro).' : biEvolPer() === 'tri' ? 'Uma linha por ano escolhido no filtro, por trimestre.' : 'Uma linha por ano escolhido no filtro, mês a mês.'; });
+      el.querySelectorAll('[data-evper]').forEach(function (b) { b.onclick = function () { biEvol.per = b.dataset.evper; biEvolGravar(); biEvolRedesenhar(); }; });
       el.querySelectorAll('[data-evmodo]').forEach(function (b) { b.onclick = function () { biEvol.modo = b.dataset.evmodo; biEvolGravar(); biEvolRedesenhar(); }; });
       el.querySelectorAll('[data-evano]').forEach(function (b) { b.onclick = function () { biEvolTrocarAno(b.dataset.evano, as); }; });
       biLinhasAnos('biEvol', ms, as, valEvol, clonar(oBase)); biLinhasAnos('biEvolQ', ms, as, valEvolQ, clonar(oqBase));
@@ -5266,15 +5302,39 @@ function listaCarteira(root, c, st, mm3, ma3) {
   function biEvolGravar() { try { localStorage.setItem('painel.bi.evol', JSON.stringify(biEvol)); } catch (e) { } }
   /* lista vazia escolhida pela pessoa = nenhum ano em destaque (todas as linhas claras); sem escolha ainda = os 2 últimos anos */
   function biEvolDest(as) { if (Array.isArray(biEvol.dest) && !biEvol.dest.length) return []; var d = (biEvol.dest || []).filter(function (a) { return as.indexOf(a) >= 0; }); return d.length ? d : as.slice(-2); }
+  /* mês, trimestre ou ano: vale para os dois gráficos de evolução */
+  function biEvolPer() { return biEvol.per === 'tri' || biEvol.per === 'ano' ? biEvol.per : 'mes'; }
+  function biEvolModo() { return biEvolPer() === 'ano' && biEvol.modo === 'destaque' ? 'valores' : biEvol.modo; }
   function biEvolCtrl(as) {
-    var b = function (m, t) { return '<button type="button" data-evmodo="' + m + '" class="' + (biEvol.modo === m ? 'on' : '') + '">' + t + '</button>'; };
-    var dest = biEvolDest(as);
-    return '<div class="bi-evol-ctrl"><div class="bi-modo"><span>Mostrar</span>' + b('valores', 'Valores nas bolinhas') + b('limpas', 'Linhas limpas') + b('destaque', 'Destaque') + '</div>' +
-      (biEvol.modo === 'destaque' ? '<div class="bi-evol-anos"><span>Anos em destaque</span>' + as.slice().reverse().map(function (a) { var on = dest.indexOf(a) >= 0; return '<button type="button" data-evano="' + a + '" class="' + (on ? 'on' : '') + '" style="--cor:' + corDoAno(+a) + '"><i></i>' + a + '</button>'; }).join('') + '</div>' : '') + '</div>';
+    var b = function (m, t) { return '<button type="button" data-evmodo="' + m + '" class="' + (biEvolModo() === m ? 'on' : '') + '">' + t + '</button>'; };
+    var bp = function (m, t) { return '<button type="button" data-evper="' + m + '" class="' + (biEvolPer() === m ? 'on' : '') + '">' + t + '</button>'; };
+    var dest = biEvolDest(as), porAno = biEvolPer() === 'ano';
+    return '<div class="bi-evol-ctrl"><div class="bi-modo"><span>Ver por</span>' + bp('mes', 'Mês') + bp('tri', 'Trimestre') + bp('ano', 'Ano') + '</div>' +
+      '<div class="bi-modo"><span>Mostrar</span>' + b('valores', 'Valores nas bolinhas') + b('limpas', 'Linhas limpas') + (porAno ? '' : b('destaque', 'Destaque')) + '</div>' +
+      (biEvolModo() === 'destaque' ? '<div class="bi-evol-anos"><span>Anos em destaque</span>' + as.slice().reverse().map(function (a) { var on = dest.indexOf(a) >= 0; return '<button type="button" data-evano="' + a + '" class="' + (on ? 'on' : '') + '" style="--cor:' + corDoAno(+a) + '"><i></i>' + a + '</button>'; }).join('') + '</div>' : '') + '</div>';
   }
-  function biLinhasAnos(id, ms, as, valor, o) {
-    var modo = biEvol.modo, labels = ms.map(function (m) { return MESES_AB[+m - 1]; }), dest = biEvolDest(as);
-    var vals = []; as.forEach(function (a) { ms.forEach(function (m) { var v = valor(a, m); if (v) vals.push(v); }); });
+  function biLinhasAnos(id, ms, as, valor0, o) {
+    var modo = biEvolModo(), per = biEvolPer(), dest = biEvolDest(as);
+    /* trimestre: soma dos meses do filtro em cada trimestre; ano: uma linha só, com o total de cada ano */
+    var soma = function (a, lista) { var t = null; lista.forEach(function (m) { var v = valor0(a, m); if (v != null) t = (t || 0) + v; }); return t; };
+    var chaves, labels, valor;
+    if (per === 'tri') {
+      chaves = ['1', '2', '3', '4'].filter(function (q) { return ms.some(function (m) { return Math.ceil(+m / 3) === +q; }); });
+      labels = chaves.map(function (q) { return q + 'º trimestre'; });
+      valor = function (a, q) { return soma(a, ms.filter(function (m) { return Math.ceil(+m / 3) === +q; })); };
+    } else if (per === 'ano') {
+      chaves = as; labels = as;
+    } else { chaves = ms; labels = ms.map(function (m) { return MESES_AB[+m - 1]; }); valor = valor0; }
+    if (per === 'ano') {
+      var dadosA = as.map(function (a) { return soma(a, ms); });
+      var vA = dadosA.filter(function (v) { return v; }), mnA = vA.length ? Math.min.apply(null, vA) : 0;
+      o.scales.y.beginAtZero = false; o.scales.y.suggestedMin = Math.floor(mnA * 0.85);
+      o.plugins.legend = { display: false };
+      var corA = cssVar('--accent') || '#A15F1D';
+      biGraf(id, { type: 'line', data: { labels: labels, datasets: [{ label: 'Total do ano', data: dadosA, borderColor: corA, backgroundColor: as.map(function (a) { return corDoAno(+a); }), pointBorderColor: corA, tension: .25, spanGaps: true, borderWidth: 3, pointRadius: 6, pointHoverRadius: 9, semRotulo: modo === 'limpas' }] }, options: o });
+      return;
+    }
+    var vals = []; as.forEach(function (a) { chaves.forEach(function (m) { var v = valor(a, m); if (v) vals.push(v); }); });
     var mn = vals.length ? Math.min.apply(null, vals) : 0;
     o.scales.y.beginAtZero = false; o.scales.y.suggestedMin = Math.floor(mn * 0.9);
     o.plugins.legend.labels.font = { size: 13, weight: '700' }; o.plugins.legend.labels.boxWidth = 10; o.plugins.legend.labels.boxHeight = 10;
@@ -5283,7 +5343,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     else o.plugins.legend.onClick = function () { };
     var cor = function (a, claro) { var c = corDoAno(+a); return claro ? c + '55' : c; };
     biGraf(id, { type: 'line', data: { labels: labels, datasets: as.map(function (a, k) {
-      var ds = { label: a, data: ms.map(function (m) { var v = valor(a, m); return v == null ? null : v; }), borderColor: cor(a), backgroundColor: cor(a), borderDash: [], tension: .3, spanGaps: true, borderWidth: 2.5, pointRadius: 3.5, pointHoverRadius: 7 };
+      var ds = { label: a, data: chaves.map(function (m) { var v = valor(a, m); return v == null ? null : v; }), borderColor: cor(a), backgroundColor: cor(a), borderDash: [], tension: .3, spanGaps: true, borderWidth: 2.5, pointRadius: 3.5, pointHoverRadius: 7 };
       if (modo === 'limpas') ds.semRotulo = true;
       if (modo === 'destaque') { var forte = dest.indexOf(a) >= 0; ds.borderColor = ds.backgroundColor = cor(a, !forte); ds.borderWidth = forte ? 3.5 : 1.5; ds.pointRadius = forte ? 4 : 0; ds.pointHoverRadius = forte ? 7 : 4; ds.semRotulo = !forte; ds.order = forte ? 0 : 1; }
       return ds;
