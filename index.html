@@ -1064,6 +1064,10 @@ table.rank-table.lc-fin th { letter-spacing: 0.02em; }
 .bi-fixo .bi-abas { margin: 0; padding-bottom: 10px; }
 @media (max-width: 900px) { .bi-fixo { position: static; } }
 
+.bi-evol-anos button.bi-evol-limpa { margin-left: 6px; border-style: dashed; color: #8A5A2B; background: transparent; }
+.bi-evol-anos button.bi-evol-limpa:hover:not(:disabled) { background: #FBF1E4; border-color: #A15F1D; }
+.bi-evol-anos button.bi-evol-limpa:disabled { opacity: .45; cursor: default; }
+
 </style>
 </head>
 <body>
@@ -3344,6 +3348,7 @@ var CALC = (function () {
       el.querySelectorAll('[data-evcv] [data-evper]').forEach(function (b) { b.onclick = function () { evA = EV_V; EV_V.st.per = b.dataset.evper; biEvolGravar(); EV_V.redesenhar(); }; });
       el.querySelectorAll('[data-evcv] [data-evmodo]').forEach(function (b) { b.onclick = function () { evA = EV_V; EV_V.st.modo = b.dataset.evmodo; biEvolGravar(); EV_V.redesenhar(); }; });
       el.querySelectorAll('[data-evcv] [data-evano]').forEach(function (b) { b.onclick = function () { evA = EV_V; biEvolTrocarAno(b.dataset.evano, as); }; });
+      el.querySelectorAll('[data-evcv] [data-evlimpa]').forEach(function (b) { b.onclick = function () { evA = EV_V; EV_V.st.dest = []; biEvolGravar(); EV_V.redesenhar(); }; });
       biLinhasAnos('gEvol', ms, as, valV, oV()); biLinhasAnos('gEvolQ', ms, as, valQ, oQ());
     };
     EV_V.redesenhar();
@@ -5380,6 +5385,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
       el.querySelectorAll('[data-evper]').forEach(function (b) { b.onclick = function () { evA.st.per = b.dataset.evper; biEvolGravar(); biEvolRedesenhar(); }; });
       el.querySelectorAll('[data-evmodo]').forEach(function (b) { b.onclick = function () { evA.st.modo = b.dataset.evmodo; biEvolGravar(); biEvolRedesenhar(); }; });
       el.querySelectorAll('[data-evano]').forEach(function (b) { b.onclick = function () { biEvolTrocarAno(b.dataset.evano, as); }; });
+      el.querySelectorAll('[data-evc] [data-evlimpa]').forEach(function (b) { b.onclick = function () { evA = EV_BI; evA.st.dest = []; biEvolGravar(); EV_BI.redesenhar(); }; });
       biLinhasAnos('biEvol', ms, as, valEvol, clonar(oBase)); biLinhasAnos('biEvolQ', ms, as, valEvolQ, clonar(oqBase));
     };
     biEvolRedesenhar();
@@ -5414,7 +5420,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var dest = biEvolDest(as), porAno = biEvolPer() === 'ano';
     return '<div class="bi-evol-ctrl"><div class="bi-modo"><span>Ver por</span>' + bp('mes', 'Mês') + bp('tri', 'Trimestre') + bp('ano', 'Ano') + '</div>' +
       '<div class="bi-modo"><span>Mostrar</span>' + b('valores', 'Valores nas bolinhas') + b('limpas', 'Linhas limpas') + (porAno ? '' : b('destaque', 'Destaque')) + '</div>' +
-      (biEvolModo() === 'destaque' ? '<div class="bi-evol-anos"><span>Anos em destaque</span>' + as.slice().map(function (a) { var on = dest.indexOf(a) >= 0; return '<button type="button" data-evano="' + a + '" class="' + (on ? 'on' : '') + '" style="--cor:' + corDoAno(+a) + '"><i></i>' + a + '</button>'; }).join('') + '</div>' : '') + '</div>';
+      (biEvolModo() === 'destaque' ? '<div class="bi-evol-anos"><span>Anos em destaque</span>' + as.slice().map(function (a) { var on = dest.indexOf(a) >= 0; return '<button type="button" data-evano="' + a + '" class="' + (on ? 'on' : '') + '" style="--cor:' + corDoAno(+a) + '"><i></i>' + a + '</button>'; }).join('') +
+        '<button type="button" class="bi-evol-limpa" data-evlimpa' + (dest.length ? '' : ' disabled') + ' title="Desmarcar todos os anos">✕ Limpar selecionados</button></div>' : '') + '</div>';
   }
   function biLinhasAnos(id, ms, as, valor0, o) {
     var modo = biEvolModo(), per = biEvolPer(), dest = biEvolDest(as);
