@@ -1540,6 +1540,9 @@ var CALC = (function () {
       var k = S(q);
       if (vend[k]) return vend[k];
       var v, w = /^WEBSIB · (.*)$/.exec(String(q || '').trim());
+      /* vendedores que venderam no WEBSIB e continuaram no Questor: juntam com o cadastro de hoje (mesmo nome e grupo) */
+      var WEB_IGUAL = { 'ALLYSON': 'ALLYSON CESAR NUNES DE OLIVEIRA - JSM' };
+      if (w && WEB_IGUAL[S(w[1])] && vend[S(WEB_IGUAL[S(w[1])])]) return vend[S(WEB_IGUAL[S(w[1])])];
       /* vendedores do sistema antigo (2014-2019): ficam com o nome do WEBSIB e "(até 2019)", sem juntar com quem vende hoje */
       if (w) v = /^(VENDAS DIRETAS|DISTRIBUIDOR(ES)?)$/.test(S(w[1])) || !w[1] ? { nome: '{EMP} (VENDA DIRETA / DISTRIBUIDORES)', grupo: 'Outros canais', pct: null } : { nome: w[1].toUpperCase() + ' (ATÉ 2019)', grupo: 'Vendedores da casa', pct: null };
       else if (!k) v = { nome: 'SEM VENDEDOR', grupo: 'Outros canais', pct: null };
