@@ -1026,6 +1026,7 @@ th.ord-on, th.ord-on .ord-seta { color: #A15F1D; opacity: 1; }
      • ITENS     → "Faturamento por Documento" com produtos (a base do painel)
      • VENDEDOR  → "Faturamento por Vendedor" (quem vendeu cada nota)
      • DOCUMENTO → "Faturamento por Documento" sem produtos (usado para conferir totais)
+     • WEBSIB    → vendas de 2014 a 2019 do sistema antigo, já convertidas para os códigos do painel
    As posições das colunas são achadas por âncoras (textos fixos do relatório),
    então uma coluna vazia a mais ou a menos no Questor não quebra a leitura.
    ===================================================================== */
@@ -1226,9 +1227,33 @@ var QUESTOR = (function () {
     return out;
   }
 
+  /* ---------- WEBSIB: vendas antigas (2014-2019), um arquivo por ano, preparado a partir do sistema antigo ----------
+     Cabeçalho: EMPRESA;DATA;NF;COD_CLIENTE;CLIENTE;NOME_FANTASIA;VENDEDOR;BAIRRO;CIDADE;UF;COD_PRODUTO;PRODUTO;QTDE_UN;VL_PRODUTOS
+     COD_CLIENTE = código do Questor (cliente ligado) ou "W" + número (cliente que só existiu no WEBSIB). */
+  var CAB_WEBSIB = ['EMPRESA', 'DATA', 'NF', 'COD_CLIENTE', 'CLIENTE', 'NOME_FANTASIA', 'VENDEDOR', 'BAIRRO', 'CIDADE', 'UF', 'COD_PRODUTO', 'PRODUTO', 'QTDE_UN', 'VL_PRODUTOS'];
+  function ehWebsib(r) { return !!r && CAB_WEBSIB.every(function (h, i) { return semAcento(r[i]) === h; }); }
+  function lerWebsib(rows) {
+    var out = [];
+    for (var i = 1; i < rows.length; i++) {
+      var r = rows[i], emp = empresaDe(r[0]), dia = data(r[1]);
+      if (!emp || !dia) continue;
+      out.push({ emp: emp, data: dia, doc: so_digitos(r[2]), codCli: String(r[3] || '').trim().toUpperCase(), cli: String(r[4] || '').trim(), fantasia: String(r[5] || '').trim(),
+        vend: String(r[6] || '').replace(/\s+/g, ' ').trim(), bairro: semAcento(r[7]), cidade: semAcento(r[8]), uf: semAcento(r[9]),
+        codProd: String(r[10] || '').trim(), prod: String(r[11] || '').trim(), qtde: num(r[12]), valor: cent(r[13]) });
+    }
+    return out;
+  }
+
   /* Lê um arquivo inteiro. Devolve null se não for um relatório conhecido. */
   function ler(texto) {
     var rows = parseCSV(texto);
+    if (rows.length && ehWebsib(rows[0])) {
+      var w = { tipo: 'WEBSIB', empresa: '', linhas: lerWebsib(rows) };
+      var dw = w.linhas.map(function (x) { return x.data; }).sort();
+      w.cobreIni = w.min = dw[0] || null; w.cobreFim = w.max = dw[dw.length - 1] || null;
+      w.total = w.totalNF = w.linhas.reduce(function (s, x) { return s + x.valor; }, 0);
+      return w;
+    }
     var c = classificar(rows);
     if (!c) return null;
     var res = { tipo: c.tipo, empresa: c.empresa, emitido: c.emitido, ini: c.ini, fim: c.fim, linhas: [] };
@@ -1430,8 +1455,10 @@ var CALC = (function () {
     function resolver(q) {
       var k = S(q);
       if (vend[k]) return vend[k];
-      var v;
-      if (!k) v = { nome: 'SEM VENDEDOR', grupo: 'Outros canais', pct: null };
+      var v, w = /^WEBSIB · (.*)$/.exec(String(q || '').trim());
+      /* vendedores do sistema antigo (2014-2019): ficam com o nome do WEBSIB e "(até 2019)", sem juntar com quem vende hoje */
+      if (w) v = /^(VENDAS DIRETAS|DISTRIBUIDOR(ES)?)$/.test(S(w[1])) || !w[1] ? { nome: '{EMP} (VENDA DIRETA / DISTRIBUIDORES)', grupo: 'Outros canais', pct: null } : { nome: w[1].toUpperCase() + ' (ATÉ 2019)', grupo: 'Vendedores da casa', pct: null };
+      else if (!k) v = { nome: 'SEM VENDEDOR', grupo: 'Outros canais', pct: null };
       else if (/IFOOD/.test(k)) v = { nome: 'IFOOD {EMP}', grupo: 'Outros canais', pct: null };
       else if (/99 ?FOOD/.test(k)) v = { nome: '99 FOOD', grupo: 'Outros canais', pct: null };
       else if (/^(JMJ|J M J|JSM)\b/.test(k) || /RE TORRES/.test(k)) v = { nome: '{EMP} (VENDA DIRETA / DISTRIBUIDORES)', grupo: 'Outros canais', pct: null };
@@ -1464,7 +1491,8 @@ var CALC = (function () {
     }).filter(Boolean);
     var semVend = 0;
     var itens = base.itens.map(function (it, ix) {
-      var q = base.notas[it.emp + '|' + it.doc];
+      var web = it.origem && it.origem.indexOf('WEBSIB') === 0;
+      var q = web ? it.origem : base.notas[it.emp + '|' + it.doc];
       if (q == null) semVend++;
       var v = resolver(q || '');
       var l = linhaDe(it.prod);
@@ -1477,7 +1505,9 @@ var CALC = (function () {
          a mesma loja na Naturalle e na Selecto vira um cliente só. Sem nome fantasia, fica o código em cada empresa. */
       o.codK = it.codCli || S(it.cli); // código do cliente (a aba Produtos da consultoria conta lojas pelo código)
       var fant = it.codCli ? clientes[it.emp + ':' + it.codCli] : null;
-      if (fant) { o.cliK = 'N:' + chaveNome(fant); o.loja = fant; }
+      /* cliente que só existiu no WEBSIB: código "W..." (o mesmo nas duas empresas), com o nome do WEBSIB */
+      if (/^W\d/.test(it.codCli)) { o.cliK = 'W:' + it.codCli; o.loja = it.cli; }
+      else if (fant) { o.cliK = 'N:' + chaveNome(fant); o.loja = fant; }
       else { o.cliK = it.codCli ? it.emp + ':' + it.codCli : S(it.cli); o.loja = it.cli + (it.codCli ? ' · ' + it.codCli : ''); }
       o.consumidor = CONSUMIDOR.test(S(it.cli));
       return o;
@@ -4688,7 +4718,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     biEndM = m; biEndM._n = n; biEndChave = [e1, e2]; return m;
   }
   function biTemEnd() { return biEndMapa()._n > 0; }
-  var BI_CF = 'CONSUMIDOR FINAL', BI_SC = 'SEM CADASTRO';
+  var BI_CF = 'CONSUMIDOR FINAL', BI_SC = 'CLIENTES SEM ENDEREÇO'; /* sem bairro e cidade no cadastro (Questor ou WEBSIB): uma linha só, no fim */
   function biEndDe(i) { return i._end !== undefined ? i._end : (i._end = biEndMapa()[i.codCli] || null); }
   function biCid(i) {
     if (i._cid !== undefined) return i._cid;
@@ -4872,7 +4902,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
     }
     var L = c.L.map(function (g) { return Object.assign({}, g); });
     if (qtd) L = L.filter(function (g) { return g.qt > 0; }); /* em quantidades, taxas e embalagens não entram */
-    L.sort(n.ord === 'nome' ? function (a, b) { return String(a.k).localeCompare(String(b.k), 'pt-BR'); } : function (a, b) { return b[campo] - a[campo]; });
+    var ordem = n.ord === 'nome' ? function (a, b) { return String(a.k).localeCompare(String(b.k), 'pt-BR'); } : function (a, b) { return b[campo] - a[campo]; };
+    L.sort(function (a, b) { return (a.k === BI_SC) - (b.k === BI_SC) || ordem(a, b); });
     if (niveis.length > 1) L.forEach(function (g) { var its = c.por[g.k], resto = niveis.slice(1); g.filhosFn = function () { return biArv(its, resto, qtd); }; });
     return L;
   }
@@ -5328,10 +5359,15 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var nL = { k: kL, ord: 'valor' }, nB = { k: biBai, nome: function (i) { return biBai(i).split(' · ')[0]; } };
     var nCli = { k: function (i) { return i.cliK; }, nome: function (i) { return i.loja; } };
     var L = biAgrupar(it, kL).sort(function (a, b) { return b[campo] - a[campo]; });
-    var semCad = it.filter(function (i) { return kL(i) === BI_SC; }).reduce(function (s, i) { return s + i[campo]; }, 0), tot = it.reduce(function (s, i) { return s + i[campo]; }, 0) || 1;
+    var semCad = 0, cliSem = {}, tot = it.reduce(function (s, i) { return s + i[campo]; }, 0) || 1;
+    it.forEach(function (i) { if (kL(i) === BI_SC) { semCad += i[campo]; cliSem[i.cliK] = 1; } });
+    var nSem = Object.keys(cliSem).length;
+    var obsSem = nSem ? ' <b>Obs: ' + N(nSem) + (nSem === 1 ? ' cliente sem endereço' : ' clientes sem endereço') + '</b> (' + (semCad / tot < 0.001 ? 'menos de 0,1%' : P(semCad / tot * 100, 1)) + ' do faturamento), somados na linha "Clientes sem endereço".' : '';
+    /* gráfico: os 20 maiores e, no fim, a linha dos clientes sem endereço */
+    var Lg = L.filter(function (l) { return l.k !== BI_SC; }).slice(0, 20).concat(L.filter(function (l) { return l.k === BI_SC; }));
     var ex = [{ h: 'Clientes', v: function (l) { return N(l.nClis); } }, { h: 'Notas', v: function (l) { return N(l.nNotas); } }, { h: 'Ticket médio', v: function (l) { return R(l.nNotas ? l[campo] / l.nNotas : 0); } }, { h: 'Unidades', v: function (l) { return N(l.qt); } }];
     var exQ = [ex[0], ex[1]], qNota = 'Unidades vendidas em cada mês (taxas e embalagens não entram).';
-    var obs = ' Endereço pelo cadastro de clientes do Questor; "Consumidor final" = vendas sem cliente identificado' + (semCad ? '; "Sem cadastro" = clientes que ainda não estão no relatório de cadastro (' + (semCad / tot < 0.001 ? 'menos de 0,1%' : P(semCad / tot * 100, 1)) + ' do faturamento)' : '') + '.';
+    var obs = ' Endereço pelo cadastro de clientes do Questor (até 2019, clientes que só existiram no WEBSIB: endereço do WEBSIB); "Consumidor final" = vendas sem cliente identificado.' + obsSem;
     var sing = nome.toLowerCase(), art = cidade ? 'numa cidade' : 'num bairro';
     var tabs = cidade ? [
       ['Cidades mês a mês: Bairro - Valores', biNotaImp().trim() + ' Clique ' + art + ' para abrir por bairro.', [nL, nB], false],
@@ -5345,12 +5381,13 @@ function listaCarteira(root, c, st, mm3, ma3) {
       ['Bairros mês a mês: Vendedor - Valores', biNotaImp().trim() + ' Clique ' + art + ' para abrir por vendedor.', [nL, BI_NV.vend], false]
     ];
     el.innerHTML = '<div class="grade">' +
-      biCard('c12', 'Faturamento por ' + sing, (L.length > 20 ? (cidade ? 'As 20 maiores' : 'Os 20 maiores') + ' no período filtrado.' : 'Total do período filtrado.') + obs, '<div class="graf" style="height:' + biAltura(L.length) + 'px"><canvas id="biLoc"></canvas></div>') +
+      biCard('c12', 'Faturamento por ' + sing, (L.length - (nSem ? 1 : 0) > 20 ? (cidade ? 'As 20 maiores' : 'Os 20 maiores') + ' no período filtrado.' : 'Total do período filtrado.') + obs, '<div class="graf" style="height:' + Math.max(260, Lg.length * 32 + 44) + 'px"><canvas id="biLoc"></canvas></div>') +
       tabs.map(function (t, k) {
-        return biCard('c12', t[0], t[1], biBusca('loc' + biAba + k, 'Buscar ' + sing + '…') + biMatriz(biArv(it, t[2], t[3]), pers, t[3] ? { titulo: nome, qtd: true, extra: exQ } : { titulo: nome, extra: ex }));
+        return biCard('c12', t[0], t[1] + obsSem, biBusca('loc' + biAba + k, 'Buscar ' + sing + '…') + biMatriz(biArv(it, t[2], t[3]), pers, t[3] ? { titulo: nome, qtd: true, extra: exQ } : { titulo: nome, extra: ex }));
       }).join('') + '</div>';
     biLigarAbrir(el);
-    biRanking('biLoc', L, 20, cidade ? '#2F4B7C' : '#3F7D52');
+    var corL = cidade ? '#2F4B7C' : '#3F7D52';
+    biRanking('biLoc', Lg, Lg.length, Lg.map(function (l) { return l.k === BI_SC ? '#9AA0A6' : corL; }));
   }
   function biDist(el, it, pers, M) {
     var campo = biCampo(), di = it.filter(function (i) { return CALC.ehDistribuidor(M, i); });
