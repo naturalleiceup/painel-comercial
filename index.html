@@ -2891,7 +2891,21 @@ var CALC = (function () {
   }
   window.addEventListener('resize', function () { fixarTopoVendas(); });
 
+  /* redesenhar a tela mantendo a rolagem onde estava (filtros, botões); trocar de aba ou de seção volta ao topo */
+  var irTopo = false;
   function desenhar() {
+    if (irTopo) { irTopo = false; desenharTela(); return; }
+    var y = window.scrollY || 0, b = document.body;
+    if (y > 0) b.style.minHeight = document.documentElement.scrollHeight + 'px';
+    try { desenharTela(); } finally {
+      if (y > 0) {
+        window.scrollTo(0, y);
+        clearTimeout(desenhar._t);
+        desenhar._t = setTimeout(function () { if (Math.abs((window.scrollY || 0) - y) < 2) { b.style.minHeight = ''; window.scrollTo(0, y); } else b.style.minHeight = ''; }, 600);
+      }
+    }
+  }
+  function desenharTela() {
     aplicarCategoria();
     var M = estado.M;
     if (!M) { telaArquivos(); return; }
@@ -3523,7 +3537,7 @@ var CALC = (function () {
   function ligarProd(el) {
     var c = $('#pCat'); if (c) c.onchange = function (e) { estadoProd.cat = e.target.value; desenhar(); };
     el.querySelectorAll('[data-met]').forEach(function (b) { b.onclick = function () { estadoProd.metrica = b.dataset.met; desenhar(); }; });
-    el.querySelectorAll('[data-vendmix]').forEach(function (tr) { tr.onclick = function () { estado.vend = tr.dataset.vendmix; desenhar(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
+    el.querySelectorAll('[data-vendmix]').forEach(function (tr) { tr.onclick = function () { estado.vend = tr.dataset.vendmix; irTopo = true; desenhar(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
   }
   function tabelaVar(l) {
     if (!l.length) return vazio('Nada a mostrar.');
@@ -4128,7 +4142,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     estado.sec = sec; if (sub) estado.sub[sec] = sub;
     if (sec === 'vendas' && sub) estado.aba = sub;
     try { history.replaceState(null, '', '#' + sec + (sec === 'vendas' ? '/' + estado.aba : estado.sub[sec] ? '/' + estado.sub[sec] : '')); } catch (e) { }
-    desenhar(); window.scrollTo(0, 0);
+    irTopo = true; desenhar(); window.scrollTo(0, 0);
   }
   function lerHash() {
     var h = (location.hash || '').replace(/^#\/?/, '').split('/');
@@ -5300,7 +5314,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var bt = $('#biHistDeNovo'); if (bt) bt.onclick = function () { biHist.st = null; desenhar(); };
     var bcl = $('#biCliLimpa'); if (bcl) bcl.onclick = function () { biF.cliF = []; biF.cliR = []; desenhar(); };
     $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cids: [], bais: [], cliF: [], cliR: [], busca: {} }; desenhar(); };
-    el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; desenhar(); }; });
+    el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; irTopo = true; desenhar(); window.scrollTo(0, 0); }; });
     var corpo = $('#biCorpo');
     if (!it.length) { corpo.innerHTML = vazio('Nenhuma venda com esses filtros.'); return; }
     /* mesmos cartões de resumo da aba Geral, em todas as abas; em Distribuidores, só as vendas para distribuidores */
