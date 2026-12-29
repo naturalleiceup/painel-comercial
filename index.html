@@ -5416,11 +5416,11 @@ function listaCarteira(root, c, st, mm3, ma3) {
     biEvolRedesenhar = EV_BI.redesenhar = function () {
       evA = EV_BI;
       ['biEvol', 'biEvolQ'].forEach(function (id) { var cv = document.getElementById(id), ch = cv && window.Chart && Chart.getChart(cv); if (ch) { ch.destroy(); graficos = graficos.filter(function (g) { return g !== ch; }); } });
-      el.querySelectorAll('[data-evc]').forEach(function (c) { c.innerHTML = biEvolCtrl(as); });
+      el.querySelectorAll('[data-evc]').forEach(function (c) { c.innerHTML = biEvolCtrl(as, true); });
       el.querySelectorAll('[data-evdesc]').forEach(function (c) { c.textContent = biEvolPer() === 'ano' ? 'Total de cada ano escolhido no filtro (só os meses do filtro).' : biEvolPer() === 'tri' ? 'Uma linha por ano escolhido no filtro, por trimestre.' : 'Uma linha por ano escolhido no filtro, mês a mês.'; });
       el.querySelectorAll('[data-evper]').forEach(function (b) { b.onclick = function () { evA.st.per = b.dataset.evper; biEvolGravar(); biEvolRedesenhar(); }; });
       el.querySelectorAll('[data-evmodo]').forEach(function (b) { b.onclick = function () { evA.st.modo = b.dataset.evmodo; biEvolGravar(); biEvolRedesenhar(); }; });
-      el.querySelectorAll('[data-evano]').forEach(function (b) { b.onclick = function () { biEvolTrocarAno(b.dataset.evano, as); }; });
+      el.querySelectorAll('[data-evano]').forEach(function (b) { b.onclick = function () { evA = EV_BI; if (biEvolModo() !== 'destaque') { evA.st.modo = 'destaque'; evA.st.dest = [b.dataset.evano]; biEvolGravar(); evA.redesenhar(); } else biEvolTrocarAno(b.dataset.evano, as); }; });
       el.querySelectorAll('[data-evc] [data-evlimpa]').forEach(function (b) { b.onclick = function () { evA = EV_BI; evA.st.dest = []; biEvolGravar(); EV_BI.redesenhar(); }; });
       biLinhasAnos('biEvol', ms, as, valEvol, clonar(oBase)); biLinhasAnos('biEvolQ', ms, as, valEvolQ, clonar(oqBase));
     };
