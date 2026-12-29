@@ -2880,6 +2880,14 @@ var CALC = (function () {
   }
   function avisoRapido(t) { var d = document.createElement('div'); d.className = 'aviso-rapido'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
   function listaFiltro(x) { return !x || x === 'todos' ? [] : Array.isArray(x) ? x : [x]; }
+  /* Vendas: ao rolar, o título e os botões do topo sobem; ficam presos só os filtros e as abas (como nas Análises BI) */
+  function fixarTopoVendas() {
+    var t = raiz.querySelector('.topo'), m = t && t.querySelector('.marca');
+    if (!t || !m) return;
+    t.style.top = -(m.offsetTop + m.offsetHeight) + 'px';
+  }
+  window.addEventListener('resize', function () { fixarTopoVendas(); });
+
   function desenhar() {
     aplicarCategoria();
     var M = estado.M;
@@ -2923,6 +2931,7 @@ var CALC = (function () {
       '<nav class="abas">' + abasVendas().map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
       '</div></header><main id="conteudo"></main>';
     biLigarSel(raiz.querySelector('.topo'), aplicarFiltroVendas);
+    fixarTopoVendas();
     var vl = $('#vLimpa'); if (vl) vl.onclick = function () { var Mb = estado.Mbase || estado.M; estado.per = null; estado.ym = Mb.meses[Mb.meses.length - 1]; estado.emp = 'todas'; estado.campo = 'valor'; estado.grupo = 'todos'; estado.vend = 'todos'; estado.cats = []; desenhar(); };
     raiz.querySelectorAll('[data-emp]').forEach(function (b) { b.onclick = function () { estado.emp = b.dataset.emp; desenhar(); }; });
     raiz.querySelectorAll('[data-campo]').forEach(function (b) { b.onclick = function () { estado.campo = b.dataset.campo; desenhar(); }; });
