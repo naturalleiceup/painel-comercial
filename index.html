@@ -1078,6 +1078,11 @@ table.rank-table.lc-fin th { letter-spacing: 0.02em; }
 .topo-in { max-width: none; padding-left: 22px; padding-right: 22px; }
 main { max-width: none; padding-left: 22px; padding-right: 22px; }
 
+/* filtros de Vendas na mesma caixa das Análises BI */
+.topo .bi-filtros.vendas-filtros { position: static; box-shadow: 0 4px 14px rgba(110,63,18,.06); margin: 6px 0 10px; }
+.vendas-filtros .msel-btn { height: 36px; }
+.vendas-notas { display: flex; flex-direction: column; gap: 4px; margin: -2px 0 10px; }
+
 </style>
 </head>
 <body>
@@ -2890,26 +2895,26 @@ var CALC = (function () {
       '<div class="marca"><h1>' + esc(M.cfg.empresa_nome || CFG.titulo || 'Painel Comercial') + '</h1><span class="sub">Painel comercial' + (atual ? ' · atualizado em ' + atual : '') +
       (estado.modo === 'previa' ? ' · prévia' : estado.modo === 'arquivos' ? ' · arquivos deste computador' : '') + '</span>' +
       '<div class="acoes">' + botoesVendas() + (estado.modo === 'api' ? '<button class="btn pri" id="btAtualizar">⟳ Atualizar dados</button>' : '') + '</div></div>' +
-      '<div class="filtros">' +
-      '<div class="filtros-ms">' + filtroPeriodoVendas((estado.Mbase || M).meses) + '</div>' +
-      '<div class="seg" role="group" aria-label="Empresa">' + [['todas', 'Todas'], ['JMJ', 'Naturalle'], ['JSM', 'Selecto']].map(function (e) {
-        return '<button data-emp="' + e[0] + '" class="' + (estado.emp === e[0] && !fixo ? 'on' : (fixo && e[0] === 'todas' ? 'on' : '')) + '"' + (fixo ? ' disabled' : '') + '>' +
+      /* mesma caixa de filtros das Análises BI: Empresa, Imposto, Ano, Mês, Grupos, Vendedores, Produtos e Limpar numa linha */
+      '<div class="bi-filtros vendas-filtros">' +
+      '<div class="bi-seg"><span class="msel-rot">Empresa</span><div class="seg" role="group" aria-label="Empresa">' + [['todas', 'Todas'], ['JMJ', 'Naturalle'], ['JSM', 'Selecto']].map(function (e) {
+        return '<button type="button" data-emp="' + e[0] + '" class="' + (estado.emp === e[0] && !fixo ? 'on' : (fixo && e[0] === 'todas' ? 'on' : '')) + '"' + (fixo ? ' disabled' : '') + '>' +
           (e[0] === 'JMJ' ? '<span class="dot" style="background:var(--c-jmj)"></span>' : e[0] === 'JSM' ? '<span class="dot" style="background:var(--c-jsm)"></span>' : '') + e[1] + '</button>';
-      }).join('') + '</div>' +
-      '<div class="seg" role="group" aria-label="Valor">' + [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']].map(function (e) {
-        return '<button data-campo="' + e[0] + '" class="' + ((fixo ? 'valor' : estado.campo) === e[0] ? 'on' : '') + '"' + (fixo ? ' disabled' : '') + '>' + e[1] + '</button>';
-      }).join('') + '</div>' +
-      (!fixo ? '<div class="linha-filtros">' +
-        (/^(geral|rankings|carteira|produtos)$/.test(estado.aba) && !ehVendedor() ? filtrosGrupoVend() : '') +
-        filtroCategoria() +
-        (estado.cats.length ? '<span class="nota" style="margin:0">Mostrando só <b>' + esc(estado.cats.join(', ')) + '</b>. As metas continuam as do mês inteiro (todas as categorias).</span>' : '') +
-      '</div>' : '') +
-      (fixo ? '<span class="nota" style="margin:0">Remuneração e campanha usam sempre o total das duas empresas, sem imposto, e um mês só (o último marcado).</span>' : '') +
-      (estado.rotPer ? '<span class="nota per-nota" style="margin:0">Período: <b>' + esc(estado.rotPer.longo) + '</b>. Valores e metas somados; o que só vale para um mês (ritmo, projeção, dia a dia, semanas, carteira) fica escondido.</span>' : '') +
-      '</div>' +
+      }).join('') + '</div></div>' +
+      '<div class="bi-seg"><span class="msel-rot">Imposto</span><div class="seg" role="group" aria-label="Imposto">' + [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']].map(function (e) {
+        return '<button type="button" data-campo="' + e[0] + '" class="' + ((fixo ? 'valor' : estado.campo) === e[0] ? 'on' : '') + '"' + (fixo ? ' disabled' : '') + '>' + e[1] + '</button>';
+      }).join('') + '</div></div>' +
+      filtroPeriodoVendas((estado.Mbase || M).meses) +
+      (!fixo ? (/^(geral|rankings|carteira|produtos)$/.test(estado.aba) && !ehVendedor() ? filtrosGrupoVend() : '') + filtroCategoria() : '') +
+      '<button type="button" class="bi-limpa" id="vLimpa" title="Limpar todos os filtros">↺<span class="txt"> Limpar</span></button></div>' +
+      ((estado.cats.length && !fixo) || fixo || estado.rotPer ? '<div class="vendas-notas">' +
+        (estado.cats.length && !fixo ? '<span class="nota" style="margin:0">Mostrando só <b>' + esc(estado.cats.join(', ')) + '</b>. As metas continuam as do mês inteiro (todas as categorias).</span>' : '') +
+        (fixo ? '<span class="nota" style="margin:0">Remuneração e campanha usam sempre o total das duas empresas, sem imposto, e um mês só (o último marcado).</span>' : '') +
+        (estado.rotPer ? '<span class="nota" style="margin:0">Período: <b>' + esc(estado.rotPer.longo) + '</b>. Valores e metas somados; o que só vale para um mês (ritmo, projeção, dia a dia, semanas, carteira) fica escondido.</span>' : '') + '</div>' : '') +
       '<nav class="abas">' + abasVendas().map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
       '</div></header><main id="conteudo"></main>';
     biLigarSel(raiz.querySelector('.topo'), aplicarFiltroVendas);
+    var vl = $('#vLimpa'); if (vl) vl.onclick = function () { var Mb = estado.Mbase || estado.M; estado.per = null; estado.ym = Mb.meses[Mb.meses.length - 1]; estado.emp = 'todas'; estado.campo = 'valor'; estado.grupo = 'todos'; estado.vend = 'todos'; estado.cats = []; desenhar(); };
     raiz.querySelectorAll('[data-emp]').forEach(function (b) { b.onclick = function () { estado.emp = b.dataset.emp; desenhar(); }; });
     raiz.querySelectorAll('[data-campo]').forEach(function (b) { b.onclick = function () { estado.campo = b.dataset.campo; desenhar(); }; });
     raiz.querySelectorAll('[data-aba]').forEach(function (b) { b.onclick = function () { ir('vendas', b.dataset.aba); }; });
@@ -4887,7 +4892,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
      ANÁLISES BI — abas largas com filtros de múltipla escolha
      (ano, mês, empresa, imposto, grupos, vendedores, produtos). Lista vazia = "Todos".
      ===================================================================== */
-  var BI_ABAS = [['geral', 'Geral'], ['grupo', 'Grupo Vendas'], ['vendedor', 'Vendedor'], ['cidade', 'Cidade'], ['bairro', 'Bairro'], ['dist', 'Distribuidores'], ['clientes', 'Clientes'], ['produtos', 'Produtos']];
+  var BI_ABAS = [['geral', 'Visão geral'], ['grupo', 'Grupo Vendas'], ['vendedor', 'Vendedor'], ['cidade', 'Cidade'], ['bairro', 'Bairro'], ['dist', 'Distribuidores'], ['clientes', 'Clientes'], ['produtos', 'Produtos']];
   var MESES_AB = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   var biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cids: [], bais: [], cliF: [], cliR: [], busca: {} };
   /* endereço de cada cliente (cadastro do Questor), pelo código: vem com os dados de Vendas e com os anos antigos */
