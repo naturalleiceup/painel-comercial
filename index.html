@@ -5120,6 +5120,17 @@ function listaCarteira(root, c, st, mm3, ma3) {
         return '<button type="button" data-biemp="' + e[0] + '" class="' + (emp === e[0] ? 'on' : '') + '">' + (e[0] === 'JMJ' ? '<span class="dot" style="background:var(--c-jmj)"></span>' : e[0] === 'JSM' ? '<span class="dot" style="background:var(--c-jsm)"></span>' : '') + e[1] + '</button>';
       }).join('') + '</div></div>';
   }
+  /* botão "Limpar filtros" (linha das abas) centralizado embaixo do filtro Imposto */
+  function biCentrarLimpa() {
+    var b = document.getElementById('biLimpa'), f = document.querySelector('.bi-fixo .msel[data-ms="imp"]');
+    if (!b || !f) return;
+    b.style.marginRight = '0px';
+    var rf = f.getBoundingClientRect(), rb = b.getBoundingClientRect(), nav = b.parentNode.getBoundingClientRect();
+    if (!rf.width) return;
+    var dir = nav.right - (rf.left + rf.width / 2 + rb.width / 2);
+    b.style.marginRight = Math.max(0, Math.round(dir)) + 'px';
+  }
+  window.addEventListener('resize', function () { biCentrarLimpa(); });
   function biCampo() { return biF.imp.indexOf('valor') >= 0 ? 'valor' : 'valorNF'; }
   function biDois() { return biF.imp.length > 1; }
   function biK(c) { var v = (c || 0) / 100; return Math.abs(v) >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : N(v); }
@@ -5330,7 +5341,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
       (biHist.st === 'erro' ? '<div class="bi-aviso">Não consegui buscar os anos antigos agora; mostrando só os anos do painel de Vendas. <button type="button" id="biHistDeNovo">Tentar de novo</button></div>' : '') +
       '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '<button type="button" class="bi-limpa" id="biLimpa" title="Limpar todos os filtros">↺<span class="txt"> Limpar filtros</span></button></nav></div>' + '<div id="biTopo"></div><div id="biCorpo"></div>';
     el.innerHTML = h;
-    biLigarSel(el);
+    biLigarSel(el); biCentrarLimpa();
     el.querySelectorAll('[data-biemp]').forEach(function (b) { b.onclick = function () { var v = b.dataset.biemp; biF.emp = v === 'todas' ? [] : [v]; biUlt = null; desenhar(); }; });
     var bt = $('#biHistDeNovo'); if (bt) bt.onclick = function () { biHist.st = null; desenhar(); };
     $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cids: [], bais: [], cliF: [], cliR: [], busca: {} }; desenhar(); };
