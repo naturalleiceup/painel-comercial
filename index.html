@@ -3241,12 +3241,13 @@ var CALC = (function () {
     if (v.diario.length && !per) {
       var zer = v.diario.filter(function (l) { return l.zeros; });
       var brl = function (x) { return 'R$ ' + Math.round((x || 0) / 100).toLocaleString('pt-BR'); };
-      h += card('c12', 'Desempenho diário — quem não bateu a meta do dia', 'Vermelho = dia sem nenhuma venda. Âmbar = vendeu, mas abaixo da meta do dia. Verde = bateu a meta do dia. Fins de semana e feriados informados não entram na conta. Em "Todos", os canais (iFood, distribuidores) ficam de fora porque vendem por pedido; escolha o grupo "Outros Canais" para vê-los.',
+      h += card('c12', 'Desempenho diário — vendas no dia', 'Verde = o vendedor fez vendas no dia. Vermelho = não fez vendas no dia. Fins de semana e feriados informados não entram na conta. Em "Todos", os canais (iFood, distribuidores) ficam de fora porque vendem por pedido; escolha o grupo "Outros Canais" para vê-los.',
         '<div class="diario-scroll"><table class="diario-table"><thead><tr><th class="vend-name-h">Vendedor</th>' + v.diasUteis.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr></thead><tbody>' +
         v.diario.map(function (l) { return '<tr><td class="vend-name">' + esc(l.nome) + '</td>' + l.cel.map(function (c, i) {
           if (c == null) return '<td><span class="diario-cell future">–</span></td>';
-          var cls = c === 0 ? 'zero' : c === 1 ? 'warn' : 'ok';
-          return '<td><span class="diario-cell ' + cls + '" title="Dia ' + v.diasUteis[i] + (l.metaDia ? ' · meta do dia: ' + brl(l.metaDia) : '') + '">' + (c === 0 ? '✕' : '●') + '</span></td>'; }).join('') + '</tr>'; }).join('') +
+          /* só vendeu ou não vendeu no dia (sem comparar com a meta do dia) */
+          var cls = c === 0 ? 'zero' : 'ok';
+          return '<td><span class="diario-cell ' + cls + '" title="Dia ' + v.diasUteis[i] + (c === 0 ? ' · sem vendas' : ' · com vendas') + '">' + (c === 0 ? '✕' : '●') + '</span></td>'; }).join('') + '</tr>'; }).join('') +
         '</tbody></table></div>' + (zer.length ? '<div class="diario-summary"><b>' + zer.length + ' vendedor(es)</b> com dia(s) sem nenhuma venda este mês: ' + zer.map(function (l) { return esc(l.nome) + ' (' + l.zeros + ')'; }).join(', ') + '.</div>' : '<div class="diario-summary">Nenhum vendedor ficou um dia sem vender até agora neste mês.</div>'));
     }
 
