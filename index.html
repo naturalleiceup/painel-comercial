@@ -5551,8 +5551,13 @@ function listaCarteira(root, c, st, mm3, ma3) {
     o.scales.y.beginAtZero = false; o.scales.y.suggestedMin = Math.floor(mn * 0.9);
     o.plugins.legend.labels.font = { size: 13, weight: '700' }; o.plugins.legend.labels.boxWidth = 10; o.plugins.legend.labels.boxHeight = 10;
     o.plugins.legend.labels.sort = function (x, y) { return x.text < y.text ? -1 : 1; };
-    if (modo === 'destaque') o.plugins.legend.onClick = function (e, item) { biEvolTrocarAno(item.text, as); };
-    else o.plugins.legend.onClick = function () { };
+    var est = evA; /* estado deste gráfico (Vendas ou Análises BI) */
+    if (modo === 'destaque') {
+      o.plugins.legend.onClick = function (e, item) { setTimeout(function () { evA = est; biEvolTrocarAno(item.text, as); }, 0); };
+      /* clicar numa linha marca ou desmarca o ano dela, como os botões de "Anos em destaque" */
+      o.onClick = function (e, els, ch) { var a = biLinhaPerto(ch, e); if (a) setTimeout(function () { evA = est; biEvolTrocarAno(a, as); }, 0); }; /* depois do clique: o gráfico é refeito */
+      o.onHover = function (e, els, ch) { var c = ch.canvas; if (c) c.style.cursor = biLinhaPerto(ch, e) ? 'pointer' : ''; };
+    } else o.plugins.legend.onClick = function () { };
     var cor = function (a, claro) { var c = corDoAno(+a); return claro ? c + '55' : c; };
     biGraf(id, { type: 'line', data: { labels: labels, datasets: as.map(function (a, k) {
       var ds = { label: a, data: chaves.map(function (m) { var v = valor(a, m); return v == null ? null : v; }), borderColor: cor(a), backgroundColor: cor(a), borderDash: [], tension: .3, spanGaps: true, borderWidth: 2.5, pointRadius: 3.5, pointHoverRadius: 7 };
@@ -5560,6 +5565,22 @@ function listaCarteira(root, c, st, mm3, ma3) {
       if (modo === 'destaque') { var forte = dest.indexOf(a) >= 0; ds.borderColor = ds.backgroundColor = cor(a, !forte); ds.borderWidth = forte ? 3.5 : 1.5; ds.pointRadius = forte ? 4 : 0; ds.pointHoverRadius = forte ? 7 : 4; ds.semRotulo = !forte; ds.order = forte ? 0 : 1; }
       return ds;
     }) }, options: o });
+  }
+  /* ano da linha mais perto do clique (até 12 px), medindo a distância até cada trecho entre dois pontos */
+  function biLinhaPerto(ch, e) {
+    var x = e.x, y = e.y, melhor = null, dmin = 12;
+    if (x == null || y == null) return null;
+    ch.data.datasets.forEach(function (ds, di) {
+      if (!ch.isDatasetVisible(di)) return;
+      var pts = ch.getDatasetMeta(di).data.filter(function (p, i) { return ds.data[i] != null && isFinite(p.x) && isFinite(p.y); });
+      for (var i = 0; i < pts.length; i++) {
+        var a = pts[i], b = pts[i + 1] || a, dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+        var t = L ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L)) : 0;
+        var d = Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+        if (d < dmin) { dmin = d; melhor = ds.label; }
+      }
+    });
+    return melhor;
   }
   var biEvolRedesenhar = null;
   function biEvolTrocarAno(a, as) {
