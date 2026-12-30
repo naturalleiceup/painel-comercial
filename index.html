@@ -1095,6 +1095,14 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 /* Gráficos de evolução: "Ver por" e "Mostrar" na mesma linha; anos em destaque na linha de baixo */
 .bi-evol-l1 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 28px; }
 
+/* Análises BI: botão "Limpar filtros" na linha das abas, no fim à direita */
+.bi-abas #biLimpa { margin-left: auto; align-self: center; height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 800; color: var(--text-primary); background: #fff; border: 1px solid #CDBBA5; border-radius: 999px; padding: 0 14px; white-space: nowrap; flex: none; }
+.bi-abas #biLimpa:hover { background: #FBF1E4; border-color: #A15F1D; }
+.bi-filtros:not(.bi-filtros-cli) .msel[data-ms="imp"] { flex: 1.3 1 0; }
+.bi-filtros:not(.bi-filtros-cli) .msel[data-ms="cliR"] { flex: 1.55 1 0; }
+.bi-filtros:not(.bi-filtros-cli) .msel[data-ms="cliF"] { flex: 1.3 1 0; }
+.bi-filtros .msel-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 </style>
 </head>
 <body>
@@ -4990,24 +4998,25 @@ function listaCarteira(root, c, st, mm3, ma3) {
     M._biItK = chave; return (M._biIt = biItensF(M));
   }
   function biItensF(M) {
-    var A = biConj(biF.anos), Ms = biConj(biF.meses), E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais);
+    var A = biConj(biF.anos), Ms = biConj(biF.meses), E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais), CF = biConj(biF.cliF), CR = biConj(biF.cliR);
     return M.itens.filter(function (i) {
-      return (!A || A[i.ym.slice(0, 4)]) && (!Ms || Ms[i.ym.slice(5)]) && (!E || E[i.emp]) && (!G || G[biGrp(i)]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]);
+      return (!A || A[i.ym.slice(0, 4)]) && (!Ms || Ms[i.ym.slice(5)]) && (!E || E[i.emp]) && (!G || G[biGrp(i)]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!CF || CF[i.cliK]) && (!CR || CR[biRazaoK(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]);
     });
   }
   /* Filtros ligados: as opções de cada filtro vêm só das vendas que passam pelos OUTROS filtros
      (ex.: grupo Representantes marcado → em Vendedores só aparecem os representantes). */
-  var BI_DIMS = ['anos', 'meses', 'emp', 'grupos', 'vends', 'cats', 'cids', 'bais'];
+  var BI_DIMS = ['anos', 'meses', 'emp', 'grupos', 'vends', 'cats', 'cids', 'bais', 'cliF', 'cliR'];
   var biUlt = null; /* último filtro aplicado: ele manda quando os outros precisam ser ajustados */
-  function biValDim(i) { return [i.ym.slice(0, 4), i.ym.slice(5), i.emp, biGrp(i), CALC.pessoaDe(i.vend), biCat(i), biCid(i), biBai(i)]; }
+  function biValDim(i) { return [i.ym.slice(0, 4), i.ym.slice(5), i.emp, biGrp(i), CALC.pessoaDe(i.vend), biCat(i), biCid(i), biBai(i), i.cliK, biRazaoK(i)]; }
   function biOpcoesBrutas(M) {
     var chave = JSON.stringify(BI_DIMS.map(function (d) { return biF[d]; }));
     if (M._biOpK === chave) return M._biOp;
-    var sel = BI_DIMS.map(function (d) { return biConj(biF[d]); }), tem = BI_DIMS.map(function () { return {}; });
+    var sel = BI_DIMS.map(function (d) { return biConj(biF[d]); }), tem = BI_DIMS.map(function () { return {}; }), nD = BI_DIMS.length, rotF = {}, rotR = {};
     M.itens.forEach(function (i) {
       var v = biValDim(i), falha = -1, n = 0;
-      for (var k = 0; k < 8; k++) if (sel[k] && !sel[k][v[k]]) { n++; falha = k; if (n > 1) return; }
-      if (n === 0) { for (var k2 = 0; k2 < 8; k2++) tem[k2][v[k2]] = 1; } else tem[falha][v[falha]] = 1;
+      if (!rotF[i.cliK]) rotF[i.cliK] = i.loja || i.cli || i.cliK; if (!rotR[v[9]]) rotR[v[9]] = i.cli || i.loja || v[9];
+      for (var k = 0; k < nD; k++) if (sel[k] && !sel[k][v[k]]) { n++; falha = k; if (n > 1) return; }
+      if (n === 0) { for (var k2 = 0; k2 < nD; k2++) tem[k2][v[k2]] = 1; } else tem[falha][v[falha]] = 1;
     });
     var ord = function (o) { return Object.keys(o).filter(function (x) { return x; }).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }); };
     M._biOpK = chave;
@@ -5020,9 +5029,13 @@ function listaCarteira(root, c, st, mm3, ma3) {
       vends: ord(tem[4]).map(function (v) { return [v, v]; }),
       cats: CALC.CATS.filter(function (c) { return tem[5][c]; }).map(function (c) { return [c, c]; }),
       cids: biOrdLocal(Object.keys(tem[6])).map(function (c) { return [c, c]; }),
-      bais: biOrdLocal(Object.keys(tem[7])).map(function (b) { return [b, b]; })
+      bais: biOrdLocal(Object.keys(tem[7])).map(function (b) { return [b, b]; }),
+      cliF: biOrdRot(tem[8], rotF),
+      cliR: biOrdRot(tem[9], rotR)
     });
   }
+  /* clientes em ordem alfabética do nome mostrado */
+  function biOrdRot(t, rot) { return Object.keys(t).filter(Boolean).map(function (k) { return [k, String(rot[k] || k)]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'pt-BR'); }); }
   /* cidades/bairros em ordem alfabética; "Consumidor final" e "Sem cadastro" no fim */
   function biOrdLocal(a) { var fim = function (x) { return x === BI_CF || x === BI_SC ? 1 : 0; }; return a.filter(Boolean).sort(function (x, y) { return fim(x) - fim(y) || x.localeCompare(y, 'pt-BR'); }); }
   function biOpcoes(M) {
@@ -5105,9 +5118,6 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var emp = biF.emp.length === 1 ? biF.emp[0] : 'todas', imp = biCampo();
     return '<div class="bi-seg"><span class="msel-rot">Empresa</span><div class="seg" role="group" aria-label="Empresa">' + [['todas', 'Todas'], ['JMJ', 'Naturalle'], ['JSM', 'Selecto']].map(function (e) {
         return '<button type="button" data-biemp="' + e[0] + '" class="' + (emp === e[0] ? 'on' : '') + '">' + (e[0] === 'JMJ' ? '<span class="dot" style="background:var(--c-jmj)"></span>' : e[0] === 'JSM' ? '<span class="dot" style="background:var(--c-jsm)"></span>' : '') + e[1] + '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="bi-seg"><span class="msel-rot">Imposto</span><div class="seg" role="group" aria-label="Imposto">' + [['valor', 'Sem imposto'], ['valorNF', 'Com imposto']].map(function (e) {
-        return '<button type="button" data-biimp="' + e[0] + '" class="' + (imp === e[0] ? 'on' : '') + '">' + e[1] + '</button>';
       }).join('') + '</div></div>';
   }
   function biCampo() { return biF.imp.indexOf('valor') >= 0 ? 'valor' : 'valorNF'; }
@@ -5311,34 +5321,18 @@ function listaCarteira(root, c, st, mm3, ma3) {
     }
     var M = biModelo(); biMg = M; var op = biOpcoes(M);
     if (!BI_ABAS.some(function (a) { return a[0] === biAba; })) biAba = 'geral';
-    var it = biItens(M), pers = biPeriodos(it), filtroCli = '';
-    /* aba Produtos: filtrar por cliente (nome fantasia e/ou razão social) */
-    if (biAba === 'produtos') {
-      var semC = it.filter(function (i) { return !i.consumidor; });
-      var cF = biConj(biF.cliF), cR = biConj(biF.cliR);
-      var opF = {}, opR = {};
-      semC.forEach(function (i) { var r = biRazaoK(i); if (!cR || cR[r]) opF[i.cliK] = i.loja; if (!cF || cF[i.cliK]) opR[r] = i.cli; });
-      var lista = function (o) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return String(a[1]).localeCompare(String(b[1]), 'pt-BR'); }); };
-      biF.cliF = biF.cliF.filter(function (k) { return opF[k]; }); biF.cliR = biF.cliR.filter(function (k) { return opR[k]; });
-      cF = biConj(biF.cliF); cR = biConj(biF.cliR);
-      if (cF || cR) it = it.filter(function (i) { return !i.consumidor && (!cF || cF[i.cliK]) && (!cR || cR[biRazaoK(i)]); });
-      filtroCli = '<div class="bi-filtros bi-filtros-cli"><span class="bi-filtros-tit">Produtos de um cliente</span>' +
-        biSel('cliF', 'Cliente (nome fantasia)', lista(opF), biF.cliF) + biSel('cliR', 'Cliente (razão social)', lista(opR), biF.cliR) +
-        ((cF || cR) ? '<button type="button" class="bi-limpa" id="biCliLimpa">✕ Todos os clientes</button>' : '') + '</div>';
-    }
+    var it = biItens(M), pers = biPeriodos(it);
     var h = cabecalho('Análises BI', 'Visão ampla, com vários anos, meses, empresas e vendedores ao mesmo tempo.') +
       '<div class="bi-fixo"><div class="bi-filtros">' + biBotoesEmpImp() + biSel('anos', 'Ano', op.anos, biF.anos) + biSel('meses', 'Mês', op.meses, biF.meses) +
       biSel('grupos', 'Grupos', op.grupos, biF.grupos) + biSel('vends', 'Vendedores', op.vends, biF.vends) + biSel('cats', 'Produtos', op.cats, biF.cats) +
-      (biTemEnd() ? biSel('cids', 'Cidade', op.cids, biF.cids) + biSel('bais', 'Bairro', op.bais, biF.bais) : '') +
-      '<button type="button" class="bi-limpa" id="biLimpa" title="Limpar todos os filtros">↺<span class="txt"> Limpar</span></button></div>' +
+      biSel('cliF', 'Cliente', op.cliF, biF.cliF) + biSel('cliR', 'Cliente Razão Social', op.cliR, biF.cliR) +
+      (biTemEnd() ? biSel('cids', 'Cidade', op.cids, biF.cids) + biSel('bais', 'Bairro', op.bais, biF.bais) : '') + biSel('imp', 'Imposto', op.imp, biF.imp, true) + '</div>' +
       (biHist.st === 'erro' ? '<div class="bi-aviso">Não consegui buscar os anos antigos agora; mostrando só os anos do painel de Vendas. <button type="button" id="biHistDeNovo">Tentar de novo</button></div>' : '') +
-      '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav></div>' + filtroCli + '<div id="biTopo"></div><div id="biCorpo"></div>';
+      '<nav class="abas bi-abas">' + BI_ABAS.map(function (a) { return '<button data-bi="' + a[0] + '" class="' + (biAba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '<button type="button" class="bi-limpa" id="biLimpa" title="Limpar todos os filtros">↺<span class="txt"> Limpar filtros</span></button></nav></div>' + '<div id="biTopo"></div><div id="biCorpo"></div>';
     el.innerHTML = h;
     biLigarSel(el);
     el.querySelectorAll('[data-biemp]').forEach(function (b) { b.onclick = function () { var v = b.dataset.biemp; biF.emp = v === 'todas' ? [] : [v]; biUlt = null; desenhar(); }; });
-    el.querySelectorAll('[data-biimp]').forEach(function (b) { b.onclick = function () { biF.imp = [b.dataset.biimp]; biUlt = null; desenhar(); }; });
     var bt = $('#biHistDeNovo'); if (bt) bt.onclick = function () { biHist.st = null; desenhar(); };
-    var bcl = $('#biCliLimpa'); if (bcl) bcl.onclick = function () { biF.cliF = []; biF.cliR = []; desenhar(); };
     $('#biLimpa').onclick = function () { biUlt = null; biF = { anos: [], meses: [], emp: [], imp: ['valor'], grupos: [], vends: [], cats: [], cids: [], bais: [], cliF: [], cliR: [], busca: {} }; desenhar(); };
     el.querySelectorAll('[data-bi]').forEach(function (b) { b.onclick = function () { biAba = b.dataset.bi; irTopo = true; desenhar(); window.scrollTo(0, 0); }; });
     var corpo = $('#biCorpo');
@@ -5741,9 +5735,9 @@ function listaCarteira(root, c, st, mm3, ma3) {
   function biItensSemPeriodo(M) {
     var chave = JSON.stringify(BI_DIMS.slice(2).map(function (d) { return biF[d]; }));
     if (M._biSpK === chave) return M._biSp;
-    var E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais);
+    var E = biConj(biF.emp), G = biConj(biF.grupos), V = biConj(biF.vends), C = biConj(biF.cats), Ci = biConj(biF.cids), Ba = biConj(biF.bais), CF = biConj(biF.cliF), CR = biConj(biF.cliR);
     M._biSpK = chave;
-    return (M._biSp = M.itens.filter(function (i) { return (!E || E[i.emp]) && (!G || G[biGrp(i)]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]); }));
+    return (M._biSp = M.itens.filter(function (i) { return (!E || E[i.emp]) && (!G || G[biGrp(i)]) && (!V || V[CALC.pessoaDe(i.vend)]) && (!C || C[biCat(i)]) && (!CF || CF[i.cliK]) && (!CR || CR[biRazaoK(i)]) && (!Ci || Ci[biCid(i)]) && (!Ba || Ba[biBai(i)]); }));
   }
   /* "Clientes finalizados": compraram antes e estão sem comprar há mais de N meses, contados até o último dia com venda do mês de referência.
      Valores e compras somam todo o histórico carregado (Naturalle = JMJ, Selecto = JSM). */
