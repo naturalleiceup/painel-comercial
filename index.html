@@ -3247,7 +3247,8 @@ var CALC = (function () {
       var brl = function (x) { return 'R$ ' + Math.round((x || 0) / 100).toLocaleString('pt-BR'); };
       h += card('c12', 'Desempenho diário — vendas no dia', 'Verde = o vendedor fez vendas no dia. Vermelho = não fez vendas no dia. Fins de semana e feriados informados não entram na conta. Em "Todos", os canais (iFood, distribuidores) ficam de fora porque vendem por pedido; escolha o grupo "Outros Canais" para vê-los.',
         '<div class="diario-scroll"><table class="diario-table"><thead><tr><th class="vend-name-h">Vendedor</th>' + v.diasUteis.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        v.diario.map(function (l) { return '<tr><td class="vend-name">' + esc(l.nome) + '</td>' + l.cel.map(function (c, i) {
+        /* sempre em ordem alfabética do nome do vendedor */
+        v.diario.slice().sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome), 'pt-BR'); }).map(function (l) { return '<tr><td class="vend-name">' + esc(l.nome) + '</td>' + l.cel.map(function (c, i) {
           if (c == null) return '<td><span class="diario-cell future">–</span></td>';
           /* só vendeu ou não vendeu no dia (sem comparar com a meta do dia) */
           var cls = c === 0 ? 'zero' : 'ok';
