@@ -3311,7 +3311,7 @@ var CALC = (function () {
       var dH = S.realizado - S.meta;
       h += '<div class="h2-status s-' + corH + '"><i></i>' + (dH >= 0 ? '+' : '−') + R(Math.abs(dH)) + ' ' + (dH >= 0 ? 'acima' : 'abaixo') + ' da meta do mês' +
         /* quanto falta (ou sobra) só de quem tem meta no mês, ao lado da diferença do faturamento total */
-        '<span class="h2-falta"> / ' + (v.faltaMeta > 0 ? '−' : '+') + R(Math.abs(v.faltaMeta)) + ' de Vendedores e Representantes com Metas ' + (v.aberto ? 'até ' + dd : 'no mês') + '</span></div>';
+        '<span class="h2-falta"> / ' + (v.faltaMeta > 0 ? '−' : '+') + R(Math.abs(v.faltaMeta)) + ' de Vendedores e Representantes com metas ' + (v.faltaMeta > 0 ? 'abaixo' : 'acima') + ' da meta do mês</span></div>';
     } else if (temAnt) {
       var dA = S.realizado - v.antMesmo;
       h += '<div class="h2-status s-' + corH + '"><i></i>' + (dA >= 0 ? '+' : '−') + R(Math.abs(dA)) + ' ' + (dA >= 0 ? 'acima' : 'abaixo') + ' de ' + mAb + ' até ' + ddAnt + ' — sem meta neste recorte</div>';
