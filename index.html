@@ -1404,8 +1404,8 @@ var BASE = (function () {
     ['empresa_nome', 'Naturalle · Selecto', 'Nome que aparece no topo do painel'],
     ['faixas_vendedor', '0=0,5; 80,01=1; 90=1,2; 100=1,5', 'Vendedores da casa: a partir de X% da meta = Y% de comissão sobre o faturamento sem imposto (vale para a venda do mês toda)'],
     ['supervisor', 'Rodrigo', 'Nome do supervisor no painel. Vazio = não calcula'],
-    ['supervisor_linhas', 'RODRIGO; RODRIGO · GELATOS', 'Linhas de venda do supervisor (picolé e sorvete dele): ficam fora da régua dos vendedores'],
-    ['dividir_vendedor', 'RODRIGO: sorvete = RODRIGO · GELATOS / Representantes', 'Divide um vendedor pelo tipo de produto: NOME: tipo = Nome novo / Grupo'],
+    ['supervisor_linhas', 'RODRIGO · PICOLÉS; RODRIGO · GELATOS', 'Linhas de venda do supervisor (picolé e sorvete dele): ficam fora da régua dos vendedores'],
+    ['dividir_vendedor', 'RODRIGO: picole = RODRIGO · PICOLÉS / Vendedores da casa; RODRIGO: !picole = RODRIGO · GELATOS / Representantes', 'Divide um vendedor pelo tipo de produto: NOME: tipo = Nome novo / Grupo (!tipo = tudo menos esse tipo)'],
     ['distribuidores', 'FOCO DISTRIBUIDORA; NATURAL MOSSORO DISTRIBUIDORA', 'Clientes que contam como "Distribuidores" (parte do nome do cliente, separe com ;). O resto da venda direta fica em "iFood e venda direta"'],
     ['canal_outros', 'FERNANDA; JACKSON', 'Vendedores que entram no canal "Outros" da aba Representatividade (separe com ;)'],
     ['supervisor_base', 'picole', 'Atingimento da equipe para a faixa do supervisor: picole  ou  picole+sorvete'],
@@ -1579,11 +1579,12 @@ var CALC = (function () {
       return (cacheLinha[p] = r ? { linha: r.linha, tipo: r.tipo } : { linha: 'Outros', tipo: 'outros' });
     }
 
-    /* um vendedor dividido pelo tipo de produto (ex.: Rodrigo: picolé na casa, sorvete como representante)
-       Config "dividir_vendedor":  Rodrigo: sorvete = Rodrigo · Gelatos / Representantes */
+    /* um vendedor dividido pelo tipo de produto (ex.: Rodrigo: picolé na casa, o resto como representante)
+       Config "dividir_vendedor":  RODRIGO: picole = RODRIGO · PICOLÉS / Vendedores da casa; RODRIGO: !picole = RODRIGO · GELATOS / Representantes
+       ("!picole" = tudo o que não é picolé: sorvete, taxas, embalagens e outros) */
     var divisoes = String(cfg.dividir_vendedor || '').split(';').map(function (p) {
-      var m = /^\s*([^:]+):\s*([a-zA-Zé]+)\s*=\s*([^/]+?)\s*(?:\/\s*(.+))?\s*$/.exec(p);
-      return m ? { de: S(m[1]), tipo: S(m[2]).toLowerCase(), nome: m[3].trim(), grupo: grupoValido(m[4] || 'Representantes') } : null;
+      var m = /^\s*([^:]+):\s*(!?)\s*([a-zA-Zé]+)\s*=\s*([^/]+?)\s*(?:\/\s*(.+))?\s*$/.exec(p);
+      return m ? { de: S(m[1]), neg: !!m[2], tipo: S(m[3]).toLowerCase(), nome: m[4].trim(), grupo: grupoValido(m[5] || 'Representantes') } : null;
     }).filter(Boolean);
     var semVend = 0;
     var itens = base.itens.map(function (it, ix) {
@@ -1594,7 +1595,7 @@ var CALC = (function () {
       var l = linhaDe(it.prod);
       var o = Object.assign({}, it); o.ix = ix;
       var nomeV = v.nome.replace(/\{EMP\}/g, it.emp), grupoV = v.grupo;
-      divisoes.forEach(function (d) { if (S(nomeV) === d.de && l.tipo === d.tipo) { nomeV = d.nome; grupoV = d.grupo; } });
+      divisoes.forEach(function (d) { if (S(nomeV) === d.de && (d.neg ? l.tipo !== d.tipo : l.tipo === d.tipo)) { nomeV = d.nome; grupoV = d.grupo; } });
       o.vend = nomeV; o.grupo = grupoV; o.ym = it.data.slice(0, 7); o.dia = +it.data.slice(8, 10);
       o.linha = l.linha; o.tipo = l.tipo;
       /* loja = nome fantasia (relatório "Faturamento por Documento"), como no painel da consultoria:
