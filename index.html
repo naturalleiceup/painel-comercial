@@ -5080,9 +5080,19 @@ function listaCarteira(root, c, st, mm3, ma3) {
       w.querySelector('.msel-btn').onclick = function (e) { e.stopPropagation(); var ab = pop.hidden; fechar(); pop.hidden = !ab; if (ab) { biAjustarPop(pop, cks.length); if (busca) busca.focus(); } };
       pop.onclick = function (e) { e.stopPropagation(); };
       /* busca na lista: com texto, "Todos" marca/desmarca só o que aparece */
-      if (busca) busca.oninput = function () { var q = biS(busca.value); cks.forEach(function (c) { c.parentNode.hidden = !!q && biS(c.parentNode.textContent).indexOf(q) < 0; }); };
+      /* como o filtro do Excel: ao buscar com tudo marcado, a lista começa desmarcada e só fica marcado o que você escolher;
+         se já havia clientes escolhidos, eles continuam marcados e o novo se soma a eles */
+      var marcarTodos = function () { if (all) { var vs = visiveis(); all.checked = vs.length > 0 && vs.every(function (x) { return x.checked; }); } };
+      if (busca) busca.oninput = function () {
+        var q = biS(busca.value);
+        if (q && !w._buscou && [].every.call(cks, function (x) { return x.checked; })) cks.forEach(function (c) { c.checked = false; });
+        if (q) w._buscou = true;
+        cks.forEach(function (c) { c.parentNode.hidden = !!q && biS(c.parentNode.textContent).indexOf(q) < 0; });
+        if (all) all.nextSibling.nodeValue = q ? ' Todos os resultados da busca' : ' Todos';
+        marcarTodos();
+      };
       if (all) all.onchange = function () { visiveis().forEach(function (c) { c.checked = all.checked; }); };
-      cks.forEach(function (c) { c.onchange = function () { if (all) all.checked = [].every.call(cks, function (x) { return x.checked; }); }; });
+      cks.forEach(function (c) { c.onchange = marcarTodos; });
       w.querySelector('.msel-limpar').onclick = function () { cks.forEach(function (c, k) { c.checked = id === 'imp' ? k === 0 : false; }); if (all) all.checked = false; };
       w.querySelector('.msel-ok').onclick = function () {
         var v = [].filter.call(cks, function (c) { return c.checked; }).map(function (c) { return c.value; });
