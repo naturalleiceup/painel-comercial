@@ -3307,10 +3307,11 @@ var CALC = (function () {
       '<div class="h2-row"><span class="h2-meta">Meta do mês <span>R$</span><span class="h2-meta-v num">' + (S.meta ? Math.round(S.meta / 100).toLocaleString('pt-BR') : '—') + '</span></span>' +
       '<span>' + (S.meta ? '' : (v.antInteiro ? 'Escala: ' + mAb + ' inteiro (' + R(v.antInteiro) + ')' : '')) + '</span></div>';
     if (S.meta && v.metaAte != null) {
-      var refH = v.aberto ? v.metaAte : S.meta, dH = (v.aberto ? S.realizado : S.realizadoComMeta) - refH;
-      h += '<div class="h2-status s-' + corH + '"><i></i>' + (dH >= 0 ? '+' : '−') + R(Math.abs(dH)) + ' ' + (dH >= 0 ? 'acima' : 'abaixo') + ' ' + (v.aberto ? 'da meta até ' + dd : 'da meta do mês') + ' (' + R(refH) + ')' +
+      /* faturamento total comparado com a meta do mês inteiro */
+      var dH = S.realizado - S.meta;
+      h += '<div class="h2-status s-' + corH + '"><i></i>' + (dH >= 0 ? '+' : '−') + R(Math.abs(dH)) + ' ' + (dH >= 0 ? 'acima' : 'abaixo') + ' da meta do mês' +
         /* quanto falta (ou sobra) só de quem tem meta no mês, ao lado da diferença do faturamento total */
-        '<span class="h2-falta"> / ' + (v.faltaMeta > 0 ? '−' : '+') + R(Math.abs(v.faltaMeta)) + ' de Vendedores e Representantes com Metas ' + (v.aberto ? 'até ' + dd : 'no mês') + ' (' + R(S.meta) + ')</span></div>';
+        '<span class="h2-falta"> / ' + (v.faltaMeta > 0 ? '−' : '+') + R(Math.abs(v.faltaMeta)) + ' de Vendedores e Representantes com Metas ' + (v.aberto ? 'até ' + dd : 'no mês') + '</span></div>';
     } else if (temAnt) {
       var dA = S.realizado - v.antMesmo;
       h += '<div class="h2-status s-' + corH + '"><i></i>' + (dA >= 0 ? '+' : '−') + R(Math.abs(dA)) + ' ' + (dA >= 0 ? 'acima' : 'abaixo') + ' de ' + mAb + ' até ' + ddAnt + ' — sem meta neste recorte</div>';
