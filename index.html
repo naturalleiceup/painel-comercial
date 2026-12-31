@@ -1164,6 +1164,8 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 .rem-ativa td { background: #FEF1E8; }
 .rem-obs { margin-top: 12px; }
 .rem-form .lembrar { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 13px; color: var(--text-secondary); font-weight: 700; }
+.rem-kpis .kpi { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.rem-kpis .kpi .det { font-size: 14.5px; }
 
 </style>
 </head>
@@ -4016,8 +4018,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var fat = ls.reduce(function (t, x) { return t + x.real; }, 0) + (s ? s.comp.reduce(function (t, c) { return /Sorvete|Picolé vendido/.test(c.nome) ? t + c.base : t; }, 0) : 0);
     var aDef = ls.filter(function (l) { return l.regra === 'a definir'; }).map(function (l) { return l.nome; });
     var h = '<div class="grade"><div class="c12 state-note">' + (pub ? '<b>Publicada:</b> cada vendedor vê só a própria comissão. O supervisor não vê esta tela.' : salvo ? '<b>Ainda não publicada:</b> os vendedores veem "em definição". Publique quando a política estiver aprovada.' : '<b>Régua de 02/12/2026 carregada como ponto de partida.</b> Confira e clique em "Salvar regras" para gravar no servidor.') + '</div>';
-    h += '<div class="c12 kpis kp3">' +
-      kpi('Remuneração variável · ' + mesC, R(tot), 'vendedores ' + R(totV) + ' · supervisor ' + R(totS), true) +
+    h += '<div class="c12 kpis kp3 rem-kpis">' +
+      kpi('Remuneração variável · ' + mesC, R(tot), 'vendedores ' + R(totV) + ' · supervisor ' + R(totS)) +
       kpi('Custo sobre o faturamento', fat ? P(tot / fat * 100, 2) : '—', 'base ' + R(fat) + ' (sem outros canais)') +
       kpi('Atingimento da equipe (supervisor)', s && s.pct != null ? P(s.pct, 1) : '—', s ? (s.soPicole ? 'só picolé' : 'picolé + sorvete') + ' · ' + R(s.realEq) + ' de ' + R(s.metaEq) : '') + '</div>';
     if (aDef.length) h += '<div class="c12 state-note"><b>Sem regra cadastrada:</b> ' + esc(aDef.join(', ')) + '. Representantes não entram na régua dos vendedores; cadastre o % de cada um em "Percentual individual" abaixo.</div>';
@@ -4278,7 +4280,6 @@ function listaCarteira(root, c, st, mm3, ma3) {
   var PRES = { P: 'Presente', NP: 'Não presente', J: 'Justificado' };
   var DIAS_SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   var SECOES = [
-    { id: 'inicio', nome: 'Início', ic: '⌂' },
     { id: 'vendas', nome: 'Vendas', ic: '▤' },
     { id: 'encaminhamentos', nome: 'Encaminhamentos', ic: '☑', gestao: true },
     { id: 'planejamento', nome: 'Planejamento comercial', ic: '◎', gestao: true },
