@@ -1170,6 +1170,12 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 .rem-sup th { font-size: 12.5px; }
 .corpo .card.rem-sup .card-cab .desc, .card.rem-sup > .desc { font-size: 14.5px; }
 .rem-sup .rem-h3 { font-size: 17px; }
+.rem-vend td:not(.nome) { font-size: 15px; }
+.rem-vend td.nome { font-size: 13.5px; }
+.rem-vend th { font-size: 12.5px; }
+.rem-vend td .mini { font-size: 13px; }
+.corpo .card.rem-vend .card-cab .desc { font-size: 14.5px; }
+.rem-vend #remCSV { font-size: 13.5px; }
 
 </style>
 </head>
@@ -4027,7 +4033,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
       kpi('Custo sobre o faturamento', fat ? P(tot / fat * 100, 2) : '—', 'base ' + R(fat) + ' (sem outros canais)') +
       kpi('Atingimento da equipe (supervisor)', s && s.pct != null ? P(s.pct, 1) : '—', s ? (s.soPicole ? 'só picolé' : 'picolé + sorvete') + ' · ' + R(s.realEq) + ' de ' + R(s.metaEq) : '') + '</div>';
     if (aDef.length) h += '<div class="c12 state-note"><b>Sem regra cadastrada:</b> ' + esc(aDef.join(', ')) + '. Representantes não entram na régua dos vendedores; cadastre o % de cada um em "Percentual individual" abaixo.</div>';
-    h += card('c12', 'Vendedores', 'Faturamento sem imposto × % da faixa de atingimento da meta individual. Faixas: ' + remFaixaTxt(M.faixasVend) + '.', remTabela(ls), '<button class="btn sm" id="remCSV" type="button">Baixar planilha do mês</button>');
+    h += card('c12 rem-vend', 'Vendedores', 'Faturamento sem imposto × % da faixa de atingimento da meta individual. Faixas: ' + remFaixaTxt(M.faixasVend) + '.', remTabela(ls), '<button class="btn sm" id="remCSV" type="button">Baixar planilha do mês</button>');
     if (s) {
       var nomeS = s.nome.charAt(0).toUpperCase() + s.nome.slice(1).toLowerCase();
       h += card('c12 rem-sup', 'Supervisor · ' + esc(nomeS), 'A faixa sai do atingimento da meta da equipe e vale para toda a venda do mês. Faixa atual: <b>a partir de ' + nPc(s.faixaDe || 0) + '%</b>' + (s.proxFaixa ? ' · a próxima começa em ' + nPc(s.proxFaixa.de) + '% (faltam ' + R(s.proxFaixa.falta) + ')' : '') + '.',
