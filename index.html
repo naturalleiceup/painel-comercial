@@ -2867,6 +2867,26 @@ var CALC = (function () {
       if (!c || c.base !== Mb) c = estado.Mcat[ck] = { base: Mb, M: Object.assign({}, Mb, { itens: Mb.itens.filter(function (i) { return estado.cats.indexOf(CALC.infoProd(i.prod).cat) >= 0; }), categoria: estado.cats.join(', ') }) };
       Mc = c.M;
     }
+    /* filtro Grupos igual ao das Análises BI: vendas a clientes distribuidores formam o grupo "Distribuidores".
+       estado.grupoSel = o que está marcado no filtro; estado.grupo = grupos dos vendedores que entram nas contas. */
+    if (estado.grupoSel === undefined) estado.grupoSel = estado.grupo || 'todos';
+    var gSel = listaFiltro(estado.grupoSel), GD = 'Distribuidores', todosG = CALC.GRUPOS.concat([GD]);
+    var gFiltra = vendas && !fixo && gSel.length && !todosG.every(function (g) { return gSel.indexOf(g) >= 0; });
+    if (gFiltra) {
+      var gk = (usa ? estado.cats.slice().sort().join('|') : '') + '#' + gSel.slice().sort().join('|');
+      estado.Mgrp = estado.Mgrp || {};
+      var gc = estado.Mgrp[gk];
+      if (!gc || gc.base !== Mc) {
+        var gv = function (i) { return CALC.ehDistribuidor(Mc, i) ? GD : i.grupo; }, reais = {};
+        var its = Mc.itens.filter(function (i) { var ok = gSel.indexOf(gv(i)) >= 0; if (ok) reais[i.grupo] = 1; return ok; });
+        gSel.forEach(function (g) { if (g !== GD) reais[g] = 1; });
+        gc = estado.Mgrp[gk] = { base: Mc, reais: Object.keys(reais), M: Object.assign({}, Mc, { itens: its }) };
+      }
+      Mc = gc.M; estado.grupo = gc.reais.length ? gc.reais : ['—'];
+    } else {
+      var rg = gSel.filter(function (g) { return g !== GD; });
+      estado.grupo = rg.length && rg.length < CALC.GRUPOS.length ? rg : 'todos';
+    }
     estado.M = Mc; estado.Mreal = Mc; estado.rotPer = null;
     /* vários meses marcados (Ano/Mês): um modelo só com as vendas do período, todas no último mês marcado, e as metas somadas.
        As contas "do mês" (faturamento, metas, rankings, produtos) passam a valer para o período; o que só faz sentido num mês fica escondido. */
@@ -2917,8 +2937,8 @@ var CALC = (function () {
       if (!sel.length) { estado.per = velho; avisoRapido('Nenhum mês com vendas nessa combinação de Ano e Mês.'); return; }
       if (sel.length === 1) { estado.per = null; estado.ym = sel[0]; } else estado.ym = sel[sel.length - 1];
     }
-    else if (id === 'vGrupos') { estado.grupo = v.length ? v : 'todos'; estado.vend = 'todos'; }
-    else if (id === 'vVends') estado.vend = v.length ? v : 'todos';
+    else if (id === 'vGrupos') { estado.grupoSel = v.length ? v : 'todos'; estado.vend = 'todos'; }
+    else if (id === 'vVends') { var ex = []; v.forEach(function (k) { (estado._vendJunto && estado._vendJunto[k] || [k]).forEach(function (n) { if (ex.indexOf(n) < 0) ex.push(n); }); }); estado.vend = ex.length ? ex : 'todos'; } /* "RODRIGO" = as linhas dele (Picolés e Gelatos) */
     else if (id === 'vCats') estado.cats = v;
     desenhar();
   }
@@ -2983,7 +3003,7 @@ var CALC = (function () {
       return;
     }
     if (!abasVendas().some(function (a) { return a[0] === estado.aba; })) estado.aba = 'geral';
-    if (ehVendedor()) { estado.grupo = 'todos'; estado.vend = 'todos'; }
+    if (ehVendedor()) { estado.grupo = 'todos'; estado.grupoSel = 'todos'; estado.vend = 'todos'; }
     var fixo = estado.aba === 'remuneracao' || estado.aba === 'corridinha';
     var meses = M.meses.slice().reverse();
     var atual = estado.gerado ? new Date(estado.gerado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -3012,7 +3032,7 @@ var CALC = (function () {
       '</div></header><main id="conteudo"></main>';
     biLigarSel(raiz.querySelector('.topo'), aplicarFiltroVendas);
     fixarTopoVendas();
-    var vl = $('#vLimpa'); if (vl) vl.onclick = function () { var Mb = estado.Mbase || estado.M; estado.per = null; estado.ym = Mb.meses[Mb.meses.length - 1]; estado.emp = 'todas'; estado.campo = 'valor'; estado.grupo = 'todos'; estado.vend = 'todos'; estado.cats = []; desenhar(); };
+    var vl = $('#vLimpa'); if (vl) vl.onclick = function () { var Mb = estado.Mbase || estado.M; estado.per = null; estado.ym = Mb.meses[Mb.meses.length - 1]; estado.emp = 'todas'; estado.campo = 'valor'; estado.grupo = 'todos'; estado.grupoSel = 'todos'; estado.vend = 'todos'; estado.cats = []; desenhar(); };
     raiz.querySelectorAll('[data-emp]').forEach(function (b) { b.onclick = function () { estado.emp = b.dataset.emp; desenhar(); }; });
     raiz.querySelectorAll('[data-campo]').forEach(function (b) { b.onclick = function () { estado.campo = b.dataset.campo; desenhar(); }; });
     raiz.querySelectorAll('[data-aba]').forEach(function (b) { b.onclick = function () { ir('vendas', b.dataset.aba); }; });
@@ -3032,12 +3052,18 @@ var CALC = (function () {
   }
 
   function filtrosGrupoVend() {
-    var M = estado.M, nomes = {}, gs = listaFiltro(estado.grupo), noG = function (g) { return !gs.length || gs.indexOf(g) >= 0; };
+    var M = estado.M, nomes = {}, gs = listaFiltro(estado.grupo), noG = function (g) { return !gs.length || gs.indexOf(g) >= 0; }, gsUI = listaFiltro(estado.grupoSel);
     M.itens.forEach(function (i) { if (i.ym === estado.ym && noG(i.grupo)) nomes[i.vend] = 1; });
     Object.keys(M.vendPorNome).forEach(function (n) { if (M.metas[estado.ym + '|' + QUESTOR.semAcento(n)] && noG(M.vendPorNome[n].grupo)) nomes[n] = 1; });
     var lista = Object.keys(nomes).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
     var vs = listaFiltro(estado.vend).filter(function (n) { return nomes[n]; }); estado.vend = vs.length ? vs : 'todos';
-    return biSel('vGrupos', 'Grupos', CALC.GRUPOS.map(function (g) { return [g, NOME_GRUPO[g]]; }), gs) + biSel('vVends', 'Vendedores', lista.map(function (n) { return [n, n]; }), vs);
+    /* vendedor dividido em linhas (ex.: RODRIGO · PICOLÉS e RODRIGO · GELATOS) aparece uma vez só no filtro, como "RODRIGO" */
+    var porP = {}; lista.forEach(function (n) { var p = CALC.pessoaDe(n); (porP[p] = porP[p] || []).push(n); });
+    estado._vendJunto = {}; var ops = [], vistos = {};
+    lista.forEach(function (n) { var p = CALC.pessoaDe(n), k = porP[p].length > 1 ? p : n; if (vistos[k]) return; vistos[k] = 1; if (k !== n || porP[p].length > 1) estado._vendJunto[k] = porP[p]; ops.push([k, k]); });
+    ops.sort(function (a, b) { return a[1].localeCompare(b[1], 'pt-BR'); });
+    var vsUI = []; vs.forEach(function (n) { var p = CALC.pessoaDe(n), k = porP[p] && porP[p].length > 1 ? p : n; if (vsUI.indexOf(k) < 0) vsUI.push(k); });
+    return biSel('vGrupos', 'Grupos', CALC.GRUPOS.concat(['Distribuidores']).map(function (g) { return [g, g]; }), gsUI) + biSel('vVends', 'Vendedores', ops, vsUI);
   }
 
   /* ================= peças ================= */
@@ -4780,7 +4806,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var fim = ocupado(bt, 'Gerando PDF…'), alvo = $('#conteudo');
     var aba = (ABAS.filter(function (a) { return a[0] === estado.aba; })[0] || ['', 'Vendas'])[1];
     var cab = document.createElement('div'); cab.className = 'pdf-cab';
-    cab.innerHTML = '<b>' + esc((estado.M.cfg.empresa_nome || 'Naturalle · Selecto') + ' — ' + aba) + '</b> · ' + (estado.rotPer ? estado.rotPer.longo : maiuscula(CALC.nomeMes(estado.ym))) + ' · ' + ({ todas: 'Naturalle + Selecto', JMJ: 'Naturalle', JSM: 'Selecto' }[estado.emp]) + (listaFiltro(estado.grupo).length ? ' · ' + esc(listaFiltro(estado.grupo).join(', ')) : '') + (listaFiltro(estado.vend).length ? ' · ' + esc(listaFiltro(estado.vend).join(', ')) : '') + ' · gerado em ' + new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    cab.innerHTML = '<b>' + esc((estado.M.cfg.empresa_nome || 'Naturalle · Selecto') + ' — ' + aba) + '</b> · ' + (estado.rotPer ? estado.rotPer.longo : maiuscula(CALC.nomeMes(estado.ym))) + ' · ' + ({ todas: 'Naturalle + Selecto', JMJ: 'Naturalle', JSM: 'Selecto' }[estado.emp]) + (listaFiltro(estado.grupoSel).length ? ' · ' + esc(listaFiltro(estado.grupoSel).join(', ')) : '') + (listaFiltro(estado.vend).length ? ' · ' + esc(listaFiltro(estado.vend).join(', ')) : '') + ' · gerado em ' + new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     alvo.insertBefore(cab, alvo.firstChild); document.body.classList.add('exportando');
     libs(['h2c', 'pdf']).then(function () {
       return html2canvas(alvo, { scale: 2, backgroundColor: cssVar('--bg') || '#f6f3ef', useCORS: true, windowWidth: Math.max(1200, alvo.scrollWidth) });
