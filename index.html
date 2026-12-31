@@ -1176,6 +1176,9 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 .rem-vend td .mini { font-size: 13px; }
 .corpo .card.rem-vend .card-cab .desc { font-size: 14.5px; }
 .rem-vend #remCSV { font-size: 13.5px; }
+.abas-linha { display: flex; align-items: center; flex-wrap: wrap; column-gap: 16px; }
+.abas-linha > nav.abas { min-width: 0; max-width: 100%; }
+.abas-linha .abas-sub { margin-left: auto; font-size: 16px; color: var(--text-secondary); white-space: nowrap; padding: 0 0 4px; }
 
 </style>
 </head>
@@ -3067,8 +3070,7 @@ var CALC = (function () {
     var atual = estado.gerado ? new Date(estado.gerado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     corpo.innerHTML =
       '<header class="topo"><div class="topo-in">' +
-      '<div class="marca"><h1>' + esc(M.cfg.empresa_nome || CFG.titulo || 'Painel Comercial') + '</h1><span class="sub">Painel comercial' + (atual ? ' · atualizado em ' + atual : '') +
-      (estado.modo === 'previa' ? ' · prévia' : estado.modo === 'arquivos' ? ' · arquivos deste computador' : '') + '</span>' +
+      '<div class="marca"><h1>' + esc(M.cfg.empresa_nome || CFG.titulo || 'Painel Comercial') + '</h1>' +
       '<div class="acoes">' + botoesVendas() + (estado.modo === 'api' ? '<button class="btn pri" id="btAtualizar">⟳ Atualizar dados</button>' : '') + '</div></div>' +
       /* mesma caixa de filtros das Análises BI: Empresa, Imposto, Ano, Mês, Grupos, Vendedores, Produtos e Limpar numa linha */
       '<div class="bi-filtros vendas-filtros">' +
@@ -3086,7 +3088,8 @@ var CALC = (function () {
         (estado.cats.length && !fixo ? '<span class="nota" style="margin:0">Mostrando só <b>' + esc(estado.cats.join(', ')) + '</b>. As metas continuam as do mês inteiro (todas as categorias).</span>' : '') +
         (fixo ? '<span class="nota" style="margin:0">Remuneração e campanha usam sempre o total das duas empresas, sem imposto, e um mês só (o último marcado).</span>' : '') +
         (estado.rotPer ? '<span class="nota" style="margin:0">Período: <b>' + esc(estado.rotPer.longo) + '</b>. Valores e metas somados; o que só vale para um mês (ritmo, projeção, dia a dia, semanas, carteira) fica escondido.</span>' : '') + '</div>' : '') +
-      '<nav class="abas">' + abasVendas().map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
+      '<div class="abas-linha"><nav class="abas">' + abasVendas().map(function (a) { return '<button data-aba="' + a[0] + '" class="' + (estado.aba === a[0] ? 'on' : '') + '">' + a[1] + '</button>'; }).join('') + '</nav>' +
+      '<span class="abas-sub">Painel comercial' + (atual ? ' · atualizado em ' + atual : '') + (estado.modo === 'previa' ? ' · prévia' : estado.modo === 'arquivos' ? ' · arquivos deste computador' : '') + '</span></div>' +
       '</div></header><main id="conteudo"></main>';
     biLigarSel(raiz.querySelector('.topo'), aplicarFiltroVendas);
     fixarTopoVendas();
