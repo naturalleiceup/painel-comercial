@@ -1126,6 +1126,11 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 /* gráficos de linha: dá para arrastar (anda nos meses/anos e nos valores) */
 #corpo .graf canvas { touch-action: pan-y; }
 
+/* "Todos" nos anos em destaque */
+.bi-evol-anos button.bi-evol-todos { margin-left: 6px; color: #5C4A3F; }
+.bi-evol-anos button.bi-evol-todos.on { border-color: #2E2420; box-shadow: inset 0 0 0 1px #2E2420; color: #2E2420; background: #FFFDFA; }
+.bi-evol-anos button.bi-evol-todos:hover { border-color: #A15F1D; }
+
 </style>
 </head>
 <body>
@@ -3479,6 +3484,7 @@ var CALC = (function () {
       el.querySelectorAll('[data-evcv] [data-evmodo]').forEach(function (b) { b.onclick = function () { evA = EV_V; EV_V.st.modo = b.dataset.evmodo; biEvolGravar(); EV_V.redesenhar(); }; });
       el.querySelectorAll('[data-evcv] [data-evano]').forEach(function (b) { b.onclick = function () { evA = EV_V; if (biEvolModo() !== 'destaque') { EV_V.st.modo = 'destaque'; EV_V.st.dest = [b.dataset.evano]; biEvolGravar(); EV_V.redesenhar(); } else biEvolTrocarAno(b.dataset.evano, as); }; });
       el.querySelectorAll('[data-evcv] [data-evlimpa]').forEach(function (b) { b.onclick = function () { evA = EV_V; EV_V.st.dest = []; biEvolGravar(); EV_V.redesenhar(); }; });
+      el.querySelectorAll('[data-evcv] [data-evtodos]').forEach(function (b) { b.onclick = function () { evA = EV_V; EV_V.st.modo = 'destaque'; EV_V.st.dest = as.slice(); biEvolGravar(); EV_V.redesenhar(); }; });
       biLinhasAnos('gEvol', ms, as, valV, oV()); biLinhasAnos('gEvolQ', ms, as, valQ, oQ());
     };
     EV_V.redesenhar();
@@ -5523,6 +5529,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
       el.querySelectorAll('[data-evmodo]').forEach(function (b) { b.onclick = function () { evA.st.modo = b.dataset.evmodo; biEvolGravar(); biEvolRedesenhar(); }; });
       el.querySelectorAll('[data-evano]').forEach(function (b) { b.onclick = function () { evA = EV_BI; if (biEvolModo() !== 'destaque') { evA.st.modo = 'destaque'; evA.st.dest = [b.dataset.evano]; biEvolGravar(); evA.redesenhar(); } else biEvolTrocarAno(b.dataset.evano, as); }; });
       el.querySelectorAll('[data-evc] [data-evlimpa]').forEach(function (b) { b.onclick = function () { evA = EV_BI; evA.st.dest = []; biEvolGravar(); EV_BI.redesenhar(); }; });
+      el.querySelectorAll('[data-evc] [data-evtodos]').forEach(function (b) { b.onclick = function () { evA = EV_BI; evA.st.modo = 'destaque'; evA.st.dest = as.slice(); biEvolGravar(); EV_BI.redesenhar(); }; });
       biLinhasAnos('biEvol', ms, as, valEvol, clonar(oBase)); biLinhasAnos('biEvolQ', ms, as, valEvolQ, clonar(oqBase));
     };
     biEvolRedesenhar();
@@ -5560,6 +5567,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     return '<div class="bi-evol-ctrl"><div class="bi-evol-l1"><div class="bi-modo"><span>Ver por</span>' + bp('mes', 'Mês') + bp('tri', 'Trimestre') + bp('ano', 'Ano') + '</div>' +
       '<div class="bi-modo"><span>Mostrar</span>' + b('valores', 'Valores nas bolinhas') + b('limpas', 'Linhas limpas') + (porAno ? '' : b('destaque', 'Destaque')) + '</div></div>' +
       (linhaAnos ? '<div class="bi-evol-anos"><span>Anos em destaque</span>' + as.slice().map(function (a) { var on = dest.indexOf(a) >= 0; return '<button type="button" data-evano="' + a + '" class="' + (on ? 'on' : '') + '" style="--cor:' + corDoAno(+a) + '"><i></i>' + a + '</button>'; }).join('') +
+        '<button type="button" class="bi-evol-todos' + (emDest && as.length && dest.length === as.length ? ' on' : '') + '" data-evtodos title="Marcar todos os anos">Todos</button>' +
         '<button type="button" class="bi-evol-limpa" data-evlimpa' + (dest.length ? '' : ' disabled') + ' title="Desmarcar todos os anos">✕ Limpar selecionados</button></div>' : '') + '</div>';
   }
   function biLinhasAnos(id, ms, as, valor0, o) {
@@ -5634,7 +5642,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   function escMult(st) { return st && st.uni === 'M' ? 1e6 : 1e3; }
   /* zoom e arrasto: números redondos (inteiros em k; 3 casas em M) */
   function escRed(st, v) { return v; } /* sem arredondar durante zoom/arrasto (arredondar fazia o gráfico pular); os campos mostram o número redondo */
-  function escNumC(st, v) { var d = st.uni === 'M' ? 3 : 1; return (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toLocaleString('pt-BR', { maximumFractionDigits: d }); }
+  function escNumC(st, v) { var d = st.uni === 'M' ? 2 : 1; return (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toLocaleString('pt-BR', { maximumFractionDigits: d }); }
   function escNum(v) { return (Math.round(v * 1000) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }); }
   function escLer(t) {
     t = String(t || '').trim(); if (!t) return null;
@@ -5652,7 +5660,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var nx = (ch.data.labels || []).length, x = raw.scales.x = raw.scales.x || {}, cont = x.type === 'linear';
     if (st.xmin != null && st.xn !== nx) { delete st.xmin; delete st.xmax; delete st.xn; }
     if (st.xmin != null) { x.min = st.xmin; x.max = st.xmax; } else if (cont) { x.min = 0; x.max = nx - 1; } else { delete x.min; delete x.max; }
-    if (st.uni) { var u = st.uni, m = escMult(st) * inf.fator, rs = inf.rs; t.callback = function (v) { return (rs ? 'R$' : '') + escNum(v / m) + u; }; }
+    if (st.uni) { var u = st.uni, m = escMult(st) * inf.fator, rs = inf.rs; t.callback = function (v) { return (rs ? 'R$' : '') + escNumC(st, v / m) + u; }; } /* k com 1 casa, M com 2 */
     else if (ch._escCb0) t.callback = ch._escCb0; else delete t.callback;
     /* largura do eixo Y presa enquanto arrasta (os números mudam de tamanho e faziam o gráfico tremer para os lados) */
     var cvs = ch.canvas; y.afterFit = function (sc) { if (cvs && cvs._escLargY) sc.width = cvs._escLargY; };
@@ -5672,7 +5680,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var box = document.querySelector('.esc-y[data-esc="' + id + '"]'); if (!box) return;
     var st = ESC_Y[id] || {}, inf = escInfo(ch), k = escMult(st) * inf.fator, sc = ch.scales.y, tk = sc.ticks || [];
     var auto = { min: sc.min / k, max: sc.max / k, step: tk.length > 2 ? (tk[2].value - tk[1].value) / k : tk.length > 1 ? (tk[1].value - tk[0].value) / k : null };
-    ['min', 'max', 'step'].forEach(function (c) { var i = box.querySelector('[data-esck="' + c + '"]'); if (!i) return; i.value = st[c] != null ? (c === 'step' ? escNum(st[c]) : escNumC(st, st[c])) : ''; i.placeholder = auto[c] != null && isFinite(auto[c]) ? escNum(auto[c]) : ''; });
+    ['min', 'max', 'step'].forEach(function (c) { var i = box.querySelector('[data-esck="' + c + '"]'); if (!i) return; i.value = st[c] != null ? escNumC(st, st[c]) : ''; i.placeholder = auto[c] != null && isFinite(auto[c]) ? escNumC(st, auto[c]) : ''; });
     box.querySelectorAll('[data-escu]').forEach(function (b) { b.classList.toggle('on', st.uni === b.dataset.escu); });
     var a = box.querySelector('.esc-auto'); if (a) a.disabled = !Object.keys(st).length;
   }
