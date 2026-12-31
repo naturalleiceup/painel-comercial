@@ -3193,9 +3193,24 @@ var CALC = (function () {
     };
   }
   /* desenha em resolução dobrada: textos e barras ficam nítidos também em telas com zoom de 125%/150% */
-  function novoGrafico(id, cfg) { var el = document.getElementById(id); if (!el || !window.Chart) return; cfg.options = cfg.options || {}; if (cfg.options.devicePixelRatio == null) cfg.options.devicePixelRatio = Math.max(2, Math.ceil(window.devicePixelRatio || 1)); var ch = new Chart(el, cfg); graficos.push(ch);
+  /* gráficos de linha da tela: eixo X contínuo (posição 0, 1, 2… com o nome do mês/ano no rótulo), para o arrasto andar suave, sem pular de coluna em coluna */
+  function eixoXContinuo(cfg) {
+    var lab = (cfg.data && cfg.data.labels) || [], n = lab.length; if (n < 2) return null;
+    cfg.data.labels = lab.map(function (l, i) { return i; });
+    var o = cfg.options, x = o.scales.x = o.scales.x || {}, tk = x.ticks = Object.assign({}, x.ticks);
+    x.type = 'linear'; x.min = 0; x.max = n - 1; x.offset = false; x.bounds = 'data';
+    tk.stepSize = 1; tk.precision = 0;
+    /* só as posições inteiras viram marca (as pontas quebradas do zoom não), senão o Chart.js pula nomes de mês */
+    x.afterBuildTicks = function (sc) { var t = []; for (var i = Math.ceil(sc.min - 1e-6); i <= Math.floor(sc.max + 1e-6); i++) t.push({ value: i }); sc.ticks = t; };
+    tk.callback = function (v) { return Math.abs(v - Math.round(v)) < 1e-6 && lab[Math.round(v)] != null ? lab[Math.round(v)] : ''; };
+    o.plugins = o.plugins || {}; var tt = o.plugins.tooltip = Object.assign({}, o.plugins.tooltip); tt.callbacks = Object.assign({}, tt.callbacks);
+    if (!tt.callbacks.title) tt.callbacks.title = function (its) { return its.length ? String(lab[its[0].dataIndex] != null ? lab[its[0].dataIndex] : '') : ''; };
+    return lab;
+  }
+  function novoGrafico(id, cfg) { var el = document.getElementById(id); if (!el || !window.Chart) return; cfg.options = cfg.options || {};
+    var linhaTela = cfg.type === 'line' && cfg.options.indexAxis !== 'y' && el.closest && el.closest('#corpo') && cfg.options.scales, labX = linhaTela ? eixoXContinuo(cfg) : null; if (cfg.options.devicePixelRatio == null) cfg.options.devicePixelRatio = Math.max(2, Math.ceil(window.devicePixelRatio || 1)); var ch = new Chart(el, cfg); graficos.push(ch);
     /* gráficos de linha da tela: controles de escala do eixo Y (De / a / Intervalo / Unidade) e zoom com Ctrl + roda */
-    if (cfg.type === 'line' && cfg.options.indexAxis !== 'y' && typeof escalaY === 'function') { var yo = cfg.options.scales && cfg.options.scales.y; ch._escCb0 = yo && yo.ticks && yo.ticks.callback; ch._escOpt = cfg.options; escalaY(id, ch); } }
+    if (cfg.type === 'line' && cfg.options.indexAxis !== 'y' && typeof escalaY === 'function') { var yo = cfg.options.scales && cfg.options.scales.y; ch._escCb0 = yo && yo.ticks && yo.ticks.callback; ch._escOpt = cfg.options; ch._escLab = labX; escalaY(id, ch); } }
   function barrasEmp(dsJMJ, dsJSM) {
     var ds = [];
     if (estado.emp !== 'JSM') ds.push({ label: 'Naturalle', data: dsJMJ, backgroundColor: cssVar('--c-jmj'), borderRadius: 6, borderSkipped: 'start', maxBarThickness: 26, borderColor: '#fff', borderWidth: { top: 2 } });
@@ -5633,13 +5648,20 @@ function listaCarteira(root, c, st, mm3, ma3) {
     if (st.max != null) y.max = st.max * k; else delete y.max;
     if (st.step) { t.stepSize = st.step * k; t.autoSkip = false; t.maxTicksLimit = 1000; } else { delete t.stepSize; delete t.maxTicksLimit; t.autoSkip = true; }
     /* eixo X (meses/anos): faixa de posições quando houve zoom; some se o número de colunas mudou (outro filtro / outro jeito de ver) */
-    var nx = (ch.data.labels || []).length, x = raw.scales.x = raw.scales.x || {};
+    var nx = (ch.data.labels || []).length, x = raw.scales.x = raw.scales.x || {}, cont = x.type === 'linear';
     if (st.xmin != null && st.xn !== nx) { delete st.xmin; delete st.xmax; delete st.xn; }
-    if (st.xmin != null) { x.min = st.xmin; x.max = st.xmax; } else { delete x.min; delete x.max; }
+    if (st.xmin != null) { x.min = st.xmin; x.max = st.xmax; } else if (cont) { x.min = 0; x.max = nx - 1; } else { delete x.min; delete x.max; }
     if (st.uni) { var u = st.uni, m = escMult(st) * inf.fator, rs = inf.rs; t.callback = function (v) { return (rs ? 'R$' : '') + escNum(v / m) + u; }; }
     else if (ch._escCb0) t.callback = ch._escCb0; else delete t.callback;
     /* largura do eixo Y presa enquanto arrasta (os números mudam de tamanho e faziam o gráfico tremer para os lados) */
     var cvs = ch.canvas; y.afterFit = function (sc) { if (cvs && cvs._escLargY) sc.width = cvs._escLargY; };
+    /* faixa digitada ou de zoom: as pontas (ex.: R$ 367k) não viram marca quando ficam coladas na marca vizinha */
+    y.afterBuildTicks = function (sc) {
+      var t = sc.ticks; if (!t || t.length < 4 || (st.min == null && st.max == null)) return;
+      var passo = t[2].value - t[1].value;
+      if (st.min != null && t[1].value - t[0].value < passo * 0.999) t.shift();
+      if (st.max != null && t.length > 2 && t[t.length - 1].value - t[t.length - 2].value < passo * 0.999) t.pop();
+    };
     /* transição curta quando os meses/anos andam ou há zoom: o gráfico desliza em vez de pular */
     raw.transitions = Object.assign({}, raw.transitions, { esc: { animation: { duration: 220, easing: 'easeOutCubic' } } });
     ch.update(modo || 'none');
@@ -5702,10 +5724,10 @@ function listaCarteira(root, c, st, mm3, ma3) {
         var sx = c.scales.x, n = (c.data.labels || []).length;
         if (sx && n > 2) {
           var px = e.clientX - r.left, a0 = sx.min, a1 = sx.max, vx = Math.max(a0, Math.min(a1, sx.getValueForPixel(px)));
-          var nmin = Math.round(vx - (vx - a0) * f), nmax = Math.round(vx + (a1 - vx) * f);
-          if (f < 1 && nmax - nmin === a1 - a0 && a1 - a0 > 1) { if (vx - a0 > a1 - vx) nmin++; else nmax--; } /* garante que aproxima */
-          nmin = Math.max(0, nmin); nmax = Math.min(n - 1, nmax); if (nmax - nmin < 1) { if (nmax < n - 1) nmax = nmin + 1; else nmin = nmax - 1; }
-          if (nmin <= 0 && nmax >= n - 1) { delete st.xmin; delete st.xmax; delete st.xn; } else { st.xmin = nmin; st.xmax = nmax; st.xn = n; }
+          var nmin = vx - (vx - a0) * f, nmax = vx + (a1 - vx) * f;
+          if (nmax - nmin < 1) { var meio = (nmin + nmax) / 2; nmin = meio - 0.5; nmax = meio + 0.5; } /* no mínimo 2 colunas */
+          if (nmin < 0) { nmax -= nmin; nmin = 0; } if (nmax > n - 1) { nmin -= nmax - (n - 1); nmax = n - 1; } nmin = Math.max(0, nmin);
+          if (nmin <= 0.001 && nmax >= n - 1.001) { delete st.xmin; delete st.xmax; delete st.xn; } else { st.xmin = nmin; st.xmax = nmax; st.xn = n; }
         }
         escAplicar(id, c, 'esc'); escCampos(id, c);
       }, { passive: false });
@@ -5719,7 +5741,8 @@ function listaCarteira(root, c, st, mm3, ma3) {
         var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, ca = c.chartArea;
         cv._escArrastou = false;
         if (!ca || x < ca.left || x > ca.right || y < ca.top || y > ca.bottom) return; /* fora da área do gráfico (legenda, eixos) */
-        arr = { x: e.clientX, y: e.clientY, eixo: null, acX: 0, ymin: c.scales.y.min, ymax: c.scales.y.max, ex: e.clientX, ey: e.clientY };
+        var st0 = ESC_Y[id] || {};
+        arr = { x: e.clientX, y: e.clientY, eixo: null, ymin: c.scales.y.min, ymax: c.scales.y.max, xmin0: st0.xmin, xmax0: st0.xmax, ex: e.clientX, ey: e.clientY };
         try { cv.setPointerCapture(e.pointerId); } catch (er) { }
       });
       var passo = function () {
@@ -5732,13 +5755,12 @@ function listaCarteira(root, c, st, mm3, ma3) {
           if (nmin === st.min && nmax === st.max) return;
           st.min = nmin; st.max = nmax; escAplicar(id, c, 'none'); escCampos(id, c);
         } else if (arr.eixo === 'x' && st.xmin != null) {
-          var sx = c.scales.x, n = (c.data.labels || []).length, w = st.xmax - st.xmin, larg = (sx.right - sx.left) / Math.max(1, w);
-          var passos = Math.trunc(-(dx - arr.acX) / (larg * 0.6)); /* anda uma coluna a cada ~60% da largura dela */
-          if (!passos) return;
-          var ni = Math.max(0, Math.min(n - 1 - w, st.xmin + passos));
-          arr.acX += -passos * larg * 0.6;
-          if (ni === st.xmin) return;
-          st.xmin = ni; st.xmax = ni + w; st.xn = n; escAplicar(id, c, 'esc'); escCampos(id, c);
+          /* eixo contínuo: anda exatamente com o mouse (sem pular de coluna em coluna) */
+          var sx = c.scales.x, n = (c.data.labels || []).length, w = arr.xmax0 - arr.xmin0;
+          var ni = arr.xmin0 - dx * w / Math.max(1, sx.right - sx.left);
+          ni = Math.max(0, Math.min(n - 1 - w, ni));
+          if (Math.abs(ni - st.xmin) < 1e-4) return;
+          st.xmin = ni; st.xmax = ni + w; st.xn = n; escAplicar(id, c, 'none');
         }
       };
       cv.addEventListener('pointermove', function (e) {
@@ -5774,8 +5796,10 @@ function listaCarteira(root, c, st, mm3, ma3) {
     ch.data.datasets.forEach(function (ds, di) {
       var m = ch.getDatasetMeta(di); if (m.hidden || !ch.isDatasetVisible(di) || ds.semRotulo) return;
       ctx.fillStyle = linha ? (ds.borderColor || cssVar('--text-primary')) : cssVar('--text-primary');
+      var ar = ch.chartArea;
       m.data.forEach(function (el, i) {
         var val = ds.data[i]; if (val == null || !val) return;
+        if (linha && ar && (el.x < ar.left - 1 || el.x > ar.right + 1 || el.y < ar.top - 1 || el.y > ar.bottom + 1)) return; /* fora da área (zoom) */
         var t = ch.options._qtd ? qtdCurta(val) : valorCurto(val);
         if (ch.options._tot) t += '  /  ' + P(val / ch.options._tot * 100, 1); /* só no ranking de produtos */
         if (deitado) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, el.x + 6, el.y); }
