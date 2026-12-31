@@ -3207,6 +3207,8 @@ var CALC = (function () {
     tk.stepSize = 1; tk.precision = 0;
     /* nomes dos meses/anos maiores e mais escuros */
     var f0 = tk.font || {}; tk.font = Object.assign({}, f0, { size: Math.max(13.5, f0.size || 0), weight: '700' }); tk.color = cssVar('--text-primary');
+    /* valores do eixo Y com a mesma letra dos meses */
+    var y = o.scales.y = o.scales.y || {}, ty = y.ticks = Object.assign({}, y.ticks); ty.font = Object.assign({}, ty.font, tk.font); ty.color = tk.color;
     /* só as posições inteiras viram marca (as pontas quebradas do zoom não), senão o Chart.js pula nomes de mês */
     x.afterBuildTicks = function (sc) { var t = []; for (var i = Math.ceil(sc.min - 1e-6); i <= Math.floor(sc.max + 1e-6); i++) t.push({ value: i }); sc.ticks = t; };
     tk.callback = function (v) { return Math.abs(v - Math.round(v)) < 1e-6 && lab[Math.round(v)] != null ? lab[Math.round(v)] : ''; };
