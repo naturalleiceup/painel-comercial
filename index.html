@@ -5625,7 +5625,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     t = t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : t;
     var n = parseFloat(t); return isFinite(n) ? n : null;
   }
-  function escAplicar(id, ch) {
+  function escAplicar(id, ch, modo) {
     /* mexe no objeto de opções original (não no espelho que o Chart.js cria), senão ele entra em laço */
     var raw = ch._escOpt || ch.config.options; raw.scales = raw.scales || {}; raw.scales.y = raw.scales.y || {};
     var st = ESC_Y[id] || {}, inf = escInfo(ch), k = escMult(st) * inf.fator, y = raw.scales.y, t = y.ticks = y.ticks || {};
@@ -5638,7 +5638,11 @@ function listaCarteira(root, c, st, mm3, ma3) {
     if (st.xmin != null) { x.min = st.xmin; x.max = st.xmax; } else { delete x.min; delete x.max; }
     if (st.uni) { var u = st.uni, m = escMult(st) * inf.fator, rs = inf.rs; t.callback = function (v) { return (rs ? 'R$' : '') + escNum(v / m) + u; }; }
     else if (ch._escCb0) t.callback = ch._escCb0; else delete t.callback;
-    ch.update('none');
+    /* largura do eixo Y presa enquanto arrasta (os números mudam de tamanho e faziam o gráfico tremer para os lados) */
+    var cvs = ch.canvas; y.afterFit = function (sc) { if (cvs && cvs._escLargY) sc.width = cvs._escLargY; };
+    /* transição curta quando os meses/anos andam ou há zoom: o gráfico desliza em vez de pular */
+    raw.transitions = Object.assign({}, raw.transitions, { esc: { animation: { duration: 220, easing: 'easeOutCubic' } } });
+    ch.update(modo || 'none');
   }
   function escCampos(id, ch) {
     var box = document.querySelector('.esc-y[data-esc="' + id + '"]'); if (!box) return;
@@ -5703,40 +5707,56 @@ function listaCarteira(root, c, st, mm3, ma3) {
           nmin = Math.max(0, nmin); nmax = Math.min(n - 1, nmax); if (nmax - nmin < 1) { if (nmax < n - 1) nmax = nmin + 1; else nmin = nmax - 1; }
           if (nmin <= 0 && nmax >= n - 1) { delete st.xmin; delete st.xmax; delete st.xn; } else { st.xmin = nmin; st.xmax = nmax; st.xn = n; }
         }
-        escAplicar(id, c); escCampos(id, c);
+        escAplicar(id, c, 'esc'); escCampos(id, c);
       }, { passive: false });
-      /* clicar e arrastar: anda para os lados (meses/anos, quando há zoom) e para cima/baixo (valores) */
-      var arr = null;
+      /* clicar e arrastar: anda para os lados (meses/anos, quando há zoom) ou para cima/baixo (valores).
+         A direção é decidida no começo do arrasto (só um eixo por vez), o desenho acompanha o ritmo da tela
+         e a largura do eixo Y fica presa: assim o gráfico não treme. */
+      var arr = null, quadro = 0;
       cv.addEventListener('pointerdown', function (e) {
         if (e.button !== 0) return;
         var c = Chart.getChart(cv); if (!c) return;
         var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, ca = c.chartArea;
         cv._escArrastou = false;
         if (!ca || x < ca.left || x > ca.right || y < ca.top || y > ca.bottom) return; /* fora da área do gráfico (legenda, eixos) */
-        arr = { x: e.clientX, y: e.clientY, acX: 0, ymin: c.scales.y.min, ymax: c.scales.y.max };
+        arr = { x: e.clientX, y: e.clientY, eixo: null, acX: 0, ymin: c.scales.y.min, ymax: c.scales.y.max, ex: e.clientX, ey: e.clientY };
         try { cv.setPointerCapture(e.pointerId); } catch (er) { }
       });
+      var passo = function () {
+        quadro = 0; if (!arr) return;
+        var c = Chart.getChart(cv); if (!c) return;
+        var dx = arr.ex - arr.x, dy = arr.ey - arr.y, st = ESC_Y[id] = ESC_Y[id] || {};
+        if (arr.eixo === 'y') {
+          var sc = c.scales.y, k = escMult(st) * escInfo(c).fator, dv = dy * (arr.ymax - arr.ymin) / Math.max(1, sc.bottom - sc.top);
+          var nmin = escRed(st, (arr.ymin + dv) / k), nmax = escRed(st, (arr.ymax + dv) / k);
+          if (nmin === st.min && nmax === st.max) return;
+          st.min = nmin; st.max = nmax; escAplicar(id, c, 'none'); escCampos(id, c);
+        } else if (arr.eixo === 'x' && st.xmin != null) {
+          var sx = c.scales.x, n = (c.data.labels || []).length, w = st.xmax - st.xmin, larg = (sx.right - sx.left) / Math.max(1, w);
+          var passos = Math.trunc(-(dx - arr.acX) / (larg * 0.6)); /* anda uma coluna a cada ~60% da largura dela */
+          if (!passos) return;
+          var ni = Math.max(0, Math.min(n - 1 - w, st.xmin + passos));
+          arr.acX += -passos * larg * 0.6;
+          if (ni === st.xmin) return;
+          st.xmin = ni; st.xmax = ni + w; st.xn = n; escAplicar(id, c, 'esc'); escCampos(id, c);
+        }
+      };
       cv.addEventListener('pointermove', function (e) {
         if (!arr) return;
-        var c = Chart.getChart(cv); if (!c) return;
-        var dx = e.clientX - arr.x, dy = e.clientY - arr.y;
-        if (!cv._escArrastou && Math.abs(dx) + Math.abs(dy) < 5) return;
-        cv._escArrastou = true; cv.style.cursor = 'grabbing';
-        var sc = c.scales.y, st = ESC_Y[id] = ESC_Y[id] || {}, k = escMult(st) * escInfo(c).fator;
-        var porPx = (arr.ymax - arr.ymin) / Math.max(1, sc.bottom - sc.top), dv = dy * porPx;
-        st.min = escRed(st, (arr.ymin + dv) / k); st.max = escRed(st, (arr.ymax + dv) / k);
-        var sx = c.scales.x, n = (c.data.labels || []).length;
-        if (st.xmin != null && sx && n > 1) {
-          var larg = (sx.right - sx.left) / Math.max(1, st.xmax - st.xmin), passos = Math.trunc(-(dx - arr.acX) / larg);
-          if (passos) {
-            var w = st.xmax - st.xmin, ni = Math.max(0, Math.min(n - 1 - w, st.xmin + passos));
-            if (ni !== st.xmin) { st.xmin = ni; st.xmax = ni + w; st.xn = n; }
-            arr.acX += -passos * larg;
-          }
+        arr.ex = e.clientX; arr.ey = e.clientY;
+        var dx = arr.ex - arr.x, dy = arr.ey - arr.y;
+        if (!arr.eixo) {
+          if (Math.abs(dx) + Math.abs(dy) < 6) return;
+          arr.eixo = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+          var c0 = Chart.getChart(cv); cv._escLargY = c0 && c0.scales.y ? c0.scales.y.width : 0;
+          cv._escArrastou = true; cv.style.cursor = 'grabbing';
         }
-        escAplicar(id, c); escCampos(id, c);
+        if (!quadro) quadro = requestAnimationFrame(passo);
       });
-      var solta = function () { if (!arr) return; arr = null; cv.style.cursor = ''; };
+      var solta = function () {
+        if (!arr) return; arr = null; cv.style.cursor = '';
+        if (cv._escLargY) { cv._escLargY = 0; var c = Chart.getChart(cv); if (c) c.update('none'); }
+      };
       cv.addEventListener('pointerup', solta); cv.addEventListener('pointercancel', solta);
     }
     if (ESC_Y[id]) escAplicar(id, ch);
