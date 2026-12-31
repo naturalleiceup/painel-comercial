@@ -1142,6 +1142,27 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 .bi-evol-ctrl .esc-y { margin-left: auto; gap: 8px; }
 .bi-evol-ctrl .esc-y input { width: 56px; }
 .bi-evol-ctrl .esc-y .sep { margin: 0 2px; }
+/* Remuneração (igual ao painel da consultoria) */
+.state-note { background: #FEF1E8; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 13.5px; color: var(--text-primary); }
+.rem-hero .kcap { font-size: 12px; color: var(--text-secondary); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.rem-hero .rem-val { font: 800 clamp(34px, 5vw, 48px)/1 var(--font-titulo); color: #7E3412; letter-spacing: -.03em; margin: 6px 0 10px; }
+.rem-hero .desc { font-size: 14px; }
+.rem-prox { background: #FBDCC8; border-radius: 12px; padding: 10px 12px; font-weight: 700; margin: 12px 0 0; font-size: 14px; }
+.rem-vazio h2 { margin: 0 0 6px; }
+.rem-h3 { font: 800 15px var(--font-titulo); margin: 16px 0 6px; }
+.rem-form h3 { font: 800 15px var(--font-titulo); margin: 16px 0 8px; }
+.rem-form h3:first-child { margin-top: 4px; }
+.rem-form h3 small { font: 700 12px var(--font); color: var(--text-secondary); }
+.rem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; align-items: end; }
+.rem-grid label, .rem-obs { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 800; color: var(--text-secondary); }
+.rem-form input:not([type=checkbox]), .rem-form textarea { font: 700 14px var(--font); padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #FFFAF6; color: var(--text-primary); }
+.rem-form input:focus, .rem-form textarea:focus { outline: none; border-color: #C8561F; background: #fff; }
+.rem-fx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.rem-fx input { width: 80px; }
+.rem-sfx input { width: 70px; margin-right: 4px; }
+.rem-ativa td { background: #FEF1E8; }
+.rem-obs { margin-top: 12px; }
+.rem-form .lembrar { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 13px; color: var(--text-secondary); font-weight: 700; }
 
 </style>
 </head>
@@ -1442,6 +1463,11 @@ var BASE = (function () {
   /* Regras (aba "Config"). CHAVE, VALOR, PARA QUE SERVE */
   var CONFIG_PADRAO = [
     ['empresa_nome', 'Naturalle Ice Up · Selecto Ice', 'Nome que aparece no topo do painel'],
+    ['remun_fixo', '0', 'Remuneração: fixo mensal de cada vendedor (R$)'],
+    ['remun_bonus_meta', '0', 'Remuneração: bônus ao bater 100% da meta individual (R$)'],
+    ['comissao_individual', '', 'Remuneração: % individual fixo, sem faixa (NOME=%; separe com ;). Vale mais que a coluna da aba Vendedores; 0 = volta para a faixa'],
+    ['remun_publicada', 'não', 'Remuneração publicada para os vendedores (sim/não). Não = eles veem "em definição"'],
+    ['remun_observacao', '', 'Remuneração: observação que os vendedores veem na tela deles'],
     ['faixas_vendedor', '0=0,5; 80,01=1; 90=1,2; 100=1,5', 'Vendedores da casa: a partir de X% da meta = Y% de comissão sobre o faturamento sem imposto (vale para a venda do mês toda)'],
     ['supervisor', 'Rodrigo', 'Nome do supervisor no painel. Vazio = não calcula'],
     ['supervisor_linhas', 'RODRIGO · PICOLÉS; RODRIGO · GELATOS', 'Linhas de venda do supervisor (picolé e sorvete dele): ficam fora da régua dos vendedores'],
@@ -1922,16 +1948,22 @@ var CALC = (function () {
       porV[n] = { nome: n, grupo: info.grupo, real: 0, picole: 0, sorvete: 0, outros: 0 };
     });
     var casa = [], reps = [], sups = [], repsSup = [];
+    /* regras extras (aba Config, gravadas pela tela Remuneração): fixo, bônus ao bater 100% e % individual */
+    var fixoR = Math.round(numBR(M.cfg.remun_fixo || 0) * 100), bonusR = Math.round(numBR(M.cfg.remun_bonus_meta || 0) * 100);
+    var indiv = {}; String(M.cfg.comissao_individual || '').split(';').forEach(function (p) { var kv = p.split('='); if (kv.length >= 2 && kv[0].trim()) indiv[S(kv[0])] = numBR(kv[1]) || 0; });
+    var pctInd = function (n, info) { var k = S(n); if (k in indiv) return indiv[k] > 0 ? indiv[k] : null; return info.pct != null && info.pct > 0 ? info.pct : null; };
+    var fecha = function (x) { x.fixo = fixoR; x.bonus = x.regra === 'faixa' && x.pct >= 100 ? bonusR : 0; x.total = x.fixo + (x.comissao || 0) + x.bonus; return x; };
     Object.keys(porV).forEach(function (n) {
       var v = porV[n], meta = metaVend(M, ym, n), info = M.vendPorNome[n] || {};
       if (v.grupo === 'Outros canais') return;
       if (ehSup(n)) { sups.push({ nome: n, real: v.real, meta: meta, sorvete: v.sorvete > v.real / 2 }); if (v.grupo === 'Representantes') repsSup.push({ nome: n, real: v.real, meta: meta, pct: meta ? v.real / meta * 100 : null, taxa: null, comissao: null, supLinha: true }); return; }
+      var ind = pctInd(n, info);
       if (v.grupo === 'Vendedores da casa') {
-        var pct = meta ? v.real / meta * 100 : null, f = pct == null ? null : faixaDe(M.faixasVend, pct);
-        casa.push({ nome: n, real: v.real, picole: v.picole, sorvete: v.sorvete, meta: meta, pct: pct, taxa: f ? f.v : null, comissao: f ? Math.round(v.real * f.v / 100) : null,
-          proxFaixa: pct == null ? null : proxima(M.faixasVend, pct, meta, v.real) });
+        var pct = meta ? v.real / meta * 100 : null, f = ind != null || pct == null ? null : faixaDe(M.faixasVend, pct), tx = ind != null ? ind : (f ? f.v : (pct == null ? null : 0));
+        casa.push(fecha({ nome: n, real: v.real, picole: v.picole, sorvete: v.sorvete, meta: meta, pct: pct, taxa: tx, regra: ind != null ? 'individual' : (pct == null ? 'sem meta' : 'faixa'), comissao: tx != null ? Math.round(v.real * tx / 100) : null,
+          proxFaixa: ind != null || pct == null ? null : proxima(M.faixasVend, pct, meta, v.real) }));
       } else if (v.grupo === 'Representantes') {
-        reps.push({ nome: n, real: v.real, picole: v.picole, sorvete: v.sorvete, meta: meta, pct: meta ? v.real / meta * 100 : null, taxa: info.pct, comissao: info.pct != null ? Math.round(v.real * info.pct / 100) : null });
+        reps.push(fecha({ nome: n, real: v.real, picole: v.picole, sorvete: v.sorvete, meta: meta, pct: meta ? v.real / meta * 100 : null, taxa: ind, regra: ind != null ? 'individual' : 'a definir', comissao: ind != null ? Math.round(v.real * ind / 100) : null }));
       }
     });
     casa.sort(function (a, b) { return b.real - a.real; }); reps.sort(function (a, b) { return b.real - a.real; });
@@ -2848,7 +2880,7 @@ var CALC = (function () {
     estado.base = BASE.expandir(d);
     estado.cad = { vendedores: d.vendedores || [], metas: d.metas || [], corridinha: d.corridinha || [], config: d.config || [], log: d.log || [], clientes: d.clientes || [], enderecos: d.enderecos || null };
     estado.gerado = d.gerado;
-    estado.remunServ = null; if (d.remun) { estado.remunServ = {}; d.remun.forEach(function (x) { estado.remunServ[x.ym] = x; }); }
+    estado.remunPub = d.remunPub; estado.remunServ = null; if (d.remun) { estado.remunServ = {}; d.remun.forEach(function (x) { estado.remunServ[x.ym] = x; }); }
     G = null; acessosCache = null;
     prepararModelo();
     desenhar();
@@ -3938,54 +3970,138 @@ function listaCarteira(root, c, st, mm3, ma3) {
   }
   function pct1(p, cor) { if (p == null || !isFinite(p)) return '—'; var t = (p > 0 ? '+' : '') + p.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'; return cor ? '<span class="' + (p >= 0 ? 'delta-pos' : 'delta-neg') + '">' + t + '</span>' : t; }
 
-  /* ================= REMUNERAÇÃO ================= */
+  /* ================= REMUNERAÇÃO (igual à do painel da consultoria) ================= */
+  var nPc = function (v, d) { return (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d }); };
+  function remFaixaTxt(fs) { return fs.map(function (f, i, a) { var ate = a[i + 1]; return nPc(f.de) + '%' + (ate ? ' a ' + nPc(+ate.de - 0.01) + '%' : ' ou mais') + ' → <b>' + nPc(f.v) + '%</b>'; }).join(' · '); }
+  function remTabela(ls) {
+    if (!ls.length) return '<p class="desc">Sem vendas neste mês.</p>';
+    return '<div class="tab-wrap"><table><thead><tr><th>Linha</th><th class="r">Faturado</th><th class="r">Meta</th><th class="r">Ating.</th><th class="r">% da faixa</th><th class="r">Comissão</th><th class="r">Bônus</th><th class="r">Total</th></tr></thead><tbody>' +
+      ls.map(function (l) {
+        return '<tr><td class="nome">' + esc(l.nome) + (l.regra === 'individual' ? ' <span class="mini">(% individual)</span>' : '') + '</td><td class="r num">' + R(l.real) + '</td><td class="r num">' + (l.meta ? R(l.meta) : '—') + '</td><td class="r num">' + (l.pct != null ? P(l.pct, 1) : 'sem meta') + '</td><td class="r num">' + (l.taxa != null ? nPc(l.taxa) + '%' : '<span class="mini">' + esc(l.regra || 'a definir') + '</span>') + '</td><td class="r num">' + R2(l.comissao || 0) + '</td><td class="r num">' + (l.bonus ? R2(l.bonus) : '—') + '</td><td class="r num" style="font-weight:800">' + R2(l.total != null ? l.total : (l.comissao || 0)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function remPublicada(M) { return /^s/i.test(String(M.cfg.remun_publicada || '').trim()); }
   function vRemuneracao(el) {
-    var M = estado.M, r = (estado.remunServ && estado.remunServ[estado.ym]) || CALC.remuneracao(M, estado.ym), sit = r.sit, s = r.sup;
-    var mesC = CALC.curtoMes(estado.ym);
-    var totV = r.casa.reduce(function (t, x) { return t + (x.comissao || 0); }, 0) + r.reps.reduce(function (t, x) { return t + (x.comissao || 0); }, 0), totS = s && s.comissao ? s.comissao : 0;
-    var baseFat = r.casa.concat(r.reps).reduce(function (t, x) { return t + x.real; }, 0) + (s ? s.comp.reduce(function (t, c) { return /Sorvete|Picolé vendido/.test(c.nome) ? t + c.base : t; }, 0) : 0);
-    var faixasTxt = M.faixasVend.map(function (f, i, arr) { var ate = arr[i + 1] ? P(arr[i + 1].de - 0.01, 2).replace(',00', '') : null; return P(f.de, f.de % 1 ? 2 : 0) + (ate ? ' a ' + ate : ' ou mais') + ' → ' + P(f.v, 1); }).join(' · ');
-    var semRegra = r.reps.concat(r.repsSup || []).filter(function (x) { return x.taxa == null; }).map(function (x) { return x.nome; }).sort();
-    var h = '<div class="grade">';
-    if (!ehVendedor()) {
-      h += '<div class="c12 kpis kp3">' +
-        kpi('Remuneração variável · ' + mesC, R(totV + totS), 'vendedores ' + R(totV) + (s ? ' · supervisor ' + R(totS) : ''), true) +
-        kpi('Custo sobre o faturamento', P(baseFat ? (totV + totS) / baseFat * 100 : 0, 2), 'base ' + R(baseFat) + ' (sem outros canais)') +
-        (s ? kpi('Atingimento da equipe (supervisor)', P(s.pct, 1), (s.soPicole ? 'só picolé' : 'picolé + sorvete') + ' · ' + R(s.realEq) + ' de ' + R(s.metaEq)) : '') + '</div>';
-      if (semRegra.length) h += '<div class="c12">' + avisos(['Sem regra cadastrada: ' + semRegra.join(', ') + '. Representantes não entram na régua dos vendedores; cadastre o % de cada um na coluna "% comissão individual" da aba Vendedores da planilha.']) + '</div>';
+    var M = estado.M, mesL = CALC.nomeMes(estado.ym), mesC = CALC.curtoMes(estado.ym);
+    var tot0 = function (l) { return l.total != null ? l.total : (l.comissao || 0); };
+    /* ---------- vendedor: só a própria comissão ---------- */
+    if (ehVendedor()) {
+      var rv = estado.remunServ && estado.remunServ[estado.ym];
+      if (estado.remunPub === false || !rv) {
+        el.innerHTML = '<div class="grade"><section class="card c12 rem-vazio"><h2>Sua remuneração</h2><p class="desc">' + (estado.remunPub === false ? 'A política de comissão de ' + esc(mesL) + ' ainda está sendo definida pela diretoria. Assim que for publicada, você acompanha aqui quanto já ganhou e quanto falta para a próxima faixa.' : 'Sem cálculo de remuneração para ' + esc(mesL) + '. Escolha um dos meses mais recentes.') + '</p></section></div>';
+        return;
+      }
+      var lv = rv.casa.concat(rv.reps), totV0 = lv.reduce(function (t, l) { return t + tot0(l); }, 0), venda = lv.reduce(function (t, l) { return t + l.real; }, 0), meta = lv.reduce(function (t, l) { return t + (l.meta || 0); }, 0);
+      var st = rv.sit || {}, proj = st.aberto && st.decorridos > 0 && st.decorridos < st.du ? venda / st.decorridos * st.du : null;
+      var projTot = null;
+      if (proj != null) projTot = lv.reduce(function (t, l) {
+        var vp = l.real / st.decorridos * st.du, tx = l.taxa, at = l.meta ? vp / l.meta * 100 : null;
+        if (l.regra === 'faixa' && at != null) { var f = null; M.faixasVend.forEach(function (x) { if (at >= x.de - 1e-9) f = x; }); tx = f ? f.v : 0; }
+        return t + (l.fixo || 0) + (tx != null ? Math.round(vp * tx / 100) : 0) + (l.regra === 'faixa' && at >= 100 ? Math.round(numCfg(M.cfg.remun_bonus_meta) * 100) : 0);
+      }, 0);
+      var prox = lv.filter(function (l) { return l.proxFaixa; })[0], bon = numCfg(M.cfg.remun_bonus_meta), obs = String(M.cfg.remun_observacao || '').trim();
+      el.innerHTML = '<div class="grade"><section class="card c12 rem-hero"><div class="kcap">Sua comissão estimada · ' + esc(mesL) + '</div><div class="rem-val num">' + R2(totV0) + '</div>' +
+        '<p class="desc">Com ' + R(venda) + ' vendidos' + (meta ? ' (' + nPc(venda / meta * 100, 1) + '% da sua meta de ' + R(meta) + ')' : '') + '.' + (projTot != null ? ' No ritmo atual você fecha o mês com cerca de <b>' + R(proj) + '</b> e <b>' + R2(projTot) + '</b> de comissão.' : '') + '</p>' +
+        (prox ? '<p class="rem-prox">Chegando a <b>' + nPc(prox.proxFaixa.de) + '%</b> da meta (' + R(prox.meta * prox.proxFaixa.de / 100) + '), sua comissão sobe para <b>' + nPc(prox.proxFaixa.taxa) + '%</b> sobre tudo o que você vendeu no mês. Faltam ' + R(prox.proxFaixa.falta) + '.</p>' : '') +
+        (obs ? '<p class="desc">' + esc(obs) + '</p>' : '') + '</section>' +
+        card('c12', 'Como a comissão é calculada', 'Faturamento sem imposto × percentual da faixa que você atingiu. A faixa vale para toda a venda do mês' + (bon ? ', mais bônus de ' + R(bon * 100) + ' ao bater 100%' : '') + '. Valor estimado: o oficial é o do fechamento do mês.',
+          remTabela(lv) + '<p class="desc" style="margin-top:10px">Faixas: ' + remFaixaTxt(M.faixasVend) + '</p>') + '</div>';
+      return;
     }
-    var ordem = function (x, y) { return (y.comissao || 0) - (x.comissao || 0) || String(x.nome).localeCompare(y.nome, 'pt-BR'); };
-    var linhas = r.casa.slice().sort(ordem).concat(r.reps.concat(r.repsSup || []).map(function (x) { return Object.assign({ rep: true }, x); }).sort(ordem));
-    if (linhas.length) h += card('c12', 'Vendedores', 'Faturamento sem imposto × % da faixa de atingimento da meta individual. Faixas: ' + faixasTxt + '.',
-      '<div class="tab-wrap"><table><thead><tr><th>Linha</th><th class="r">Faturado</th><th class="r">Meta</th><th class="r">Ating.</th><th class="r">% da faixa</th><th class="r">Comissão</th><th class="r">Bônus</th><th class="r">Total</th><th>Próxima faixa</th></tr></thead><tbody>' +
-      linhas.map(function (x) {
-        var def = x.taxa == null;
-        return '<tr><td class="nome">' + esc(x.nome) + '</td><td class="r num">' + R(x.real) + '</td><td class="r num">' + (x.meta ? R(x.meta) : '—') + '</td><td class="r num">' + (x.pct == null ? 'sem meta' : P(x.pct, 1)) + '</td><td class="r num">' + (def ? '<span class="mini">a definir</span>' : P(x.taxa, 1) + (x.rep ? ' <span class="mini">individual</span>' : '')) + '</td><td class="r num">' + R2(x.comissao || 0) + '</td><td class="r num">—</td><td class="r num" style="font-weight:800">' + R2(x.comissao || 0) + '</td><td>' +
-          (x.proxFaixa ? 'faltam <b class="num">' + R(x.proxFaixa.falta) + '</b> para ' + P(x.proxFaixa.taxa, 1) : (!x.rep && x.taxa != null ? '<span class="st good"><i>✓</i>faixa máxima</span>' : '')) + '</td></tr>';
-      }).join('') + '</tbody></table></div>');
-    if (s && (!ehVendedor() || s)) {
-      h += card('c12', 'Supervisor · ' + esc(s.nome), 'A faixa sai do atingimento da meta da equipe e vale para toda a venda do mês. Faixa atual: a partir de ' + P(s.faixaDe || 0) + (s.proxFaixa ? ' · a próxima começa em ' + P(s.proxFaixa.de) + ' (faltam ' + R(s.proxFaixa.falta) + ').' : ' · faixa máxima.'),
+    /* ---------- gestão ---------- */
+    var r = CALC.remuneracao(M, estado.ym), s = r.sup, pub = remPublicada(M), salvo = (estado.cad.config || []).some(function (row) { return row && String(row[0]).trim() === 'remun_publicada'; });
+    var ls = r.casa.concat(r.reps).sort(function (a, b) { return tot0(b) - tot0(a) || String(a.nome).localeCompare(b.nome, 'pt-BR'); });
+    var totV = ls.reduce(function (t, l) { return t + tot0(l); }, 0), totS = s && s.comissao ? s.comissao : 0, tot = totV + totS;
+    var fat = ls.reduce(function (t, x) { return t + x.real; }, 0) + (s ? s.comp.reduce(function (t, c) { return /Sorvete|Picolé vendido/.test(c.nome) ? t + c.base : t; }, 0) : 0);
+    var aDef = ls.filter(function (l) { return l.regra === 'a definir'; }).map(function (l) { return l.nome; });
+    var h = '<div class="grade"><div class="c12 state-note">' + (pub ? '<b>Publicada:</b> cada vendedor vê só a própria comissão. O supervisor não vê esta tela.' : salvo ? '<b>Ainda não publicada:</b> os vendedores veem "em definição". Publique quando a política estiver aprovada.' : '<b>Régua de 02/12/2026 carregada como ponto de partida.</b> Confira e clique em "Salvar regras" para gravar no servidor.') + '</div>';
+    h += '<div class="c12 kpis kp3">' +
+      kpi('Remuneração variável · ' + mesC, R(tot), 'vendedores ' + R(totV) + ' · supervisor ' + R(totS), true) +
+      kpi('Custo sobre o faturamento', fat ? P(tot / fat * 100, 2) : '—', 'base ' + R(fat) + ' (sem outros canais)') +
+      kpi('Atingimento da equipe (supervisor)', s && s.pct != null ? P(s.pct, 1) : '—', s ? (s.soPicole ? 'só picolé' : 'picolé + sorvete') + ' · ' + R(s.realEq) + ' de ' + R(s.metaEq) : '') + '</div>';
+    if (aDef.length) h += '<div class="c12 state-note"><b>Sem regra cadastrada:</b> ' + esc(aDef.join(', ')) + '. Representantes não entram na régua dos vendedores; cadastre o % de cada um em "Percentual individual" abaixo.</div>';
+    h += card('c12', 'Vendedores', 'Faturamento sem imposto × % da faixa de atingimento da meta individual. Faixas: ' + remFaixaTxt(M.faixasVend) + '.', remTabela(ls), '<button class="btn sm" id="remCSV" type="button">Baixar planilha do mês</button>');
+    if (s) {
+      var nomeS = s.nome.charAt(0).toUpperCase() + s.nome.slice(1).toLowerCase();
+      h += card('c12', 'Supervisor · ' + esc(nomeS), 'A faixa sai do atingimento da meta da equipe e vale para toda a venda do mês. Faixa atual: <b>a partir de ' + nPc(s.faixaDe || 0) + '%</b>' + (s.proxFaixa ? ' · a próxima começa em ' + nPc(s.proxFaixa.de) + '% (faltam ' + R(s.proxFaixa.falta) + ')' : '') + '.',
         '<div class="tab-wrap"><table><thead><tr><th>Componente</th><th class="r">Base</th><th class="r">%</th><th class="r">Comissão</th></tr></thead><tbody>' +
-        s.comp.map(function (c) { return '<tr><td class="nome">' + esc(c.nome) + '</td><td class="r num">' + R2(c.base) + '</td><td class="r num">' + P(c.pct, 2).replace(/,?0+%$/, '%').replace(/,%$/, '%') + '</td><td class="r num">' + R2(c.valor) + '</td></tr>'; }).join('') +
-        '<tr class="forte"><td>Total do supervisor</td><td></td><td></td><td class="r num">' + R2(s.comissao || 0) + '</td></tr></tbody></table></div>');
-      if (!ehVendedor() && s.alt) h += card('c12', 'Conferência da base de atingimento', 'As duas leituras para a faixa do supervisor. A regra em uso é a da chave supervisor_base da aba Config.',
+        s.comp.map(function (c) { return '<tr><td class="nome">' + esc(c.nome) + '</td><td class="r num">' + R2(c.base) + '</td><td class="r num">' + nPc(c.pct) + '%</td><td class="r num">' + R2(c.valor) + '</td></tr>'; }).join('') +
+        '<tr class="forte"><td><b>Total do supervisor</b></td><td></td><td></td><td class="r num"><b>' + R2(s.comissao || 0) + '</b></td></tr></tbody></table></div>' +
+        '<h3 class="rem-h3">Conferência da base de atingimento</h3><p class="desc">As duas leituras discutidas em 02/12. A regra em uso é a marcada no cadastro abaixo.</p>' +
         '<div class="tab-wrap"><table><thead><tr><th>Base</th><th class="r">Vendido (linhas com meta)</th><th class="r">Meta</th><th class="r">Ating.</th><th class="r">Faixa</th><th class="r">Comissão</th></tr></thead><tbody>' +
-        [['Só picolé', s.alt.pic, s.soPicole], ['Picolé + sorvete', s.alt.com, !s.soPicole]].map(function (x) { return '<tr' + (x[2] ? ' class="forte"' : '') + '><td>' + x[0] + (x[2] ? ' (regra em uso)' : '') + '</td><td class="r num">' + R(x[1].real) + '</td><td class="r num">' + R(x[1].meta) + '</td><td class="r num">' + P(x[1].pct, 1) + '</td><td class="r">a partir de ' + P(x[1].de) + '</td><td class="r num">' + R2(x[1].comissao) + '</td></tr>'; }).join('') +
+        [['Só picolé', s.alt.pic, s.soPicole], ['Picolé + sorvete', s.alt.com, !s.soPicole]].map(function (x) { return '<tr' + (x[2] ? ' class="rem-ativa"' : '') + '><td>' + x[0] + (x[2] ? ' <b>(regra em uso)</b>' : '') + '</td><td class="r num">' + R(x[1].real) + '</td><td class="r num">' + R(x[1].meta) + '</td><td class="r num">' + (x[1].pct != null ? P(x[1].pct, 1) : '—') + '</td><td class="r num">a partir de ' + nPc(x[1].de) + '%</td><td class="r num"><b>' + R2(x[1].comissao) + '</b></td></tr>'; }).join('') +
         '</tbody></table></div>');
     }
-    if (!linhas.length && !s) h += '<div class="c12">' + vazio('Sem vendas com meta neste mês.') + '</div>';
-    h += '<div class="c12"><button class="btn" id="btCsv">Baixar planilha da remuneração (CSV)</button><p class="nota">Valores para conferência. As regras ficam na aba Config da planilha (faixas_vendedor, faixas_supervisor, supervisor). Fora da base: iFood, 99Food, venda direta e demais "Outros canais".</p></div>';
+    /* ---------- regras de comissão (gravadas na aba Config da planilha) ---------- */
+    var linhasSup = String(M.cfg.supervisor_linhas || M.cfg.supervisor || '').split(';').map(function (x) { return x.trim(); }).filter(Boolean);
+    var fxRow = function (f) { return '<div class="rem-fx">a partir de <input data-de value="' + (f ? nPc(f.de) : '') + '" inputmode="decimal">% da meta paga <input data-pct value="' + (f ? nPc(f.v) : '') + '" inputmode="decimal">% <button type="button" class="btn sm" data-rmfx>remover</button></div>'; };
+    h += card('c12', 'Regras de comissão', 'Os valores ficam no servidor. Mudou aqui, muda para todos na hora.',
+      '<form id="remForm" class="rem-form">' +
+      '<h3>Vendedores · faixa pela meta individual</h3><div id="rgFaixas">' + M.faixasVend.map(fxRow).join('') + '</div>' +
+      '<button type="button" class="btn sm" id="rgAddFx">+ faixa</button>' +
+      '<div class="rem-grid" style="margin-top:10px"><label>Fixo (R$)<input id="rgFixo" inputmode="decimal" value="' + nPc(numCfg(M.cfg.remun_fixo)) + '"></label><label>Bônus ao bater a meta (R$)<input id="rgBonus" inputmode="decimal" value="' + nPc(numCfg(M.cfg.remun_bonus_meta)) + '"></label></div>' +
+      '<h3>Percentual individual <small>(fixo, sem faixa; obrigatório para representantes)</small></h3>' +
+      '<div class="rem-grid">' + ls.map(function (l) { return '<label>' + esc(l.nome) + '<input data-ind="' + esc(l.nome) + '" data-tinha="' + (l.regra === 'individual' ? 1 : 0) + '" inputmode="decimal" placeholder="' + (r.reps.indexOf(l) >= 0 ? 'a definir' : 'pela faixa') + '" value="' + (l.regra === 'individual' ? nPc(l.taxa) : '') + '"></label>'; }).join('') + '</div>' +
+      '<h3>Supervisor · faixa pelo atingimento da equipe</h3>' +
+      '<div class="rem-grid"><label>Linha do picolé dele<input id="rgSP" value="' + esc(linhasSup[0] || '') + '"></label><label>Linha do sorvete dele<input id="rgSS" value="' + esc(linhasSup[1] || '') + '"></label></div>' +
+      '<label class="lembrar rem-pub"><input type="checkbox" id="rgSSAt"' + (s && !s.soPicole ? ' checked' : '') + '> Incluir o sorvete no atingimento da equipe (desmarcado = só picolé)</label>' +
+      '<div class="tab-wrap"><table class="rem-sfx"><thead><tr><th>A partir de (% da meta)</th><th>Sorvete</th><th>Picolé (vendedores + o dele)</th><th>Representantes</th></tr></thead><tbody id="rgSFx">' +
+      M.faixasSup.map(function (f) { var v = f.v || []; return '<tr><td><input data-de value="' + nPc(f.de) + '" inputmode="decimal">%</td><td><input data-s value="' + nPc(v[0]) + '" inputmode="decimal">%</td><td><input data-e value="' + nPc(v[1]) + '" inputmode="decimal">%</td><td><input data-r value="' + nPc(v[2]) + '" inputmode="decimal">%</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<label class="rem-obs">Observação para os vendedores<textarea id="rgObs" rows="2" maxlength="400">' + esc(M.cfg.remun_observacao || '') + '</textarea></label>' +
+      '<label class="lembrar rem-pub"><input type="checkbox" id="rgPub"' + (pub ? ' checked' : '') + '> Publicar para os vendedores (cada um vê só a própria comissão)</label>' +
+      '<div><button class="btn pri" type="submit">Salvar regras</button> <span class="desc" id="rgMsg"></span></div></form>');
     h += '</div>';
     el.innerHTML = h;
-    $('#btCsv').onclick = function () {
-      var L = [['Grupo', 'Nome', 'Faturamento sem imposto', 'Meta', 'Atingimento %', 'Comissão %', 'Comissão R$']];
-      var f = function (c) { return (c / 100).toFixed(2).replace('.', ','); };
-      r.casa.forEach(function (x) { L.push(['Vendedor da casa', x.nome, f(x.real), f(x.meta), x.pct == null ? '' : x.pct.toFixed(2).replace('.', ','), x.taxa == null ? '' : String(x.taxa).replace('.', ','), x.comissao == null ? '' : f(x.comissao)]); });
-      r.reps.forEach(function (x) { L.push(['Representante', x.nome, f(x.real), f(x.meta), x.pct == null ? '' : x.pct.toFixed(2).replace('.', ','), x.taxa == null ? '' : String(x.taxa).replace('.', ','), x.comissao == null ? '' : f(x.comissao)]); });
-      if (s) L.push(['Supervisor', s.nome, f(s.realEq), f(s.metaEq), s.pct == null ? '' : s.pct.toFixed(2).replace('.', ','), s.faixa ? s.faixa.join('/').replace(/\./g, ',') : '', s.comissao == null ? '' : f(s.comissao)]);
-      baixar('remuneracao_' + estado.ym + '.csv', '﻿' + L.map(function (l) { return l.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n'));
+    var n2 = function (c) { return c == null || c === '' ? '' : (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var p2 = function (v) { return v == null ? '' : (+v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    $('#remCSV').onclick = function () {
+      var L = [['Linha', 'Faturado', 'Meta', 'Atingimento %', 'Regra', '% comissão', 'Comissão', 'Bônus', 'Fixo', 'Total']];
+      ls.forEach(function (l) { L.push([l.nome, n2(l.real), l.meta ? n2(l.meta) : '', p2(l.pct), l.regra, p2(l.taxa), n2(l.comissao || 0), n2(l.bonus || 0), n2(l.fixo || 0), n2(tot0(l))]); });
+      if (s) {
+        L.push([]); L.push(['Supervisor ' + s.nome, 'Base', '', 'Atingimento equipe ' + (s.soPicole ? '(só picolé)' : '(picolé + sorvete)'), p2(s.pct), '%', 'Comissão']);
+        s.comp.forEach(function (c) { L.push(['  ' + c.nome, n2(c.base), '', '', '', p2(c.pct), n2(c.valor)]); });
+        L.push(['  Total supervisor', '', '', '', '', '', n2(s.comissao || 0)]);
+        L.push([]); L.push(['Conferência: só picolé', n2(s.alt.pic.real), n2(s.alt.pic.meta), p2(s.alt.pic.pct), '', '', n2(s.alt.pic.comissao)]);
+        L.push(['Conferência: picolé + sorvete', n2(s.alt.com.real), n2(s.alt.com.meta), p2(s.alt.com.pct), '', '', n2(s.alt.com.comissao)]);
+      }
+      L.push([]); L.push(['Total remuneração variável', '', '', '', '', '', n2(tot)]);
+      baixar('Comissao_' + mesL.replace(/ de /, '_') + '.csv', '\ufeff' + L.map(function (l) { return l.map(function (c) { var t = String(c == null ? '' : c); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';'); }).join('\r\n'));
+    };
+    $('#rgAddFx').onclick = function () { $('#rgFaixas').insertAdjacentHTML('beforeend', fxRow(null)); };
+    $('#rgFaixas').onclick = function (e) { if (e.target.matches('[data-rmfx]')) e.target.closest('.rem-fx').remove(); };
+    $('#remForm').onsubmit = function (e) {
+      e.preventDefault();
+      var num = function (v) { return numCfg(v); }, txt = function (v) { return nPc(v).replace(/\./g, ''); };
+      var fv = [].slice.call(document.querySelectorAll('#rgFaixas .rem-fx')).filter(function (d) { return String(d.querySelector('[data-pct]').value).trim() !== ''; })
+        .map(function (d) { return { de: num(d.querySelector('[data-de]').value), v: num(d.querySelector('[data-pct]').value) }; }).sort(function (a, b) { return a.de - b.de; });
+      if (!fv.length) { $('#rgMsg').textContent = 'Cadastre pelo menos uma faixa para os vendedores.'; return; }
+      var fs = [].slice.call(document.querySelectorAll('#rgSFx tr')).map(function (t) { return { de: num(t.querySelector('[data-de]').value), s: num(t.querySelector('[data-s]').value), e: num(t.querySelector('[data-e]').value), r: num(t.querySelector('[data-r]').value) }; });
+      var ind = [], indAnt = {}; String(M.cfg.comissao_individual || '').split(';').forEach(function (p) { var kv = p.split('='); if (kv.length >= 2 && kv[0].trim()) indAnt[normN(kv[0])] = kv[0].trim() + '=' + kv[1].trim(); });
+      document.querySelectorAll('[data-ind]').forEach(function (i) {
+        var v = num(i.value), k = normN(i.dataset.ind); delete indAnt[k];
+        if (v > 0) ind.push(i.dataset.ind + '=' + txt(v)); else if (i.dataset.tinha === '1') ind.push(i.dataset.ind + '=0');
+      });
+      Object.keys(indAnt).forEach(function (k) { ind.push(indAnt[k]); }); /* quem não vendeu neste mês continua com o que tinha */
+      var sp = $('#rgSP').value.trim(), ss = $('#rgSS').value.trim();
+      var cfg = {
+        faixas_vendedor: fv.map(function (f) { return txt(f.de) + '=' + txt(f.v); }).join('; '),
+        faixas_supervisor: fs.map(function (f) { return txt(f.de) + '=' + txt(f.s) + '/' + txt(f.e) + '/' + txt(f.r); }).join('; '),
+        supervisor_linhas: [sp, ss].filter(Boolean).join('; ') || String(M.cfg.supervisor_linhas || ''),
+        supervisor_base: $('#rgSSAt').checked ? 'picole+sorvete' : 'picole',
+        remun_fixo: txt(num($('#rgFixo').value)), remun_bonus_meta: txt(num($('#rgBonus').value)),
+        comissao_individual: ind.join('; '), remun_observacao: $('#rgObs').value.trim().slice(0, 400), remun_publicada: $('#rgPub').checked ? 'sim' : 'não'
+      };
+      var aplicar = function () {
+        var conf = estado.cad.config = (estado.cad.config || []).slice();
+        Object.keys(cfg).forEach(function (k) { var achou = false; conf.forEach(function (row, i) { if (row && String(row[0]).trim() === k) { conf[i] = [k, cfg[k]].concat(row.slice(2)); achou = true; } }); if (!achou) conf.push([k, cfg[k]]); });
+        prepararModelo(); desenhar(); avisoRapido('Regras de comissão salvas');
+      };
+      $('#rgMsg').textContent = 'Salvando…';
+      if (estado.modo !== 'api') { aplicar(); return; }
+      api('remunSalvar', { cfg: cfg }).then(aplicar).catch(function (er) { $('#rgMsg').textContent = 'Não salvou: ' + er.message; });
     };
   }
+  function numCfg(v) { var t = String(v == null ? '' : v).replace(/[R$\s%]/g, '').trim(); if (!t) return 0; var n = +(t.indexOf(',') >= 0 || /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t); return isFinite(n) ? n : 0; }
   function baixar(nome, texto) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: 'text/csv' })); a.download = nome; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }
 
   /* ================= CORRIDINHA ================= */
