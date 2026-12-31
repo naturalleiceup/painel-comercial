@@ -1143,7 +1143,7 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 .bi-evol-ctrl .esc-y input { width: 56px; }
 .bi-evol-ctrl .esc-y .sep { margin: 0 2px; }
 /* Remuneração (igual ao painel da consultoria) */
-.state-note { background: #FEF1E8; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font: 400 12.5px/1.5 var(--font-dados); color: #8a5a1a; }
+.state-note { background: #FEF1E8; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font: 400 14px/1.5 var(--font-dados); color: #8a5a1a; }
 .state-note b { font-weight: 700; }
 .rem-hero .kcap { font-size: 12px; color: var(--text-secondary); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
 .rem-hero .rem-val { font: 800 clamp(34px, 5vw, 48px)/1 var(--font-titulo); color: #7E3412; letter-spacing: -.03em; margin: 6px 0 10px; }
@@ -1166,6 +1166,10 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 .rem-form .lembrar { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 13px; color: var(--text-secondary); font-weight: 700; }
 .rem-kpis .kpi { text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .rem-kpis .kpi .det { font-size: 14.5px; }
+.rem-sup table { font-size: 15px; }
+.rem-sup th { font-size: 12.5px; }
+.corpo .card.rem-sup .card-cab .desc, .card.rem-sup > .desc { font-size: 14.5px; }
+.rem-sup .rem-h3 { font-size: 17px; }
 
 </style>
 </head>
@@ -4026,7 +4030,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     h += card('c12', 'Vendedores', 'Faturamento sem imposto × % da faixa de atingimento da meta individual. Faixas: ' + remFaixaTxt(M.faixasVend) + '.', remTabela(ls), '<button class="btn sm" id="remCSV" type="button">Baixar planilha do mês</button>');
     if (s) {
       var nomeS = s.nome.charAt(0).toUpperCase() + s.nome.slice(1).toLowerCase();
-      h += card('c12', 'Supervisor · ' + esc(nomeS), 'A faixa sai do atingimento da meta da equipe e vale para toda a venda do mês. Faixa atual: <b>a partir de ' + nPc(s.faixaDe || 0) + '%</b>' + (s.proxFaixa ? ' · a próxima começa em ' + nPc(s.proxFaixa.de) + '% (faltam ' + R(s.proxFaixa.falta) + ')' : '') + '.',
+      h += card('c12 rem-sup', 'Supervisor · ' + esc(nomeS), 'A faixa sai do atingimento da meta da equipe e vale para toda a venda do mês. Faixa atual: <b>a partir de ' + nPc(s.faixaDe || 0) + '%</b>' + (s.proxFaixa ? ' · a próxima começa em ' + nPc(s.proxFaixa.de) + '% (faltam ' + R(s.proxFaixa.falta) + ')' : '') + '.',
         '<div class="tab-wrap"><table><thead><tr><th>Componente</th><th class="r">Base</th><th class="r">%</th><th class="r">Comissão</th></tr></thead><tbody>' +
         s.comp.map(function (c) { return '<tr><td class="nome">' + esc(c.nome) + '</td><td class="r num">' + R2(c.base) + '</td><td class="r num">' + nPc(c.pct) + '%</td><td class="r num">' + R2(c.valor) + '</td></tr>'; }).join('') +
         '<tr class="forte"><td><b>Total do supervisor</b></td><td></td><td></td><td class="r num"><b>' + R2(s.comissao || 0) + '</b></td></tr></tbody></table></div>' +
