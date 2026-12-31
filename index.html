@@ -1106,6 +1106,23 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 /* gráficos de evolução (Vendas e Análises BI): mais baixos */
 .graf.bi-evol { height: 380px; }
 
+/* Escala do eixo Y nos gráficos de linha: mesma altura e mesma letra da linha "Anos em destaque" */
+.bi-evol-anos { align-items: center; }
+.esc-y { --hb: 30px; margin-left: auto; align-self: center; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.esc-linha { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+.esc-y .rot, .esc-y .grp { font-size: 12px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; line-height: 1; }
+.esc-y .grp { display: flex; align-items: center; gap: 8px; }
+.esc-y input { width: 64px; height: var(--hb); box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; background: #FBF7F2; padding: 0 10px; font: 700 13.5px var(--font-dados); color: #2E2420; text-align: right; letter-spacing: 0; text-transform: none; }
+.esc-y input::placeholder { color: #B4A79C; font-weight: 600; }
+.esc-y input:focus { outline: none; border-color: #A15F1D; background: #fff; }
+.esc-y .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.esc-y .uni { display: inline-flex; height: var(--hb); box-sizing: border-box; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; }
+.esc-y .uni button { border: 0; background: transparent; padding: 0 14px; height: 100%; font: 700 13.5px var(--font-dados); color: #8A7B72; cursor: pointer; letter-spacing: 0; text-transform: none; }
+.esc-y .uni button.on { background: #2E2420; color: #fff; }
+.esc-y .esc-auto { height: var(--hb); box-sizing: border-box; border: 1px dashed #CDBBA5; background: transparent; border-radius: 999px; padding: 0 12px; font: 700 13.5px var(--font-dados); color: #8A5A2B; cursor: pointer; }
+.esc-y .esc-auto:disabled { opacity: .45; cursor: default; }
+.esc-y .esc-auto:hover:not(:disabled) { background: #FBF1E4; border-color: #A15F1D; }
+
 </style>
 </head>
 <body>
@@ -3173,7 +3190,9 @@ var CALC = (function () {
     };
   }
   /* desenha em resolução dobrada: textos e barras ficam nítidos também em telas com zoom de 125%/150% */
-  function novoGrafico(id, cfg) { var el = document.getElementById(id); if (!el || !window.Chart) return; cfg.options = cfg.options || {}; if (cfg.options.devicePixelRatio == null) cfg.options.devicePixelRatio = Math.max(2, Math.ceil(window.devicePixelRatio || 1)); graficos.push(new Chart(el, cfg)); }
+  function novoGrafico(id, cfg) { var el = document.getElementById(id); if (!el || !window.Chart) return; cfg.options = cfg.options || {}; if (cfg.options.devicePixelRatio == null) cfg.options.devicePixelRatio = Math.max(2, Math.ceil(window.devicePixelRatio || 1)); var ch = new Chart(el, cfg); graficos.push(ch);
+    /* gráficos de linha da tela: controles de escala do eixo Y (De / a / Intervalo / Unidade) e zoom com Ctrl + roda */
+    if (cfg.type === 'line' && cfg.options.indexAxis !== 'y' && typeof escalaY === 'function') { var yo = cfg.options.scales && cfg.options.scales.y; ch._escCb0 = yo && yo.ticks && yo.ticks.callback; ch._escOpt = cfg.options; escalaY(id, ch); } }
   function barrasEmp(dsJMJ, dsJSM) {
     var ds = [];
     if (estado.emp !== 'JSM') ds.push({ label: 'Naturalle', data: dsJMJ, backgroundColor: cssVar('--c-jmj'), borderRadius: 6, borderSkipped: 'start', maxBarThickness: 26, borderColor: '#fff', borderWidth: { top: 2 } });
@@ -5581,6 +5600,95 @@ function listaCarteira(root, c, st, mm3, ma3) {
       }
     });
     return melhor;
+  }
+
+  /* ---------- Escala do eixo Y nos gráficos de linha (Vendas e Análises BI) ----------
+     Cada gráfico guarda a sua escolha (pelo id do gráfico) enquanto a página estiver aberta:
+     De / a = faixa do eixo, Intervalo = distância entre as linhas, Unidade = k (mil) ou M (milhão).
+     Os números digitados ficam na unidade escolhida (k quando nenhuma foi escolhida). Ctrl + roda do mouse dá zoom no eixo. */
+  var ESC_Y = {};
+  function escInfo(ch) {
+    var cb = ch._escCb0, s = '';
+    try { s = String(cb ? cb.call(ch.scales.y, 1e8, 0, []) : ''); } catch (e) { s = ''; }
+    return { fator: /R\$/.test(s) ? 100 : 1, rs: /R\$/.test(s) };
+  }
+  function escMult(st) { return st && st.uni === 'M' ? 1e6 : 1e3; }
+  function escNum(v) { return (Math.round(v * 1000) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }); }
+  function escLer(t) {
+    t = String(t || '').trim(); if (!t) return null;
+    t = t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : t;
+    var n = parseFloat(t); return isFinite(n) ? n : null;
+  }
+  function escAplicar(id, ch) {
+    /* mexe no objeto de opções original (não no espelho que o Chart.js cria), senão ele entra em laço */
+    var raw = ch._escOpt || ch.config.options; raw.scales = raw.scales || {}; raw.scales.y = raw.scales.y || {};
+    var st = ESC_Y[id] || {}, inf = escInfo(ch), k = escMult(st) * inf.fator, y = raw.scales.y, t = y.ticks = y.ticks || {};
+    if (st.min != null) y.min = st.min * k; else delete y.min;
+    if (st.max != null) y.max = st.max * k; else delete y.max;
+    if (st.step) { t.stepSize = st.step * k; t.autoSkip = false; t.maxTicksLimit = 1000; } else { delete t.stepSize; delete t.maxTicksLimit; t.autoSkip = true; }
+    if (st.uni) { var u = st.uni, m = escMult(st) * inf.fator, rs = inf.rs; t.callback = function (v) { return (rs ? 'R$' : '') + escNum(v / m) + u; }; }
+    else if (ch._escCb0) t.callback = ch._escCb0; else delete t.callback;
+    ch.update('none');
+  }
+  function escCampos(id, ch) {
+    var box = document.querySelector('.esc-y[data-esc="' + id + '"]'); if (!box) return;
+    var st = ESC_Y[id] || {}, inf = escInfo(ch), k = escMult(st) * inf.fator, sc = ch.scales.y, tk = sc.ticks || [];
+    var auto = { min: sc.min / k, max: sc.max / k, step: tk.length > 1 ? (tk[1].value - tk[0].value) / k : null };
+    ['min', 'max', 'step'].forEach(function (c) { var i = box.querySelector('[data-esck="' + c + '"]'); if (!i) return; i.value = st[c] != null ? escNum(st[c]) : ''; i.placeholder = auto[c] != null && isFinite(auto[c]) ? escNum(auto[c]) : ''; });
+    box.querySelectorAll('[data-escu]').forEach(function (b) { b.classList.toggle('on', st.uni === b.dataset.escu); });
+    var a = box.querySelector('.esc-auto'); if (a) a.disabled = !Object.keys(st).length;
+  }
+  function escalaY(id, ch) {
+    var cv = ch.canvas; if (!cv || !cv.closest('#corpo')) return; /* só na tela (não no PDF) */
+    /* ch._escCb0 = formatação original do eixo (guardada ao criar o gráfico) */
+    var card = cv.closest('.card') || cv.parentNode.parentNode, graf = cv.closest('.graf') || cv.parentNode;
+    var velho = card.querySelector('.esc-y[data-esc="' + id + '"]'); if (velho) { var lin = velho.closest('.esc-linha'); (lin || velho).remove(); }
+    var html = '<div class="esc-y" data-esc="' + id + '"><span class="rot">Escala Y</span>' +
+      '<span class="grp">De <input data-esck="min" inputmode="decimal"> a <input data-esck="max" inputmode="decimal"></span><span class="sep"></span>' +
+      '<span class="grp">Intervalo <input data-esck="step" inputmode="decimal"></span><span class="sep"></span>' +
+      '<span class="grp">Unidade <span class="uni"><button type="button" data-escu="k" title="Mil">k</button><button type="button" data-escu="M" title="Milhão">M</button></span></span>' +
+      '<button type="button" class="esc-auto" title="Voltar à escala automática">↺ Automático</button></div>';
+    var anos = card.querySelector('.bi-evol-anos');
+    if (anos) anos.insertAdjacentHTML('beforeend', html);
+    else graf.insertAdjacentHTML('beforebegin', '<div class="esc-linha">' + html + '</div>');
+    var box = card.querySelector('.esc-y[data-esc="' + id + '"]');
+    var atual = function () { var c = Chart.getChart(cv); return c || ch; };
+    box.querySelectorAll('input').forEach(function (i) {
+      i.onkeydown = function (e) { if (e.key === 'Enter') i.blur(); };
+      i.onchange = function () {
+        var st = ESC_Y[id] = ESC_Y[id] || {}, v = escLer(i.value), c = i.dataset.esck;
+        if (v == null || (c === 'step' && v <= 0)) delete st[c]; else st[c] = v;
+        if (st.min != null && st.max != null && st.min >= st.max) { var tmp = st.min; st.min = st.max; st.max = tmp; }
+        if (!Object.keys(st).length) delete ESC_Y[id];
+        escAplicar(id, atual()); escCampos(id, atual());
+      };
+    });
+    box.querySelectorAll('[data-escu]').forEach(function (b) {
+      b.onclick = function () {
+        var st = ESC_Y[id] = ESC_Y[id] || {}, de = escMult(st), para = b.dataset.escu === 'M' ? 1e6 : 1e3;
+        ['min', 'max', 'step'].forEach(function (c) { if (st[c] != null) st[c] = st[c] * de / para; });
+        st.uni = b.dataset.escu; escAplicar(id, atual()); escCampos(id, atual());
+      };
+    });
+    box.querySelector('.esc-auto').onclick = function () { delete ESC_Y[id]; escAplicar(id, atual()); escCampos(id, atual()); };
+    if (!cv._escRoda) {
+      cv._escRoda = 1;
+      cv.addEventListener('wheel', function (e) {
+        if (!e.ctrlKey) return; /* sem Ctrl a roda continua rolando a página */
+        var c = Chart.getChart(cv); if (!c) return;
+        e.preventDefault();
+        var sc = c.scales.y, r = cv.getBoundingClientRect(), py = e.clientY - r.top;
+        if (py < sc.top || py > sc.bottom) py = (sc.top + sc.bottom) / 2;
+        var v = sc.getValueForPixel(py), f = e.deltaY < 0 ? 0.8 : 1.25;
+        var st = ESC_Y[id] = ESC_Y[id] || {}, k = escMult(st) * escInfo(c).fator;
+        var mn = v - (v - sc.min) * f, mx = v + (sc.max - v) * f;
+        st.min = Math.round(mn / k * 1000) / 1000; st.max = Math.round(mx / k * 1000) / 1000;
+        if (st.step && (st.max - st.min) / st.step > 60) delete st.step; /* intervalo pequeno demais para a faixa nova */
+        escAplicar(id, c); escCampos(id, c);
+      }, { passive: false });
+    }
+    if (ESC_Y[id]) escAplicar(id, ch);
+    escCampos(id, ch);
   }
   var biEvolRedesenhar = null;
   function biEvolTrocarAno(a, as) {
