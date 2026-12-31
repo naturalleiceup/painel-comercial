@@ -3208,7 +3208,7 @@ var CALC = (function () {
     /* nomes dos meses/anos maiores e mais escuros */
     var f0 = tk.font || {}; tk.font = Object.assign({}, f0, { size: Math.max(13.5, f0.size || 0), weight: '700' }); tk.color = cssVar('--text-primary');
     /* valores do eixo Y com a mesma letra dos meses */
-    var y = o.scales.y = o.scales.y || {}, ty = y.ticks = Object.assign({}, y.ticks); ty.font = Object.assign({}, ty.font, tk.font); ty.color = tk.color;
+    var y = o.scales.y = o.scales.y || {}, ty = y.ticks = Object.assign({}, y.ticks); ty.font = Object.assign({}, ty.font, tk.font, { size: tk.font.size - 0.5 }); ty.color = tk.color; /* meio ponto menor que os meses */
     /* só as posições inteiras viram marca (as pontas quebradas do zoom não), senão o Chart.js pula nomes de mês */
     x.afterBuildTicks = function (sc) { var t = []; for (var i = Math.ceil(sc.min - 1e-6); i <= Math.floor(sc.max + 1e-6); i++) t.push({ value: i }); sc.ticks = t; };
     tk.callback = function (v) { return Math.abs(v - Math.round(v)) < 1e-6 && lab[Math.round(v)] != null ? lab[Math.round(v)] : ''; };
@@ -5820,7 +5820,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   }
   var biRotulos = { id: 'biRotulos', afterDatasetsDraw: function (ch) {
     var ctx = ch.ctx, deitado = ch.options.indexAxis === 'y', linha = ch.config.type === 'line';
-    ctx.save(); ctx.font = '700 ' + (linha ? 11 : 13) + 'px ' + (cssVar('--font-dados') || 'sans-serif');
+    ctx.save(); ctx.font = '700 ' + (linha ? 11.5 : 13) + 'px ' + (cssVar('--font-dados') || 'sans-serif');
     ch.data.datasets.forEach(function (ds, di) {
       var m = ch.getDatasetMeta(di); if (m.hidden || !ch.isDatasetVisible(di) || ds.semRotulo) return;
       ctx.fillStyle = linha ? (ds.borderColor || cssVar('--text-primary')) : cssVar('--text-primary');
