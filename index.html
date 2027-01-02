@@ -1191,6 +1191,13 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 .pr-lanc-cab { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .pr-lanc-cab .bi-busca { margin: 0; }
 .pr-limpa { margin-left: auto; }
+/* Estoque */
+.es-sel { font: 700 14px var(--font); height: 38px; min-width: 160px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text-primary); }
+.es-acoes { display: flex; align-items: center; gap: 14px; }
+.es-zer { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.pr-tab td.pos { color: #2E7D4F; } .pr-tab td.neg, .pr-tab .neg { color: #B3261E; }
+.es-parado { color: #8A5A2B; font-weight: 700; }
+tr.es-zero td { color: var(--text-faint, #9a8f88); }
 
 </style>
 </head>
@@ -1478,6 +1485,9 @@ QUESTOR.producao = function (abas, opc) {
     m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + pad(+m[2]) + '-' + pad(+m[1]);
     return null;
   };
+  /* data digitada com mês ou dia impossível (ex.: 10/0/2026 entre 09/06 e 11/06): usa o mês da data anterior */
+  var valida = function (iso) { var p = iso.split('-').map(Number); if (p[1] < 1 || p[1] > 12 || p[2] < 1) return false; var dt = new Date(Date.UTC(p[0], p[1] - 1, p[2])); return dt.getUTCMonth() === p[1] - 1; };
+  var consertadas = [];
   var porCaixa = opc.porCaixa || 16, apelido = {};
   String(opc.sabores || '').split(';').forEach(function (p) { var kv = p.split('='); if (kv.length === 2 && kv[0].trim()) apelido[S(kv[0])] = limpo(kv[1]); });
   /* aba BASE: quantidade de picolés por caixa */
@@ -1499,7 +1509,14 @@ QUESTOR.producao = function (abas, opc) {
       abasLidas++;
       var dia = null;
       for (var r2 = h + 1; r2 < v.length; r2++) {
-        var row = v[r2], d = dataDe(row[c0]); if (d) dia = d;
+        var row = v[r2], d = dataDe(row[c0]);
+        if (d && !valida(d)) {
+          var orig = String(row[c0]).trim(), dd = +d.slice(8, 10), novo = null;
+          if (dia && dd >= 1 && dd <= 31) { novo = dia.slice(0, 8) + pad(dd); if (!valida(novo) || novo < dia) novo = null; }
+          if (novo) consertadas.push(orig + ' → ' + novo.split('-').reverse().join('/'));
+          d = novo;
+        }
+        if (d) dia = d;
         var cx = numero(row[col.CX]), sabor = limpo(row[col.SABOR]);
         if (!dia || !sabor || !(cx > 0)) continue;
         sabor = apelido[S(sabor)] || sabor;
@@ -1521,7 +1538,61 @@ QUESTOR.producao = function (abas, opc) {
   var ano = Object.keys(cont).sort(function (x, y) { return cont[y] - cont[x]; })[0], corrigidas = [];
   linhas.forEach(function (l) { if (l[0].slice(0, 4) !== ano) { corrigidas.push(l[0].split('-').reverse().join('/')); l[0] = ano + l[0].slice(4); } });
   linhas.sort(function (x, y) { return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; });
-  return { tipo: 'PRODUCAO', ano: +ano, linhas: linhas, porCaixa: porCaixa, corrigidas: corrigidas };
+  return { tipo: 'PRODUCAO', ano: +ano, linhas: linhas, porCaixa: porCaixa, corrigidas: corrigidas, consertadas: consertadas };
+};
+
+/* ============ planilha "Posição de estoque" (uma por empresa: abas INSUMOS e PRODUTO ACABADO) ============
+   Cabeçalho com "EMPRESA: JMJ/JSM ..." e "POSIÇÃO DE ESTOQUE" + data; colunas CÓDIGO, DESCRIÇÃO, QUANTIDADE, UNIDADE, VALOR UNIT, VALOR TOTAL.
+   Devolve { empresa, data, linhas: [grupo, código, descrição, quantidade, unidade, custo unit., valor total], totais, avisos }. */
+QUESTOR.estoque = function (abas, nomeArquivo) {
+  var S = function (v) { return QUESTOR.semAcento(String(v == null ? '' : v)).toUpperCase().replace(/\s+/g, ' ').trim(); };
+  var limpo = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+  var numero = function (v) { if (typeof v === 'number') return v; var t = limpo(v); if (!t) return null; if (/,/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); var n = parseFloat(t); return isFinite(n) ? n : null; };
+  var pad = function (n) { return ('0' + n).slice(-2); };
+  var dataDe = function (v) {
+    if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v) ? null : v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate());
+    if (typeof v === 'number' && v > 30000 && v < 80000) { var d = new Date(Date.UTC(1899, 11, 30) + v * 864e5); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+    var t = limpo(v), m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    m = t.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/); if (m) return m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]);
+    return null;
+  };
+  var empresa = '', data = '', linhas = [], totais = {}, somas = {}, avisos = [];
+  abas.forEach(function (a) {
+    var v = a.valores || [], h = -1;
+    for (var r = 0; r < Math.min(v.length, 20) && h < 0; r++) { var c0 = v[r].map(S); if (c0.indexOf('CODIGO') >= 0 && c0.some(function (x) { return x === 'QUANTIDADE'; })) h = r; }
+    if (h < 0) return;
+    /* empresa e data no cabeçalho */
+    for (var r1 = 0; r1 < h; r1++) v[r1].forEach(function (cel, c) {
+      var t = S(cel);
+      if (/^EMPRESA/.test(t) && !empresa) empresa = /JSM/.test(t) ? 'JSM' : /JMJ/.test(t) ? 'JMJ' : '';
+      if (/POSICAO DE ESTOQUE/.test(t) && !data) { var cand = [v[r1][c + 1], v[r1 + 1] && v[r1 + 1][c], v[r1][c + 2]]; for (var k = 0; k < cand.length && !data; k++) data = dataDe(cand[k]) || ''; }
+    });
+    var cab = v[h].map(S), col = {};
+    cab.forEach(function (x, c) {
+      if (x === 'CODIGO') col.cod = c; else if (/^DESCRI/.test(x)) col.desc = c; else if (x === 'QUANTIDADE') col.qtd = c; else if (x === 'UNIDADE') col.un = c;
+      else if (/^VALOR (CUSTO )?UNIT/.test(x)) col.vu = c; else if (/^VALOR TOTAL/.test(x)) col.vt = c;
+    });
+    if (col.desc == null || col.qtd == null) return;
+    var nomeAba = S(a.nome), grupo = /INSUMO/.test(nomeAba) ? 'Insumos' : /ACABADO/.test(nomeAba) ? 'Produto acabado' : /PICOLE|SORVETE/.test(S(v[h + 1] && v[h + 1][col.desc])) ? 'Produto acabado' : 'Insumos';
+    somas[grupo] = somas[grupo] || 0;
+    for (var r2 = h + 1; r2 < v.length; r2++) {
+      var row = v[r2], desc = limpo(row[col.desc]), q = numero(row[col.qtd]);
+      var rot = S(col.vu != null ? row[col.vu] : '') + ' ' + S(row[col.cod]);
+      if (/TOTAL/.test(rot) && col.vt != null) { var tt = numero(row[col.vt]); if (tt != null) totais[grupo] = (totais[grupo] || 0) + tt; continue; }
+      if (!desc || q == null) continue;
+      var vu = col.vu != null ? numero(row[col.vu]) : null, vt = col.vt != null ? numero(row[col.vt]) : null;
+      if (vt == null) vt = vu != null ? q * vu : 0;
+      var cod = limpo(row[col.cod]); if (/^\d+(\.0+)?$/.test(cod)) cod = String(parseInt(cod, 10));
+      linhas.push([grupo, cod, desc, q, limpo(row[col.un]).toUpperCase(), vu == null ? '' : vu, Math.round(vt * 100) / 100]);
+      somas[grupo] += vt;
+    }
+  });
+  if (!linhas.length) return null;
+  var n = S(nomeArquivo || '');
+  if (!empresa) empresa = /JSM/.test(n) ? 'JSM' : /JMJ/.test(n) ? 'JMJ' : '';
+  if (!data) { var m = n.match(/(\d{1,2})[._-](\d{1,2})[._-](\d{4})/); if (m) data = m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]); }
+  Object.keys(totais).forEach(function (g) { if (Math.abs((somas[g] || 0) - totais[g]) > 1) avisos.push(g + ': a soma das linhas (' + (somas[g] || 0).toFixed(2) + ') não bate com o TOTAL da planilha (' + totais[g].toFixed(2) + ')'); });
+  return { tipo: 'ESTOQUE', empresa: empresa, data: data, linhas: linhas, totais: totais, somas: somas, avisos: avisos };
 };
 
 
@@ -1560,9 +1631,11 @@ var BASE = (function () {
     var t = {};
     ['Avelã', 'Banana', 'Caramelo Salgado', 'Chocolate Belga', 'Chocolate ao Leite', 'Coco', 'Cream Cheese', 'Doce de Leite', 'Gengibre', 'Iogurte', 'Iogurte de Morango', 'Leite Ninho', 'Leite Ninho B',
       'Pistache', 'Queijo Coalho', 'Queijo Parmesão', 'Queijo com Goiabada', 'Rapadura com Coco', 'Tapioca', 'Tapioca B', 'Vanilla Amarela', 'Vanilla Brasil'].forEach(function (s) { t[s] = 'Sorvete'; });
-    ['Cajá', 'Frutas Vermelhas', 'Limão Siciliano'].forEach(function (s) { t[s] = 'Sorbet'; });
+    ['Cajá', 'Frutas Vermelhas', 'Limão Siciliano', 'Açai', 'Manga'].forEach(function (s) { t[s] = 'Sorbet'; });
     ['Amendoim', 'Biscoito', 'Brownie', 'Canela', 'Capim Santo', 'Cappuccino', 'Cappuccino com Whey', 'Castanha', 'Chocolate Zero', 'Chocolate com Crumble', 'Chocolate com Cupuaçu', 'Cocada Moreninha',
-      'Coentro', 'Creme', 'Cupuaçu', 'Flocos', 'Goiaba', 'Milk Shake', 'Morango', 'Ovomaltine', 'Panettone', 'Papaya', 'Queijo Gorgonzola', 'Vanilla com Abacaxi'].forEach(function (s) { t[s] = 'Gelato'; });
+      'Coentro', 'Creme', 'Cupuaçu', 'Flocos', 'Goiaba', 'Milk Shake', 'Morango', 'Ovomaltine', 'Panettone', 'Papaya', 'Queijo Gorgonzola', 'Vanilla com Abacaxi',
+      'Bacuri', 'Baunilha Branca', 'Cookies', 'Creme com Passas', 'Cumaru', 'Maracujá', 'Menta com Chocolate',
+      'Caramelo', 'Cocada Tradicional', 'Coco (Cokko Lokko)', 'Ferrero Rocher', 'Graviola', 'Limão', 'Morango Plus', 'Morango Premium', 'Pêssego'].forEach(function (s) { t[s] = 'Gelato'; });
     return t;
   })();
   var CONFIG_PADRAO = [
@@ -2987,6 +3060,7 @@ var CALC = (function () {
     estado.gerado = d.gerado;
     estado.producao = prLer(d.producao);
     estado.prodTiposBrutos = d.producaoTipos || [];
+    estado.estoque = esLer(d.estoque);
     estado.remunPub = d.remunPub; estado.remunServ = null; if (d.remun) { estado.remunServ = {}; d.remun.forEach(function (x) { estado.remunServ[x.ym] = x; }); }
     G = null; acessosCache = null;
     prepararModelo();
@@ -3149,7 +3223,7 @@ var CALC = (function () {
     fecharGaveta();
     var corpo = moldura();
     if (estado.sec !== 'vendas') {
-      ({ inicio: vInicio, encaminhamentos: vEncaminhamentos, planejamento: vPlanejamento, remuneracao: vSecRemuneracao, config: vConfig, bi: vBI, producao: vProducao })[estado.sec](corpo);
+      ({ inicio: vInicio, encaminhamentos: vEncaminhamentos, planejamento: vPlanejamento, remuneracao: vSecRemuneracao, config: vConfig, bi: vBI, producao: vProducao, estoque: vEstoque })[estado.sec](corpo);
       corpo.insertAdjacentHTML('beforeend', '<div class="rodape">' + esc(CFG.rodape || 'Painel Comercial · dados do Questor') + '</div>');
       ligarTamanhos(corpo, 'pl:' + estado.sec);
       return;
@@ -4391,6 +4465,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     { id: 'config', nome: 'Configurações', ic: '⚙' },
     { id: 'bi', nome: 'Análises BI', ic: '▦' },
     { id: 'producao', nome: 'Produção', ic: '⚒', gestao: true },
+    { id: 'estoque', nome: 'Estoque', ic: '▣', gestao: true },
   ];
   var SUBS = {
     encaminhamentos: [['quadro', 'Quadro'], ['reunioes', 'Reuniões e atas'], ['lembretes', 'Lembretes por e-mail']],
@@ -4484,7 +4559,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
         var n = s.id === 'encaminhamentos' && G ? G.encaminhamentos.filter(function (t) { return t.status !== 'concluido' && t.prazo && diasAte(t.prazo) < 0; }).length : 0;
         return '<a href="#' + s.id + '" data-sec="' + s.id + '" class="' + (atual === s.id ? 'on' : '') + '"><i>' + s.ic + '</i><span>' + s.nome + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</a>';
       }).join('') + '</nav><div class="lat-pe">' + avatar(me.nome) + '<div><b>' + esc(me.nome) + '</b><span>' + ({ admin: 'Administrador', gestor: 'Gestor', vendedor: 'Vendedor' }[me.papel] || '') + (me.local ? ' · ' + (estado.modo === 'previa' ? 'prévia' : 'este computador') : '') + '</span></div>' +
-      (estado.modo === 'api' ? '<button class="lat-btn" id="btSair" title="Sair">⎋</button>' : '') + '</div></aside><div class="corpo' + (atual === 'bi' || atual === 'producao' ? ' bi' : atual !== 'vendas' ? ' pl' : '') + '" id="corpo"></div></div>';
+      (estado.modo === 'api' ? '<button class="lat-btn" id="btSair" title="Sair">⎋</button>' : '') + '</div></aside><div class="corpo' + (atual === 'bi' || atual === 'producao' || atual === 'estoque' ? ' bi' : atual !== 'vendas' ? ' pl' : '') + '" id="corpo"></div></div>';
     $('#btMenu').onclick = function () { estado.menuFechado = !estado.menuFechado; raiz.querySelector('.app').classList.toggle('fechado', estado.menuFechado); };
     raiz.querySelectorAll('[data-sec]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); ir(a.dataset.sec); }; });
     var bs = $('#btSair'); if (bs) bs.onclick = function () { sairSessao(false); };
@@ -6634,6 +6709,157 @@ function listaCarteira(root, c, st, mm3, ma3) {
       var linhas = [['Data', 'Tipo', 'Marca', 'Sabor', 'Tamanho', 'Caixas', 'Quantidade']].concat(lanc.map(function (x) { return [brD(x.d), x.tipo === 'P' ? 'Picolé' : prCat(x), x.marca, x.sabor, x.tipo === 'G' ? prTamNome(x.tam) : '', x.cx, x.qtd]; }));
       baixar('Producao.csv', '\ufeff' + linhas.map(function (l) { return l.map(function (c) { var t = String(c == null ? '' : c); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';'); }).join('\r\n'));
     };
+  }
+
+
+  /* ================= ESTOQUE (planilhas "Posição de estoque" da JMJ e da JSM: insumos e produto acabado) ================= */
+  var esF = { emp: 'todas', grupo: 'todos', pos: null, cats: [], zerados: false, busca: {} };
+  var ES_EMB = /BOBINA|CAIXA|TAMPA|POTE|COPO|PALITO|SACO|ETIQUETA|BALDE|FILME|FITA|EMBALAG|ROTULO|SACOLA|LACRE|ADESIVO/;
+  var ES_CATS = ['Picolé', 'Gelato', 'Sorvete', 'Sorbet', 'Calda', 'Purê', 'Matéria-prima', 'Embalagens'];
+  function esLer(rows) {
+    return (rows || []).map(function (r) {
+      var d = String(r[0] || ''), m = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) d = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); d = d.slice(0, 10);
+      var n = function (v) { return v === '' || v == null ? null : +String(v).replace(',', '.'); };
+      return { pos: d, emp: String(r[1] || ''), grupo: /INSUMO/i.test(r[2]) ? 'Insumos' : 'Produto acabado', cod: String(r[3] == null ? '' : r[3]).replace(/\.0+$/, ''), desc: String(r[4] || ''), qtd: n(r[5]) || 0, un: String(r[6] || ''), vu: n(r[7]), vt: Math.round((n(r[8]) || 0) * 100) };
+    }).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x.pos) && x.desc; });
+  }
+  /* categoria: produto acabado pelo nome (e pelo nome do produto nas vendas, pelo código); insumo: embalagem ou matéria-prima */
+  function esCat(x) {
+    if (x._cat) return x._cat;
+    var d = biS(x.desc), c;
+    if (x.grupo === 'Insumos') c = ES_EMB.test(d) ? 'Embalagens' : 'Matéria-prima';
+    else if (/^PICOLE/.test(d)) c = 'Picolé';
+    else if (/^SORBET/.test(d)) c = 'Sorbet';
+    else if (/^CALDA/.test(d)) c = 'Calda';
+    else if (/^PURE/.test(d)) c = 'Purê';
+    else if (/420 ?G/.test(d)) c = 'Sorvete';
+    else {
+      var nv = esNomesVenda()[x.cod] || '';
+      if (/^GELATO/.test(nv)) c = 'Gelato'; else if (/^SORBET/.test(nv)) c = 'Sorbet'; else if (/^SORVETE/.test(nv)) c = 'Sorvete';
+      else { var sab = d.replace(/^SORVETE (DE |DO |DA )?/, '').replace(/\s*\d+([,.]\d+)?\s*(L|LT|LTS|LITROS?)$/, '').trim(); c = (typeof prTiposMapa === 'function' && prTiposMapa()[sab]) || 'Sorvete'; }
+    }
+    x._cat = c; return c;
+  }
+  function esNomesVenda() {
+    if (esNomesVenda._b === estado.base) return esNomesVenda._m;
+    var m = {}; ((estado.base && estado.base.itens) || []).forEach(function (i) { if (i.codProd && !m[i.codProd]) m[i.codProd] = biS(i.prod); });
+    esNomesVenda._b = estado.base; esNomesVenda._m = m; return m;
+  }
+  /* unidades vendidas por código nos 30 dias até a data da posição (as duas empresas) */
+  function esVenda30(pos) {
+    var k = pos + '|' + (estado.base && estado.base.itens.length);
+    if (esVenda30._k === k) return esVenda30._m;
+    var ini = new Date(pos + 'T12:00'); ini.setDate(ini.getDate() - 29); var iniIso = ini.toISOString().slice(0, 10), m = {}, ultima = '';
+    ((estado.base && estado.base.itens) || []).forEach(function (i) { if (i.data > ultima) ultima = i.data; if (i.data >= iniIso && i.data <= pos && i.codProd) m[i.codProd] = (m[i.codProd] || 0) + (i.qtde || 0); });
+    m._temVendas = ultima >= iniIso; esVenda30._k = k; esVenda30._m = m; return m;
+  }
+  function vEstoque(el) {
+    var L = estado.estoque || [];
+    var cab = cabecalho('Estoque', 'Posição de estoque da JMJ (Naturalle) e da JSM (Selecto): produto acabado e insumos.');
+    if (!L.length) {
+      el.innerHTML = cab + '<div class="card bi-aguarda"><b>Ainda não há posição de estoque importada.</b><p>Solte as planilhas "ESTOQUE_dd.mm.aaaa_JMJ.xls" e "ESTOQUE_dd.mm.aaaa_JSM.xls" na mesma pasta do Google Drive dos relatórios do Questor. Em até 10 minutos o robô lê e elas aparecem aqui.</p></div>';
+      return;
+    }
+    var posicoes = {}; L.forEach(function (x) { posicoes[x.pos] = 1; }); posicoes = Object.keys(posicoes).sort();
+    if (!esF.pos || posicoes.indexOf(esF.pos) < 0) esF.pos = posicoes[posicoes.length - 1];
+    var brD = function (d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; };
+    var filtra = function (lista, pos) { return lista.filter(function (x) {
+      if (x.pos !== pos) return false;
+      if (esF.emp !== 'todas' && x.emp !== esF.emp) return false;
+      if (esF.grupo !== 'todos' && x.grupo !== esF.grupo) return false;
+      if (esF.cats.length && esF.cats.indexOf(esCat(x)) < 0) return false;
+      return true; }); };
+    var it = filtra(L, esF.pos), iPos = posicoes.indexOf(esF.pos), posAnt = iPos > 0 ? posicoes[iPos - 1] : null, ant = posAnt ? filtra(L, posAnt) : [];
+    var seg = function (id, rot, ops, atual) { return '<div class="bi-seg"><span class="msel-rot">' + rot + '</span><div class="seg" role="group" aria-label="' + rot + '">' + ops.map(function (o) { return '<button type="button" data-es' + id + '="' + o[0] + '" class="' + (atual === o[0] ? 'on' : '') + '">' + (o[2] ? '<span class="dot" style="background:var(' + o[2] + ')"></span> ' : '') + o[1] + '</button>'; }).join('') + '</div></div>'; };
+    var catOp = {}; L.forEach(function (x) { if (x.pos === esF.pos && (esF.grupo === 'todos' || x.grupo === esF.grupo)) catOp[esCat(x)] = 1; });
+    el.innerHTML = cab + '<div class="bi-fixo"><div class="bi-filtros">' +
+      seg('emp', 'Empresa', [['todas', 'Todas'], ['JMJ', 'Naturalle', '--c-jmj'], ['JSM', 'Selecto', '--c-jsm']], esF.emp) +
+      seg('grupo', 'Grupo', [['todos', 'Todos'], ['Produto acabado', 'Produto acabado'], ['Insumos', 'Insumos']], esF.grupo) +
+      '<div class="bi-seg es-pos"><span class="msel-rot">Posição de estoque</span><select class="es-sel" id="esPos">' + posicoes.slice().reverse().map(function (p) { return '<option value="' + p + '"' + (p === esF.pos ? ' selected' : '') + '>' + brD(p) + '</option>'; }).join('') + '</select></div>' +
+      biSel('cats', 'Categoria', ES_CATS.filter(function (c) { return catOp[c]; }).map(function (c) { return [c, c]; }), esF.cats) +
+      '<button type="button" class="bi-limpa pr-limpa" id="esLimpa" title="Limpar todos os filtros">↺ Limpar filtros</button></div></div><div id="esTopo"></div><div class="grade" id="esCorpo"></div>';
+    biLigarSel(el, function (id, v) { esF[id] = v; desenhar(); });
+    el.querySelectorAll('[data-esemp]').forEach(function (b) { b.onclick = function () { esF.emp = b.dataset.esemp; desenhar(); }; });
+    el.querySelectorAll('[data-esgrupo]').forEach(function (b) { b.onclick = function () { esF.grupo = b.dataset.esgrupo; esF.cats = []; desenhar(); }; });
+    $('#esPos').onchange = function () { esF.pos = this.value; desenhar(); };
+    $('#esLimpa').onclick = function () { esF = { emp: 'todas', grupo: 'todos', pos: null, cats: [], zerados: false, busca: {} }; desenhar(); };
+    var corpo = $('#esCorpo');
+    if (!it.length) { corpo.innerHTML = '<div class="c12">' + vazio('Nenhum item de estoque com esses filtros nessa posição.') + '</div>'; return; }
+    var soma = function (a, f) { return a.reduce(function (s, x) { return s + f(x); }, 0); };
+    var PA = it.filter(function (x) { return x.grupo === 'Produto acabado'; }), IN = it.filter(function (x) { return x.grupo === 'Insumos'; });
+    var vTot = soma(it, function (x) { return x.vt; }), vPA = soma(PA, function (x) { return x.vt; }), vIN = soma(IN, function (x) { return x.vt; }), vAnt = soma(ant, function (x) { return x.vt; });
+    var unPA = soma(PA, function (x) { return x.qtd; }), unPic = soma(PA, function (x) { return esCat(x) === 'Picolé' ? x.qtd : 0; });
+    var v30 = esVenda30(esF.pos), vendaDia = 0, unCob = 0;
+    PA.forEach(function (x) { var q = v30[x.cod]; if (q > 0) { vendaDia += q / 30; unCob += x.qtd; } });
+    var comS = it.filter(function (x) { return x.qtd > 0; }), zer = it.filter(function (x) { return !(x.qtd > 0); }), semCusto = it.filter(function (x) { return x.qtd > 0 && !x.vt; });
+    var varTxt = function (a, b) { if (!b) return ''; var p = (a / b - 1) * 100; return ' · <b class="' + (p >= 0 ? 'pos' : 'neg') + '">' + (p >= 0 ? '▲ ' : '▼ ') + P(Math.abs(p), 1) + '</b> vs ' + brD(posAnt); };
+    var k = function (t, val, det) { return '<div class="kpi centro"><div class="rot">' + t + '</div><div class="val num">' + val + '</div><div class="det">' + (det || '&nbsp;') + '</div></div>'; };
+    $('#esTopo').innerHTML = '<div class="kpis bi-kpis pr-kpis">' +
+      k('Valor em estoque · ' + brD(esF.pos), R(vTot), (PA.length && IN.length ? 'produto acabado ' + R(vPA) + ' · insumos ' + R(vIN) : 'custo das planilhas') + varTxt(vTot, vAnt)) +
+      (PA.length ? k('Produto acabado', N(unPA) + ' un.', N(unPic) + ' picolés · ' + N(unPA - unPic) + ' gelatos, sorvetes e outros') : '') +
+      (PA.length ? k('Cobertura do produto acabado', v30._temVendas && vendaDia ? N(Math.round(unCob / vendaDia)) + ' dias' : '—', v30._temVendas && vendaDia ? 'no ritmo de ' + N(Math.round(vendaDia)) + ' un./dia vendidas nos 30 dias até ' + brD(esF.pos) : 'sem vendas no painel nos 30 dias até a posição') : '') +
+      k('Itens com estoque', N(comS.length) + ' de ' + N(it.length), N(zer.length) + ' zerados' + (semCusto.length ? ' · <b class="neg">' + N(semCusto.length) + ' sem custo</b>' : '')) + '</div>';
+
+    var h = '';
+    if (posicoes.length > 1) h += biCard('c12', 'Evolução do valor em estoque', 'Valor de cada posição de estoque importada, com os mesmos filtros.', '<div class="graf bi-evol"><canvas id="esEvol"></canvas></div>');
+    h += biCard('c6', 'Valor por categoria', 'Valor em estoque de cada categoria na posição de ' + brD(esF.pos) + '.', '<div class="graf" style="height:320px"><canvas id="esCat"></canvas></div>');
+    h += biCard('c6', 'Maiores valores em estoque', 'Os 12 itens com maior valor parado em estoque.', '<div class="graf" style="height:320px"><canvas id="esTop"></canvas></div>');
+    if (semCusto.length) h += '<div class="c12 state-note"><b>Itens com quantidade e sem custo na planilha</b> (entram com valor R$ 0): ' + semCusto.map(function (x) { return esc(x.desc) + ' (' + N(x.qtd) + ' ' + esc(x.un.toLowerCase()) + ', ' + (x.emp === 'JMJ' ? 'Naturalle' : 'Selecto') + ')'; }).join(', ') + '.</div>';
+    var antDe = {}; ant.forEach(function (x) { antDe[x.emp + '|' + x.grupo + '|' + (x.cod || x.desc)] = x; });
+    var difCel = function (x) { if (!posAnt) return ''; var a = antDe[x.emp + '|' + x.grupo + '|' + (x.cod || x.desc)]; var d = x.qtd - (a ? a.qtd : 0); return '<td class="r num ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '" data-ord="' + d + '">' + (d ? (d > 0 ? '+' : '−') + N(Math.abs(d)) : '—') + '</td>'; };
+    var busca = function (id, ph) { return '<input type="search" class="bi-busca" data-esbusca="' + id + '" placeholder="' + ph + '" value="' + esc(esF.busca[id] || '') + '">'; };
+    var nEmp = function (e) { return e === 'JMJ' ? 'Naturalle' : 'Selecto'; };
+    var ver = function (lista) { return esF.zerados ? lista : lista.filter(function (x) { return x.qtd > 0; }); };
+    var ordV = function (a, b) { return b.vt - a.vt || b.qtd - a.qtd || a.desc.localeCompare(b.desc, 'pt-BR'); };
+    var cabTab = function (id, ph) { return '<div class="pr-lanc-cab">' + busca(id, ph) + '<span class="es-acoes"><label class="es-zer"><input type="checkbox" data-eszer' + (esF.zerados ? ' checked' : '') + '> Mostrar itens zerados</label><button type="button" class="btn sm" data-escsv="' + id + '">Baixar planilha</button></span></div>'; };
+    if (PA.length) {
+      var lp = ver(PA).sort(ordV);
+      h += biCard('c12', 'Produto acabado', N(lp.length) + ' itens · ' + N(unPA) + ' unidades · ' + R(vPA) + '. Cobertura = quantidade em estoque ÷ média vendida por dia nos 30 dias até a posição (vendas das duas empresas, pelo código do produto).' + (posAnt ? ' Variação = diferença de quantidade para a posição de ' + brD(posAnt) + '.' : ''),
+        cabTab('pa', 'Buscar produto…') + '<div class="tab-wrap pr-tab"><table class="pr-ord" data-estab="pa"><thead><tr><th>Código</th><th>Produto</th><th>Categoria</th><th>Empresa</th><th class="r">Quantidade</th><th class="r">Custo unit.</th><th class="r">Valor total</th><th class="r">Vendido/dia</th><th class="r">Cobertura</th>' + (posAnt ? '<th class="r">Variação</th>' : '') + '</tr></thead><tbody>' +
+        lp.map(function (x) { var q = v30[x.cod], vd = q > 0 ? q / 30 : 0, cob = vd ? x.qtd / vd : null; return '<tr class="' + (x.qtd > 0 ? '' : 'es-zero') + '"><td class="num">' + esc(x.cod) + '</td><td class="nome">' + esc(x.desc) + '</td><td>' + esCat(x) + '</td><td>' + nEmp(x.emp) + '</td><td class="r num"><b>' + N(x.qtd) + '</b></td><td class="r num" data-ord="' + (x.vu || 0) + '">' + (x.vu ? R2(Math.round(x.vu * 100)) : '<span class="neg">sem custo</span>') + '</td><td class="r num" data-ord="' + x.vt + '">' + R2(x.vt) + '</td><td class="r num" data-ord="' + vd + '">' + (vd ? N(Math.round(vd * 10) / 10) : '—') + '</td><td class="r num" data-ord="' + (cob == null ? -1 : cob) + '">' + (cob == null ? (x.qtd > 0 && v30._temVendas ? '<span class="es-parado">sem venda</span>' : '—') : '<span class="' + (cob < 7 ? 'neg' : cob > 60 ? 'es-parado' : '') + '">' + N(Math.round(cob)) + ' dias</span>') + '</td>' + difCel(x) + '</tr>'; }).join('') +
+        '<tr class="forte"><td></td><td>Total</td><td></td><td></td><td class="r num">' + N(unPA) + '</td><td></td><td class="r num">' + R2(vPA) + '</td><td></td><td></td>' + (posAnt ? '<td></td>' : '') + '</tr></tbody></table></div>');
+    }
+    if (IN.length) {
+      var li = ver(IN).sort(ordV);
+      h += biCard('c12', 'Insumos', N(li.length) + ' itens · ' + R(vIN) + '. Embalagens = bobinas, caixas, tampas, potes, copos, palitos e afins; o resto é matéria-prima.' + (posAnt ? ' Variação = diferença de quantidade para a posição de ' + brD(posAnt) + '.' : ''),
+        cabTab('in', 'Buscar insumo…') + '<div class="tab-wrap pr-tab"><table class="pr-ord" data-estab="in"><thead><tr><th>Código</th><th>Insumo</th><th>Tipo</th><th>Empresa</th><th class="r">Quantidade</th><th>Unidade</th><th class="r">Custo unit.</th><th class="r">Valor total</th><th class="r">% do valor</th>' + (posAnt ? '<th class="r">Variação</th>' : '') + '</tr></thead><tbody>' +
+        li.map(function (x) { return '<tr class="' + (x.qtd > 0 ? '' : 'es-zero') + '"><td class="num">' + esc(x.cod || '—') + '</td><td class="nome">' + esc(x.desc) + '</td><td>' + esCat(x) + '</td><td>' + nEmp(x.emp) + '</td><td class="r num"><b>' + N(Math.round(x.qtd * 100) / 100) + '</b></td><td>' + esc(x.un) + '</td><td class="r num" data-ord="' + (x.vu || 0) + '">' + (x.vu ? R2(Math.round(x.vu * 100)) : (x.qtd > 0 ? '<span class="neg">sem custo</span>' : '—')) + '</td><td class="r num" data-ord="' + x.vt + '">' + R2(x.vt) + '</td><td class="r num">' + P(vIN ? x.vt / vIN * 100 : 0, 1) + '</td>' + difCel(x) + '</tr>'; }).join('') +
+        '<tr class="forte"><td></td><td>Total</td><td></td><td></td><td></td><td></td><td></td><td class="r num">' + R2(vIN) + '</td><td class="r num">100%</td>' + (posAnt ? '<td></td>' : '') + '</tr></tbody></table></div>');
+    }
+    corpo.innerHTML = h;
+
+    /* gráficos */
+    var oR = function () { var o = baseChart(); o.indexAxis = 'y'; o.scales.x.ticks.callback = function (v) { return compactoEixo(v); }; o.scales.y.ticks.callback = function (v) { return this.getLabelForValue(v); }; o.scales.y.grid = { display: false }; o.scales.x.grid = { color: cssVar('--grid') }; o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.x) + ' · ' + P(vTot ? c.parsed.x / vTot * 100 : 0, 1); } }; return o; };
+    var corCat = { 'Picolé': '#D9682A', 'Gelato': '#3F7D52', 'Sorvete': '#8E777F', 'Sorbet': '#A8245A', 'Calda': '#B0492F', 'Purê': '#7A8C3A', 'Matéria-prima': '#2F4B7C', 'Embalagens': '#4E8FA8' };
+    var porCat = {}; it.forEach(function (x) { var c = esCat(x); porCat[c] = (porCat[c] || 0) + x.vt; });
+    var cats = Object.keys(porCat).filter(function (c) { return porCat[c] > 0; }).sort(function (a, b) { return porCat[b] - porCat[a]; });
+    biGraf('esCat', { type: 'bar', data: { labels: cats, datasets: [{ label: 'Valor', data: cats.map(function (c) { return porCat[c]; }), backgroundColor: cats.map(function (c) { return corCat[c] || '#D9682A'; }), maxBarThickness: 30 }] }, options: oR() });
+    var top = it.filter(function (x) { return x.vt > 0; }).sort(function (a, b) { return b.vt - a.vt; }).slice(0, 12);
+    biGraf('esTop', { type: 'bar', data: { labels: top.map(function (x) { return x.desc.length > 34 ? x.desc.slice(0, 33) + '…' : x.desc; }), datasets: [{ label: 'Valor', data: top.map(function (x) { return x.vt; }), backgroundColor: top.map(function (x) { return corCat[esCat(x)] || '#D9682A'; }), maxBarThickness: 22 }] }, options: oR() });
+    if (posicoes.length > 1) {
+      var oE = baseChart(); oE._rotVert = true; oE.scales.y.beginAtZero = true; oE.scales.y.ticks.callback = function (v) { return compactoEixo(v); };
+      oE.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
+      var grupos = esF.grupo === 'todos' ? ['Produto acabado', 'Insumos'] : [esF.grupo];
+      biGraf('esEvol', { type: 'bar', data: { labels: posicoes.map(brD), datasets: grupos.map(function (g, gi) {
+        return { label: g, data: posicoes.map(function (p) { var s = 0; filtra(L, p).forEach(function (x) { if (x.grupo === g) s += x.vt; }); return s || null; }), backgroundColor: gi ? '#2F4B7C' : '#D9682A', borderRadius: 3, maxBarThickness: 40 };
+      }) }, options: oE });
+    }
+    /* tabelas: busca, ordenação, zerados e planilha */
+    biOrdenaveis(corpo, 'table.pr-ord');
+    corpo.querySelectorAll('[data-esbusca]').forEach(function (inp) {
+      inp.oninput = function () { esF.busca[inp.dataset.esbusca] = inp.value; var q = biS(inp.value), tb = inp.closest('section').querySelector('tbody'); if (!tb) return;
+        tb.querySelectorAll('tr:not(.forte)').forEach(function (tr) { tr.hidden = !!(q && biS(tr.textContent).indexOf(q) < 0); }); };
+      if (inp.value) inp.oninput();
+    });
+    corpo.querySelectorAll('[data-eszer]').forEach(function (c) { c.onchange = function () { esF.zerados = c.checked; desenhar(); }; });
+    corpo.querySelectorAll('[data-escsv]').forEach(function (b) { b.onclick = function () {
+      var pa = b.dataset.escsv === 'pa', lista = (pa ? PA : IN).slice().sort(ordV);
+      var linhas = [['Posição', 'Empresa', 'Código', pa ? 'Produto' : 'Insumo', pa ? 'Categoria' : 'Tipo', 'Quantidade', 'Unidade', 'Custo unit.', 'Valor total'].concat(pa ? ['Vendido por dia (30 dias)', 'Cobertura (dias)'] : [])].concat(lista.map(function (x) {
+        var q = v30[x.cod], vd = q > 0 ? q / 30 : 0;
+        return [brD(x.pos), nEmp(x.emp), x.cod, x.desc, esCat(x), String(x.qtd).replace('.', ','), x.un, x.vu == null ? '' : String(x.vu).replace('.', ','), (x.vt / 100).toFixed(2).replace('.', ',')].concat(pa ? [vd ? vd.toFixed(1).replace('.', ',') : '', vd ? Math.round(x.qtd / vd) : ''] : []);
+      }));
+      baixar('Estoque_' + (pa ? 'produto_acabado_' : 'insumos_') + esF.pos + '.csv', '\ufeff' + linhas.map(function (l) { return l.map(function (c) { var t = String(c == null ? '' : c); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';'); }).join('\r\n'));
+    }; });
   }
 
   iniciar();
