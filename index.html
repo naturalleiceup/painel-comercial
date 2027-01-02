@@ -5899,7 +5899,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   /* lista vazia escolhida pela pessoa = nenhum ano em destaque (todas as linhas claras); sem escolha ainda = os 2 últimos anos */
   function biEvolDest(as) { if (Array.isArray(evA.st.dest) && !evA.st.dest.length) return []; var d = (evA.st.dest || []).filter(function (a) { return as.indexOf(a) >= 0; }); return d.length ? d : (evA.padrao ? evA.padrao(as) : as.slice(-2)); }
   /* mês, trimestre ou ano: vale para os dois gráficos de evolução */
-  function biEvolPer() { return evA.st.per === 'tri' || evA.st.per === 'ano' ? evA.st.per : 'mes'; }
+  function biEvolPer() { return evA.st.per === 'tri' || evA.st.per === 'ano' || (evA.st.per === 'sem' && evA.comSem) ? evA.st.per : 'mes'; } /* semestre: só onde o gráfico oferece (Produção) */
   function biEvolTipo() { return evA.st.modo === 'colunas' ? 'coluna' : 'linha'; } /* "Colunas" no Mostrar troca as linhas por colunas */
   function biEvolModo() { return biEvolPer() === 'ano' && evA.st.modo === 'destaque' ? 'valores' : evA.st.modo; }
   /* sempre = mostra a linha dos anos mesmo fora do modo Destaque (Vendas); clicar num ano ali liga o Destaque */
@@ -5908,7 +5908,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var bp = function (m, t) { return '<button type="button" data-evper="' + m + '" class="' + (biEvolPer() === m ? 'on' : '') + '">' + t + '</button>'; };
     var porAno = biEvolPer() === 'ano', emCol = biEvolModo() === 'colunas', emDest = biEvolModo() === 'destaque', dest = emDest ? biEvolDest(as) : emCol ? biEvolColSel(as) : [];
     var linhaAnos = emCol || (!porAno && (emDest || sempre));
-    return '<div class="bi-evol-ctrl"><div class="bi-evol-l1"><div class="bi-modo"><span>Ver por</span>' + bp('mes', 'Mês') + bp('tri', 'Trimestre') + bp('ano', 'Ano') + '</div>' +
+    return '<div class="bi-evol-ctrl"><div class="bi-evol-l1"><div class="bi-modo"><span>Ver por</span>' + bp('mes', 'Mês') + bp('tri', 'Trimestre') + (evA.comSem ? bp('sem', 'Semestre') : '') + bp('ano', 'Ano') + '</div>' +
       '<div class="bi-modo"><span>Mostrar</span>' + b('valores', 'Valores nas bolinhas') + b('limpas', 'Linhas limpas') + (porAno ? '' : b('destaque', 'Destaque')) + b('colunas', 'Colunas') + '</div></div>' +
       (linhaAnos ? '<div class="bi-evol-anos"><span>Anos em destaque</span>' + as.slice().map(function (a) { var on = dest.indexOf(a) >= 0; return '<button type="button" data-evano="' + a + '" class="' + (on ? 'on' : '') + '" style="--cor:' + corDoAno(+a) + '"><i></i>' + a + '</button>'; }).join('') +
         '<button type="button" class="bi-evol-todos' + ((emDest || emCol) && as.length && dest.length === as.length ? ' on' : '') + '" data-evtodos title="Marcar todos os anos">Todos</button>' +
@@ -5923,6 +5923,10 @@ function listaCarteira(root, c, st, mm3, ma3) {
       chaves = ['1', '2', '3', '4'].filter(function (q) { return ms.some(function (m) { return Math.ceil(+m / 3) === +q; }); });
       labels = chaves.map(function (q) { return q + 'º trimestre'; });
       valor = function (a, q) { return soma(a, ms.filter(function (m) { return Math.ceil(+m / 3) === +q; })); };
+    } else if (per === 'sem') {
+      chaves = ['1', '2'].filter(function (q) { return ms.some(function (m) { return Math.ceil(+m / 6) === +q; }); });
+      labels = chaves.map(function (q) { return q + 'º semestre'; });
+      valor = function (a, q) { return soma(a, ms.filter(function (m) { return Math.ceil(+m / 6) === +q; })); };
     } else if (per === 'ano') {
       chaves = as; labels = as;
     } else { chaves = ms; labels = ms.map(function (m) { return MESES_AB[+m - 1]; }); valor = valor0; }
@@ -6540,6 +6544,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
 
   /* ================= PRODUÇÃO (planilha "Controle de produção diário": picolés e gelatos) ================= */
   var prF = { anos: null, meses: [], emp: 'todas', tipo: 'todos', cats: [], sabores: [], tams: [], busca: {} };
+  var EV_PR = { chave: 'painel.prod.evol', st: evLer('painel.prod.evol', { modo: 'valores', dest: null, per: 'mes' }), redesenhar: null, comSem: true };
   var PR_TIPOS = [['todos', 'Todos'], ['P', 'Picolés'], ['G', 'Gelatos'], ['S', 'Sorvetes 420g']];
   function prTamNome(t) { return t === '' || t == null ? '—' : Math.abs(+t - 0.4) < 1e-9 ? 'Sorvete 420g' : (+t).toLocaleString('pt-BR') + ' L'; }
   function prTamCor(t, k) { var pal = { '5': '#2F4B7C', '3.6': '#A8245A', '0.4': '#8E777F', '1.5': '#3F7D52', '1': '#4E8FA8' }; return pal[String(+t)] || ['#7A8C3A', '#6B4E9B', '#5B2C4F'][k % 3]; }
@@ -6640,10 +6645,12 @@ function listaCarteira(root, c, st, mm3, ma3) {
     var rotYm = function (ym) { return MESES_AB[+ym.slice(5) - 1] + (varios ? '/' + ym.slice(2, 4) : ''); };
     var tams = {}; G_.forEach(function (x) { tams[String(x.tam)] = 1; }); tams = Object.keys(tams).sort(function (a, b) { return +b - +a; });
     var h = '';
-    var nMes = (P_.length ? 1 : 0) + (G_.length ? 1 : 0) + (S_.length ? 1 : 0), cMes = nMes === 3 ? 'c4' : nMes === 2 ? 'c6' : 'c12';
-    if (P_.length) h += biCard(cMes, 'Picolés por mês', 'Caixas produzidas em cada mês, por marca (1 caixa = ' + N(Math.round(unP / (cxP || 1))) + ' picolés).', '<div class="graf bi-evol"><canvas id="prMesP"></canvas></div>');
-    if (G_.length) h += biCard(cMes, 'Gelatos por mês', 'Unidades produzidas em cada mês, por tamanho.', '<div class="graf bi-evol"><canvas id="prMesG"></canvas></div>');
-    if (S_.length) h += biCard(cMes, 'Sorvetes 420g por mês', 'Potes de 420g produzidos em cada mês.', '<div class="graf bi-evol"><canvas id="prMesS"></canvas></div>');
+    /* evolução (Picolés, Gelatos, Sorvetes 420g): uma linha por ano, como os gráficos de evolução de Vendas; usa todos os anos (os outros filtros valem) */
+    var E_ = prFiltrar(L, { anos: true }), EP = E_.filter(function (x) { return x.tipo === 'P'; }), EG = E_.filter(function (x) { return x.tipo === 'G'; }), ES = E_.filter(function (x) { return x.tipo === 'S'; });
+    var evCard = function (id, tit, desc) { return biCard('c12', tit, '<span data-prevdesc="' + desc + '"></span>', '<div class="bi-evol-c" data-prevc></div><div class="graf bi-evol"><canvas id="' + id + '"></canvas></div>'); };
+    if (vP && EP.length) h += evCard('prMesP', 'Picolés produzidos', 'Caixas de picolé');
+    if (vG && EG.length) h += evCard('prMesG', 'Gelatos produzidos', 'Unidades de gelato');
+    if (vS && ES.length) h += evCard('prMesS', 'Sorvetes 420g produzidos', 'Potes de sorvete 420g');
     h += biCard('c12', 'Produção por dia', 'Caixas produzidas em cada dia do período (gelato e sorvete 420g: 1 caixa = 1 unidade). Passe o cursor numa coluna para ver os sabores do dia.', '<div class="graf bi-evol"><canvas id="prDia"></canvas></div>');
 
     /* ---------- sabores ---------- */
@@ -6693,13 +6700,31 @@ function listaCarteira(root, c, st, mm3, ma3) {
       return o;
     };
     var porYm = function (lista, f) { var o = {}; lista.forEach(function (x) { if (f(x)) o[x.ym] = (o[x.ym] || 0) + x.cx; }); return yms.map(function (ym) { return o[ym] || null; }); };
-    if (P_.length) biGraf('prMesP', { type: 'bar', data: { labels: yms.map(rotYm), datasets: [['Naturalle', '--c-jmj'], ['Selecto', '--c-jsm']].filter(function (m) { return P_.some(function (x) { return x.marca === m[0]; }); }).map(function (m) {
-      return { label: m[0], data: porYm(P_, function (x) { return x.marca === m[0]; }), backgroundColor: cssVar(m[1]), borderRadius: 3, maxBarThickness: 30, categoryPercentage: .8, barPercentage: .9 };
-    }) }, options: oQ() });
-    if (G_.length) biGraf('prMesG', { type: 'bar', data: { labels: yms.map(rotYm), datasets: tams.map(function (t, k2) {
-      return { label: prTamNome(t), data: porYm(G_, function (x) { return String(x.tam) === t; }), backgroundColor: prTamCor(t, k2), borderRadius: 3, maxBarThickness: 24, categoryPercentage: .85, barPercentage: .92 };
-    }) }, options: oQ() });
-    if (S_.length) biGraf('prMesS', { type: 'bar', data: { labels: yms.map(rotYm), datasets: [{ label: 'Sorvete 420g', data: porYm(S_, function () { return true; }), backgroundColor: '#7B5EA7', borderRadius: 3, maxBarThickness: 30, categoryPercentage: .8, barPercentage: .9 }] }, options: oQ() });
+    var evAnos = {}; E_.forEach(function (x) { evAnos[x.ano] = 1; }); evAnos = Object.keys(evAnos).sort();
+    var evMs = prF.meses.length ? prF.meses.slice().sort() : (function () { var m = {}; E_.forEach(function (x) { m[x.mes] = 1; }); return Object.keys(m).sort(); })();
+    var evMapa = function (lista) { var o = {}; lista.forEach(function (x) { var k = x.ano + x.mes; o[k] = (o[k] || 0) + x.cx; }); return function (a, m) { var v = o[a + m]; return v == null ? null : v; }; };
+    var evSeries = [['prMesP', EP, ' cx'], ['prMesG', EG, ' un.'], ['prMesS', ES, ' un.']].filter(function (e) { return document.getElementById(e[0]); });
+    var evVal = evSeries.map(function (e) { return evMapa(e[1]); });
+    EV_PR.redesenhar = function () {
+      evA = EV_PR;
+      evSeries.forEach(function (e) { var cv = document.getElementById(e[0]), ch = cv && window.Chart && Chart.getChart(cv); if (ch) { ch.destroy(); graficos = graficos.filter(function (g) { return g !== ch; }); } });
+      corpo.querySelectorAll('[data-prevc]').forEach(function (c) { c.innerHTML = biEvolCtrl(evAnos, true); });
+      var per = biEvolPer();
+      corpo.querySelectorAll('[data-prevdesc]').forEach(function (c) { var t = c.dataset.prevdesc; c.textContent = per === 'ano' ? t + ': total de cada ano (só os meses do filtro).' : t + (biEvolTipo() === 'coluna' ? ': uma coluna' : ': uma linha') + ' por ano, ' + (per === 'tri' ? 'por trimestre.' : per === 'sem' ? 'por semestre.' : 'mês a mês.'); });
+      corpo.querySelectorAll('[data-prevc] [data-evper]').forEach(function (b) { b.onclick = function () { evA = EV_PR; EV_PR.st.per = b.dataset.evper; biEvolGravar(); EV_PR.redesenhar(); }; });
+      corpo.querySelectorAll('[data-prevc] [data-evmodo]').forEach(function (b) { b.onclick = function () { evA = EV_PR; EV_PR.st.modo = b.dataset.evmodo; biEvolGravar(); EV_PR.redesenhar(); }; });
+      corpo.querySelectorAll('[data-prevc] [data-evano]').forEach(function (b) { b.onclick = function () { evA = EV_PR; if (biEvolModo() === 'colunas') { biEvolColAno(b.dataset.evano, evAnos); return; } if (biEvolModo() !== 'destaque') { EV_PR.st.modo = 'destaque'; EV_PR.st.dest = [b.dataset.evano]; biEvolGravar(); EV_PR.redesenhar(); } else biEvolTrocarAno(b.dataset.evano, evAnos); }; });
+      corpo.querySelectorAll('[data-prevc] [data-evlimpa]').forEach(function (b) { b.onclick = function () { evA = EV_PR; EV_PR.st.dest = []; biEvolGravar(); EV_PR.redesenhar(); }; });
+      corpo.querySelectorAll('[data-prevc] [data-evtodos]').forEach(function (b) { b.onclick = function () { evA = EV_PR; if (EV_PR.st.modo !== 'colunas') EV_PR.st.modo = 'destaque'; EV_PR.st.dest = evAnos.slice(); biEvolGravar(); EV_PR.redesenhar(); }; });
+      evSeries.forEach(function (e, k2) {
+        var o = baseChart(); o._qtd = true;
+        o.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
+        o.scales.y.ticks.callback = function (v) { return qtdCurta(v); };
+        o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + N(c.parsed.y) + e[2]; } };
+        biLinhasAnos(e[0], evMs, evAnos, evVal[k2], o);
+      });
+    };
+    if (evSeries.length) EV_PR.redesenhar();
     /* por dia: colunas empilhadas (Naturalle, Selecto, gelatos) e os sabores no balão */
     var ds = Object.keys(dias).sort(), porDia = {};
     it.forEach(function (x) { var o = porDia[x.d] || (porDia[x.d] = { nat: 0, sel: 0, gel: 0, sor: 0, sab: [] }); if (x.tipo === 'G') o.gel += x.cx; else if (x.tipo === 'S') o.sor += x.cx; else if (x.marca === 'Naturalle') o.nat += x.cx; else o.sel += x.cx; o.sab.push((x.tipo === 'G' ? 'Gelato ' + x.sabor + ' ' + prTamNome(x.tam) : x.tipo === 'S' ? 'Sorvete 420g ' + x.sabor : x.sabor + ' (' + (x.marca || '—') + ')') + ': ' + N(x.cx) + ' cx'); });
