@@ -6542,7 +6542,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
   var prF = { anos: null, meses: [], emp: 'todas', tipo: 'todos', cats: [], sabores: [], tams: [], busca: {} };
   var PR_TIPOS = [['todos', 'Todos'], ['P', 'Picolés'], ['G', 'Gelatos'], ['S', 'Sorvetes 420g']];
   function prTamNome(t) { return t === '' || t == null ? '—' : Math.abs(+t - 0.4) < 1e-9 ? 'Sorvete 420g' : (+t).toLocaleString('pt-BR') + ' L'; }
-  function prTamCor(t, k) { var pal = { '5': '#2F4B7C', '3.6': '#D9682A', '0.4': '#8E777F', '1.5': '#3F7D52', '1': '#4E8FA8' }; return pal[String(+t)] || ['#A8245A', '#7A8C3A', '#B0492F'][k % 3]; }
+  function prTamCor(t, k) { var pal = { '5': '#2F4B7C', '3.6': '#A8245A', '0.4': '#8E777F', '1.5': '#3F7D52', '1': '#4E8FA8' }; return pal[String(+t)] || ['#7A8C3A', '#6B4E9B', '#5B2C4F'][k % 3]; }
   /* linhas vindas da aba "Produção" da planilha: [data, tipo, marca, sabor, tamanho, caixas, quantidade] */
   function prLer(rows) {
     return (rows || []).map(function (r) {
@@ -6848,18 +6848,18 @@ function listaCarteira(root, c, st, mm3, ma3) {
 
     /* gráficos */
     var oR = function () { var o = baseChart(); o.indexAxis = 'y'; o.scales.x.ticks.callback = function (v) { return compactoEixo(v); }; o.scales.y.ticks.callback = function (v) { return this.getLabelForValue(v); }; o.scales.y.grid = { display: false }; o.scales.x.grid = { color: cssVar('--grid') }; o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + R(c.parsed.x) + ' · ' + P(vTot ? c.parsed.x / vTot * 100 : 0, 1); } }; return o; };
-    var corCat = { 'Picolé': '#D9682A', 'Gelato': '#3F7D52', 'Sorvete': '#8E777F', 'Sorbet': '#A8245A', 'Calda': '#B0492F', 'Purê': '#7A8C3A', 'Matéria-prima': '#2F4B7C', 'Embalagens': '#4E8FA8' };
+    var corCat = { 'Picolé': '#6B4E9B', 'Gelato': '#3F7D52', 'Sorvete': '#8E777F', 'Sorbet': '#A8245A', 'Calda': '#C9A227', 'Purê': '#7A8C3A', 'Matéria-prima': '#2F4B7C', 'Embalagens': '#4E8FA8' };
     var porCat = {}; it.forEach(function (x) { var c = esCat(x); porCat[c] = (porCat[c] || 0) + x.vt; });
     var cats = Object.keys(porCat).filter(function (c) { return porCat[c] > 0; }).sort(function (a, b) { return porCat[b] - porCat[a]; });
-    biGraf('esCat', { type: 'bar', data: { labels: cats, datasets: [{ label: 'Valor', data: cats.map(function (c) { return porCat[c]; }), backgroundColor: cats.map(function (c) { return corCat[c] || '#D9682A'; }), maxBarThickness: 30 }] }, options: oR() });
+    biGraf('esCat', { type: 'bar', data: { labels: cats, datasets: [{ label: 'Valor', data: cats.map(function (c) { return porCat[c]; }), backgroundColor: cats.map(function (c) { return corCat[c] || '#2F4B7C'; }), maxBarThickness: 30 }] }, options: oR() });
     var top = it.filter(function (x) { return x.vt > 0; }).sort(function (a, b) { return b.vt - a.vt; }).slice(0, 12);
-    biGraf('esTop', { type: 'bar', data: { labels: top.map(function (x) { return x.desc.length > 34 ? x.desc.slice(0, 33) + '…' : x.desc; }), datasets: [{ label: 'Valor', data: top.map(function (x) { return x.vt; }), backgroundColor: top.map(function (x) { return corCat[esCat(x)] || '#D9682A'; }), maxBarThickness: 22 }] }, options: oR() });
+    biGraf('esTop', { type: 'bar', data: { labels: top.map(function (x) { return x.desc.length > 34 ? x.desc.slice(0, 33) + '…' : x.desc; }), datasets: [{ label: 'Valor', data: top.map(function (x) { return x.vt; }), backgroundColor: top.map(function (x) { return corCat[esCat(x)] || '#2F4B7C'; }), maxBarThickness: 22 }] }, options: oR() });
     if (posicoes.length > 1) {
       var oE = baseChart(); oE._rotVert = true; oE.scales.y.beginAtZero = true; oE.scales.y.ticks.callback = function (v) { return compactoEixo(v); };
       oE.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
       var grupos = esF.grupo === 'todos' ? ['Produto acabado', 'Insumos'] : [esF.grupo];
       biGraf('esEvol', { type: 'bar', data: { labels: posicoes.map(brD), datasets: grupos.map(function (g, gi) {
-        return { label: g, data: posicoes.map(function (p) { var s = 0; filtra(L, p).forEach(function (x) { if (x.grupo === g) s += x.vt; }); return s || null; }), backgroundColor: gi ? '#2F4B7C' : '#D9682A', borderRadius: 3, maxBarThickness: 40 };
+        return { label: g, data: posicoes.map(function (p) { var s = 0; filtra(L, p).forEach(function (x) { if (x.grupo === g) s += x.vt; }); return s || null; }), backgroundColor: gi ? '#2F4B7C' : '#3F7D52', borderRadius: 3, maxBarThickness: 40 };
       }) }, options: oE });
     }
     /* tabelas: busca, ordenação, zerados e planilha */
