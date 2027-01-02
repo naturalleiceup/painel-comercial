@@ -1179,6 +1179,18 @@ main { max-width: none; padding-left: 22px; padding-right: 22px; }
 .abas-linha { display: flex; align-items: center; flex-wrap: wrap; column-gap: 16px; }
 .abas-linha > nav.abas { min-width: 0; max-width: 100%; }
 .abas-linha .abas-sub { margin-left: auto; font-size: 16px; color: var(--text-secondary); white-space: nowrap; padding: 0 0 4px; }
+/* Produção */
+.pr-kpis { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.pr-kpis .det .pos { color: #2E7D4F; } .pr-kpis .det .neg { color: #B3261E; }
+.pr-tab { max-height: 560px; overflow: auto; }
+.pr-tab table { font-size: 14px; }
+.pr-tab thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.pr-bcel { width: 140px; }
+.pr-barra { display: block; height: 10px; background: #F7ECE4; border-radius: 6px; overflow: hidden; }
+.pr-barra i { display: block; height: 100%; border-radius: 6px; }
+.pr-lanc-cab { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.pr-lanc-cab .bi-busca { margin: 0; }
+.pr-limpa { margin-left: auto; }
 
 </style>
 </head>
@@ -1447,6 +1459,71 @@ var QUESTOR = (function () {
   return { ler: ler, parseCSV: parseCSV, num: num, data: data, semAcento: semAcento, bairroPadrao: bairroPadrao };
 })();
 
+/* ============ planilha "Controle de produção diário" (picolés e gelatos) ============
+   abas: [{ nome, valores: matriz de células }] (do Excel convertido pelo Google ou lido no computador).
+   Cada aba tem dois blocos lado a lado: PICOLÉS (data, cx, quantidade, sabor, marca) e GELATOS (data, cx, sabor, tamanho).
+   A data só vem na primeira linha de cada dia: as linhas de baixo são do mesmo dia.
+   Devolve linhas [data aaaa-mm-dd, 'P'|'G', marca, sabor, tamanho, caixas, quantidade, tipo do gelato se a planilha tiver a coluna TIPO]. */
+QUESTOR.producao = function (abas, opc) {
+  opc = opc || {};
+  var S = function (v) { return QUESTOR.semAcento(String(v == null ? '' : v)).toUpperCase().replace(/\s+/g, ' ').trim(); };
+  var limpo = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+  var numero = function (v) { if (typeof v === 'number') return v; var t = limpo(v).replace(/\./g, '').replace(',', '.'); var n = parseFloat(t); return isFinite(n) ? n : null; };
+  var pad = function (n) { return ('0' + n).slice(-2); };
+  var dataDe = function (v) {
+    if (v == null || v === '') return null;
+    if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v) ? null : v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate());
+    if (typeof v === 'number' && v > 20000 && v < 80000) { var d = new Date(Date.UTC(1899, 11, 30) + v * 864e5); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+    var t = limpo(v), m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + pad(+m[2]) + '-' + pad(+m[1]);
+    return null;
+  };
+  var porCaixa = opc.porCaixa || 16, apelido = {};
+  String(opc.sabores || '').split(';').forEach(function (p) { var kv = p.split('='); if (kv.length === 2 && kv[0].trim()) apelido[S(kv[0])] = limpo(kv[1]); });
+  /* aba BASE: quantidade de picolés por caixa */
+  abas.forEach(function (a) { if (S(a.nome) !== 'BASE') return; (a.valores || []).forEach(function (r) { for (var c = 0; c + 1 < r.length; c++) if (S(r[c]) === 'QUANTIDADE' && numero(r[c + 1]) > 0) porCaixa = numero(r[c + 1]); }); });
+  var linhas = [], abasLidas = 0;
+  abas.forEach(function (a) {
+    if (S(a.nome) === 'BASE') return;
+    var v = a.valores || [], h = -1;
+    for (var r = 0; r < Math.min(v.length, 15) && h < 0; r++) { var cab = v[r].map(S); if (cab.indexOf('DATA') >= 0 && cab.indexOf('SABOR') >= 0) h = r; }
+    if (h < 0) return;
+    var cab = v[h].map(S), inicios = [];
+    cab.forEach(function (x, c) { if (x === 'DATA') inicios.push(c); });
+    inicios.forEach(function (c0, k) {
+      var c1 = k + 1 < inicios.length ? inicios[k + 1] : cab.length, col = {};
+      for (var c = c0; c < c1; c++) { var n = cab[c]; if (n && !(n in col)) col[n] = c; }
+      if (!('SABOR' in col) || !('CX' in col)) return;
+      var titulo = h > 0 ? S(v[h - 1].slice(c0, c1).join(' ')) : '';
+      var tipo = 'TAMANHO' in col || /GELATO|SORVETE/.test(titulo) ? 'G' : 'P';
+      abasLidas++;
+      var dia = null;
+      for (var r2 = h + 1; r2 < v.length; r2++) {
+        var row = v[r2], d = dataDe(row[c0]); if (d) dia = d;
+        var cx = numero(row[col.CX]), sabor = limpo(row[col.SABOR]);
+        if (!dia || !sabor || !(cx > 0)) continue;
+        sabor = apelido[S(sabor)] || sabor;
+        if (tipo === 'P') {
+          var q = 'QUANTIDADE' in col ? numero(row[col.QUANTIDADE]) : null;
+          var marca = limpo(row[col.MARCA]); marca = /^NAT/i.test(marca) ? 'Naturalle' : /^SEL/i.test(marca) ? 'Selecto' : marca;
+          linhas.push([dia, 'P', marca, sabor, '', cx, q > 0 ? q : cx * porCaixa, '']);
+        } else {
+          var tam = numero(row[col.TAMANHO]), cat = limpo(row['TIPO' in col ? col.TIPO : col.CATEGORIA]);
+          cat = /^SORB/i.test(cat) ? 'Sorbet' : /^SORV/i.test(cat) ? 'Sorvete' : /^GEL/i.test(cat) ? 'Gelato' : /^CALD/i.test(cat) ? 'Calda' : cat;
+          linhas.push([dia, 'G', '', sabor, tam == null ? '' : tam, cx, cx, cat]);
+        }
+      }
+    });
+  });
+  if (!linhas.length) return null;
+  /* ano da planilha = o que mais aparece; datas com outro ano foram digitadas erradas (ex.: 07/10/2024 no meio de outubro/2025) */
+  var cont = {}; linhas.forEach(function (l) { var y = l[0].slice(0, 4); cont[y] = (cont[y] || 0) + 1; });
+  var ano = Object.keys(cont).sort(function (x, y) { return cont[y] - cont[x]; })[0], corrigidas = [];
+  linhas.forEach(function (l) { if (l[0].slice(0, 4) !== ano) { corrigidas.push(l[0].split('-').reverse().join('/')); l[0] = ano + l[0].slice(4); } });
+  linhas.sort(function (x, y) { return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0; });
+  return { tipo: 'PRODUCAO', ano: +ano, linhas: linhas, porCaixa: porCaixa, corrigidas: corrigidas };
+};
+
 
 /* =====================================================================
    BASE HISTÓRICA · junta os relatórios e prepara os dados do painel
@@ -1477,8 +1554,20 @@ var BASE = (function () {
   ];
 
   /* Regras (aba "Config"). CHAVE, VALOR, PARA QUE SERVE */
+  /* tipo de cada sabor de gelato da planilha de produção (a planilha não traz o tipo). Pote de 420g é sempre Sorvete.
+     Fica na aba "Tipos de produção" da planilha, onde pode ser corrigido; esta lista só preenche a aba na primeira vez. */
+  var PRODUCAO_TIPOS = (function () {
+    var t = {};
+    ['Avelã', 'Banana', 'Caramelo Salgado', 'Chocolate Belga', 'Chocolate ao Leite', 'Coco', 'Cream Cheese', 'Doce de Leite', 'Gengibre', 'Iogurte', 'Iogurte de Morango', 'Leite Ninho', 'Leite Ninho B',
+      'Pistache', 'Queijo Coalho', 'Queijo Parmesão', 'Queijo com Goiabada', 'Rapadura com Coco', 'Tapioca', 'Tapioca B', 'Vanilla Amarela', 'Vanilla Brasil'].forEach(function (s) { t[s] = 'Sorvete'; });
+    ['Cajá', 'Frutas Vermelhas', 'Limão Siciliano'].forEach(function (s) { t[s] = 'Sorbet'; });
+    ['Amendoim', 'Biscoito', 'Brownie', 'Canela', 'Capim Santo', 'Cappuccino', 'Cappuccino com Whey', 'Castanha', 'Chocolate Zero', 'Chocolate com Crumble', 'Chocolate com Cupuaçu', 'Cocada Moreninha',
+      'Coentro', 'Creme', 'Cupuaçu', 'Flocos', 'Goiaba', 'Milk Shake', 'Morango', 'Ovomaltine', 'Panettone', 'Papaya', 'Queijo Gorgonzola', 'Vanilla com Abacaxi'].forEach(function (s) { t[s] = 'Gelato'; });
+    return t;
+  })();
   var CONFIG_PADRAO = [
     ['empresa_nome', 'Naturalle Ice Up · Selecto Ice', 'Nome que aparece no topo do painel'],
+    ['producao_sabores', 'Parmesão=Queijo Parmesão; Gorgonzola=Queijo Gorgonzola', 'Produção: sabores com dois nomes na planilha que são o mesmo (nome escrito=nome certo; separe com ;)'],
     ['remun_fixo', '0', 'Remuneração: fixo mensal de cada vendedor (R$)'],
     ['remun_bonus_meta', '0', 'Remuneração: bônus ao bater 100% da meta individual (R$)'],
     ['comissao_individual', '', 'Remuneração: % individual fixo, sem faixa (NOME=%; separe com ;). Vale mais que a coluna da aba Vendedores; 0 = volta para a faixa'],
@@ -1576,7 +1665,7 @@ var BASE = (function () {
   }
 
   return { nova: nova, mesclar: mesclar, ordenar: ordenar, compactar: compactar, mesclarClientes: mesclarClientes, expandir: expandir,
-    VENDEDORES_PADRAO: VENDEDORES_PADRAO, CONFIG_PADRAO: CONFIG_PADRAO, EMPRESAS: EMPRESAS, br: br, reais: reais };
+    PRODUCAO_TIPOS: PRODUCAO_TIPOS, VENDEDORES_PADRAO: VENDEDORES_PADRAO, CONFIG_PADRAO: CONFIG_PADRAO, EMPRESAS: EMPRESAS, br: br, reais: reais };
 })();
 
 
@@ -2896,6 +2985,8 @@ var CALC = (function () {
     estado.base = BASE.expandir(d);
     estado.cad = { vendedores: d.vendedores || [], metas: d.metas || [], corridinha: d.corridinha || [], config: d.config || [], log: d.log || [], clientes: d.clientes || [], enderecos: d.enderecos || null };
     estado.gerado = d.gerado;
+    estado.producao = prLer(d.producao);
+    estado.prodTiposBrutos = d.producaoTipos || [];
     estado.remunPub = d.remunPub; estado.remunServ = null; if (d.remun) { estado.remunServ = {}; d.remun.forEach(function (x) { estado.remunServ[x.ym] = x; }); }
     G = null; acessosCache = null;
     prepararModelo();
@@ -3058,7 +3149,7 @@ var CALC = (function () {
     fecharGaveta();
     var corpo = moldura();
     if (estado.sec !== 'vendas') {
-      ({ inicio: vInicio, encaminhamentos: vEncaminhamentos, planejamento: vPlanejamento, remuneracao: vSecRemuneracao, config: vConfig, bi: vBI })[estado.sec](corpo);
+      ({ inicio: vInicio, encaminhamentos: vEncaminhamentos, planejamento: vPlanejamento, remuneracao: vSecRemuneracao, config: vConfig, bi: vBI, producao: vProducao })[estado.sec](corpo);
       corpo.insertAdjacentHTML('beforeend', '<div class="rodape">' + esc(CFG.rodape || 'Painel Comercial · dados do Questor') + '</div>');
       ligarTamanhos(corpo, 'pl:' + estado.sec);
       return;
@@ -4299,6 +4390,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
     { id: 'remuneracao', nome: 'Remuneração', ic: '$' },
     { id: 'config', nome: 'Configurações', ic: '⚙' },
     { id: 'bi', nome: 'Análises BI', ic: '▦' },
+    { id: 'producao', nome: 'Produção', ic: '⚒', gestao: true },
   ];
   var SUBS = {
     encaminhamentos: [['quadro', 'Quadro'], ['reunioes', 'Reuniões e atas'], ['lembretes', 'Lembretes por e-mail']],
@@ -4392,7 +4484,7 @@ function listaCarteira(root, c, st, mm3, ma3) {
         var n = s.id === 'encaminhamentos' && G ? G.encaminhamentos.filter(function (t) { return t.status !== 'concluido' && t.prazo && diasAte(t.prazo) < 0; }).length : 0;
         return '<a href="#' + s.id + '" data-sec="' + s.id + '" class="' + (atual === s.id ? 'on' : '') + '"><i>' + s.ic + '</i><span>' + s.nome + '</span>' + (n ? '<em>' + n + '</em>' : '') + '</a>';
       }).join('') + '</nav><div class="lat-pe">' + avatar(me.nome) + '<div><b>' + esc(me.nome) + '</b><span>' + ({ admin: 'Administrador', gestor: 'Gestor', vendedor: 'Vendedor' }[me.papel] || '') + (me.local ? ' · ' + (estado.modo === 'previa' ? 'prévia' : 'este computador') : '') + '</span></div>' +
-      (estado.modo === 'api' ? '<button class="lat-btn" id="btSair" title="Sair">⎋</button>' : '') + '</div></aside><div class="corpo' + (atual === 'bi' ? ' bi' : atual !== 'vendas' ? ' pl' : '') + '" id="corpo"></div></div>';
+      (estado.modo === 'api' ? '<button class="lat-btn" id="btSair" title="Sair">⎋</button>' : '') + '</div></aside><div class="corpo' + (atual === 'bi' || atual === 'producao' ? ' bi' : atual !== 'vendas' ? ' pl' : '') + '" id="corpo"></div></div>';
     $('#btMenu').onclick = function () { estado.menuFechado = !estado.menuFechado; raiz.querySelector('.app').classList.toggle('fechado', estado.menuFechado); };
     raiz.querySelectorAll('[data-sec]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); ir(a.dataset.sec); }; });
     var bs = $('#btSair'); if (bs) bs.onclick = function () { sairSessao(false); };
@@ -6366,6 +6458,182 @@ function listaCarteira(root, c, st, mm3, ma3) {
       biGraf('biP', { type: 'bar', data: { labels: Lvend.map(function (l, k) { return '#' + ('000' + (k + 1)).slice(-dig) + '  ' + l.nome; }), datasets: [{ label: porQt ? 'Unidades' : 'Faturamento', data: Lvend.map(valDe), backgroundColor: '#D9682A', maxBarThickness: 20 }] }, options: op });
     }
     el.querySelectorAll('[data-pmodo]').forEach(function (b) { b.onclick = function () { biProdModo = b.dataset.pmodo; desenhar(); }; });
+  }
+
+
+  /* ================= PRODUÇÃO (planilha "Controle de produção diário": picolés e gelatos) ================= */
+  var prF = { anos: null, meses: [], emp: 'todas', tipo: 'todos', cats: [], sabores: [], tams: [], busca: {} };
+  var PR_TIPOS = [['todos', 'Todos'], ['P', 'Picolés'], ['G', 'Gelatos']];
+  function prTamNome(t) { return t === '' || t == null ? '—' : Math.abs(+t - 0.4) < 1e-9 ? 'Sorvete 420g' : (+t).toLocaleString('pt-BR') + ' L'; }
+  function prTamCor(t, k) { var pal = { '5': '#2F4B7C', '3.6': '#D9682A', '0.4': '#8E777F', '1.5': '#3F7D52', '1': '#4E8FA8' }; return pal[String(+t)] || ['#A8245A', '#7A8C3A', '#B0492F'][k % 3]; }
+  /* linhas vindas da aba "Produção" da planilha: [data, tipo, marca, sabor, tamanho, caixas, quantidade] */
+  function prLer(rows) {
+    return (rows || []).map(function (r) {
+      var d = String(r[0] || ''), m = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) d = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); d = d.slice(0, 10);
+      var tam = r[4] === '' || r[4] == null ? '' : +String(r[4]).replace(',', '.');
+      return { d: d, ym: d.slice(0, 7), ano: d.slice(0, 4), mes: d.slice(5, 7), tipo: String(r[1]).charAt(0).toUpperCase() === 'G' ? 'G' : 'P', marca: String(r[2] || ''), sabor: String(r[3] || ''), tam: tam, cx: +r[5] || 0, qtd: +r[6] || 0, catP: String(r[7] || '') };
+    }).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x.d) && x.cx > 0; });
+  }
+  /* tipo do gelato: coluna TIPO da planilha, se houver; pote de 420g é Sorvete; senão, a aba "Tipos de produção" */
+  var PR_CAT_PL = { Gelato: 'Gelatos', Sorvete: 'Sorvetes', Sorbet: 'Sorbets', Calda: 'Caldas', 'A definir': 'A definir' };
+  function prTiposMapa() {
+    if (prTiposMapa._v === estado.prodTiposBrutos) return prTiposMapa._m;
+    var m = {}; Object.keys(BASE.PRODUCAO_TIPOS || {}).forEach(function (k) { m[biS(k)] = BASE.PRODUCAO_TIPOS[k]; });
+    (estado.prodTiposBrutos || []).forEach(function (r) { var t = String(r[1] || '').trim(); if (r[0] && t) m[biS(r[0])] = /^SORB/i.test(t) ? 'Sorbet' : /^SORV/i.test(t) ? 'Sorvete' : /^GEL/i.test(t) ? 'Gelato' : /^CALD/i.test(t) ? 'Calda' : 'A definir'; });
+    prTiposMapa._v = estado.prodTiposBrutos; prTiposMapa._m = m; return m;
+  }
+  function prCat(x) { if (x.tipo !== 'G') return ''; if (x.catP) return x.catP; if (Math.abs(+x.tam - 0.4) < 1e-9) return 'Sorvete'; return prTiposMapa()[biS(x.sabor)] || 'A definir'; }
+  function prFiltrar(L, sem) {
+    sem = sem || {};
+    return L.filter(function (x) {
+      if (!sem.anos && prF.anos.length && prF.anos.indexOf(x.ano) < 0) return false;
+      if (!sem.meses && prF.meses.length && prF.meses.indexOf(x.mes) < 0) return false;
+      if (prF.tipo !== 'todos' && x.tipo !== prF.tipo) return false;
+      if (prF.emp !== 'todas' && (x.tipo === 'P' ? x.marca !== prF.emp : prF.emp !== 'Selecto')) return false; /* gelatos e sorvetes 420g são da marca Selecto */
+      if (prF.tams.length && x.tipo === 'G' && prF.tams.indexOf(String(x.tam)) < 0) return false;
+      if (prF.cats.length && x.tipo === 'G' && prF.cats.indexOf(prCat(x)) < 0) return false;
+      if (prF.sabores.length && prF.sabores.indexOf(x.sabor) < 0) return false;
+      return true;
+    });
+  }
+  function vProducao(el) {
+    var L = estado.producao || [];
+    var cab = cabecalho('Produção', 'Picolés e gelatos produzidos, lidos da planilha de controle de produção diário.');
+    if (!L.length) {
+      el.innerHTML = cab + '<div class="card bi-aguarda"><b>Ainda não há produção importada.</b><p>Solte a planilha "Controle de produção diário" (.xls ou .xlsx) na mesma pasta do Google Drive dos relatórios do Questor. Em até 10 minutos o robô lê e ela aparece aqui.</p></div>';
+      return;
+    }
+    var anos = {}; L.forEach(function (x) { anos[x.ano] = 1; }); var listaAnos = Object.keys(anos).sort();
+    if (!prF.anos) prF.anos = [listaAnos[listaAnos.length - 1]]; /* começa no ano mais recente */
+    var nomesMes = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    var base = prFiltrar(L, { meses: true }), mesesOp = {}; L.filter(function (x) { return !prF.anos.length || prF.anos.indexOf(x.ano) >= 0; }).forEach(function (x) { mesesOp[x.mes] = 1; });
+    var catOp = {}; L.forEach(function (x) { if (x.tipo === 'G') catOp[prCat(x)] = 1; });
+    var sabOp = {}, tamOp = {}; L.forEach(function (x) { if (prF.tipo === 'todos' || x.tipo === prF.tipo) sabOp[x.sabor] = 1; if (x.tipo === 'G') tamOp[String(x.tam)] = 1; });
+    var op = {
+      anos: listaAnos.slice().reverse().map(function (a) { return [a, a]; }),
+      meses: Object.keys(mesesOp).sort().map(function (m) { return [m, nomesMes[+m - 1]]; }),
+      sabores: Object.keys(sabOp).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }).map(function (s) { return [s, s]; }),
+      cats: ['Gelato', 'Sorvete', 'Sorbet', 'Calda', 'A definir'].filter(function (c) { return catOp[c]; }).map(function (c) { return [c, PR_CAT_PL[c]]; }),
+      tams: Object.keys(tamOp).sort(function (a, b) { return +b - +a; }).map(function (t) { return [t, prTamNome(t)]; })
+    };
+    var segE = '<div class="bi-seg"><span class="msel-rot">Empresa</span><div class="seg" role="group" aria-label="Empresa">' + [['todas', 'Todas'], ['Naturalle', 'Naturalle', '--c-jmj'], ['Selecto', 'Selecto', '--c-jsm']].map(function (e) {
+      return '<button type="button" data-premp="' + e[0] + '" class="' + (prF.emp === e[0] ? 'on' : '') + '">' + (e[2] ? '<span class="dot" style="background:var(' + e[2] + ')"></span> ' : '') + e[1] + '</button>'; }).join('') + '</div></div>';
+    var seg = '<div class="bi-seg"><span class="msel-rot">Tipo</span><div class="seg" role="group" aria-label="Tipo">' + PR_TIPOS.map(function (t) { return '<button type="button" data-prtipo="' + t[0] + '" class="' + (prF.tipo === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
+    el.innerHTML = cab + '<div class="bi-fixo"><div class="bi-filtros">' + segE + seg + biSel('anos', 'Ano', op.anos, prF.anos) + biSel('meses', 'Mês', op.meses, prF.meses) +
+      (prF.tipo !== 'P' && prF.emp !== 'Naturalle' && op.cats.length ? biSel('cats', 'Tipo de gelato', op.cats, prF.cats) : '') + (prF.tipo !== 'P' && prF.emp !== 'Naturalle' && op.tams.length ? biSel('tams', 'Tamanho (gelatos)', op.tams, prF.tams) : '') +
+      biSel('sabores', 'Sabor', op.sabores, prF.sabores) + '<button type="button" class="bi-limpa pr-limpa" id="prLimpa" title="Limpar todos os filtros">↺ Limpar filtros</button></div></div>' +
+      '<div id="prTopo"></div><div class="grade" id="prCorpo"></div>';
+    biLigarSel(el, function (id, v) { prF[id] = v; if (id === 'anos' && !v.length) prF.anos = []; desenhar(); });
+    el.querySelectorAll('[data-premp]').forEach(function (b) { b.onclick = function () { prF.emp = b.dataset.premp; desenhar(); }; });
+    el.querySelectorAll('[data-prtipo]').forEach(function (b) { b.onclick = function () { prF.tipo = b.dataset.prtipo; prF.sabores = []; desenhar(); }; });
+    $('#prLimpa').onclick = function () { prF = { anos: null, meses: [], emp: 'todas', tipo: 'todos', cats: [], sabores: [], tams: [], busca: {} }; desenhar(); };
+    var it = prFiltrar(L), corpo = $('#prCorpo');
+    if (!it.length) { corpo.innerHTML = '<div class="c12">' + vazio('Nenhuma produção com esses filtros.') + '</div>'; return; }
+    var P_ = it.filter(function (x) { return x.tipo === 'P'; }), G_ = it.filter(function (x) { return x.tipo === 'G'; });
+    var soma = function (a, f) { return a.reduce(function (s, x) { return s + f(x); }, 0); };
+    var cxP = soma(P_, function (x) { return x.cx; }), unP = soma(P_, function (x) { return x.qtd; }), unG = soma(G_, function (x) { return x.cx; });
+    var litros = soma(G_, function (x) { return Math.abs(+x.tam - 0.4) < 1e-9 ? 0 : x.cx * (+x.tam || 0); }), potes420 = soma(G_, function (x) { return Math.abs(+x.tam - 0.4) < 1e-9 ? x.cx : 0; });
+    var dias = {}; it.forEach(function (x) { dias[x.d] = 1; }); var nDias = Object.keys(dias).length;
+    var diasP = {}; P_.forEach(function (x) { diasP[x.d] = 1; }); var nDiasP = Object.keys(diasP).length;
+    var sabP = {}, sabG = {}; P_.forEach(function (x) { sabP[x.sabor] = 1; }); G_.forEach(function (x) { sabG[x.sabor] = 1; });
+    var cxNat = soma(P_, function (x) { return x.marca === 'Naturalle' ? x.cx : 0; });
+    /* comparação com os mesmos meses do ano anterior (quando só um ano está escolhido) */
+    var comp = function (f) {
+      if (prF.anos.length !== 1) return '';
+      var a0 = String(+prF.anos[0] - 1), ms = {}; it.forEach(function (x) { ms[x.mes] = 1; });
+      var ant = L.filter(function (x) { return x.ano === a0 && ms[x.mes]; }); ant = prFiltrar(ant, { anos: true, meses: true });
+      var v0 = f(ant), v1 = f(it); if (!v0) return '';
+      var p = (v1 / v0 - 1) * 100; return ' · <b class="' + (p >= 0 ? 'pos' : 'neg') + '">' + (p >= 0 ? '▲ ' : '▼ ') + P(Math.abs(p), 1) + '</b> vs ' + a0;
+    };
+    var k = function (t, val, det) { return '<div class="kpi centro"><div class="rot">' + t + '</div><div class="val num">' + val + '</div><div class="det">' + (det || '&nbsp;') + '</div></div>'; };
+    $('#prTopo').innerHTML = '<div class="kpis bi-kpis pr-kpis">' +
+      (prF.tipo !== 'G' ? k('Picolés produzidos', N(cxP) + ' cx', N(unP) + ' picolés' + (cxP && prF.emp === 'todas' ? ' · Naturalle ' + P(cxNat / cxP * 100, 0) + ' · Selecto ' + P((cxP - cxNat) / cxP * 100, 0) : '') + comp(function (a) { return soma(a.filter(function (x) { return x.tipo === 'P'; }), function (x) { return x.cx; }); })) : '') +
+      (prF.tipo !== 'P' && prF.emp !== 'Naturalle' ? k('Gelatos produzidos', N(unG) + ' un.', (function () { var c = {}; G_.forEach(function (x) { var t = prCat(x); c[t] = (c[t] || 0) + x.cx; }); return ['Gelato', 'Sorvete', 'Sorbet', 'Calda', 'A definir'].filter(function (t) { return c[t]; }).map(function (t) { return N(c[t]) + ' ' + PR_CAT_PL[t].toLowerCase(); }).join(' · '); })() + '<br>' + N(litros) + ' L em baldes · ' + N(potes420) + ' potes de 420g' + comp(function (a) { return soma(a.filter(function (x) { return x.tipo === 'G'; }), function (x) { return x.cx; }); })) : '') +
+      k('Dias com produção', N(nDias), prF.tipo !== 'G' && nDiasP ? 'média de ' + N(Math.round(cxP / nDiasP)) + ' cx de picolé por dia' : '') +
+      k('Sabores produzidos', N(Object.keys(sabP).length + Object.keys(sabG).length), (prF.tipo !== 'G' ? N(Object.keys(sabP).length) + ' de picolé' : '') + (prF.tipo === 'todos' && prF.emp !== 'Naturalle' ? ' · ' : '') + (prF.tipo !== 'P' && prF.emp !== 'Naturalle' ? N(Object.keys(sabG).length) + ' de gelato' : '')) + '</div>';
+
+    /* ---------- meses do período ---------- */
+    var yms = {}; it.forEach(function (x) { yms[x.ym] = 1; }); yms = Object.keys(yms).sort();
+    var varios = prF.anos.length !== 1;
+    var rotYm = function (ym) { return MESES_AB[+ym.slice(5) - 1] + (varios ? '/' + ym.slice(2, 4) : ''); };
+    var tams = {}; G_.forEach(function (x) { tams[String(x.tam)] = 1; }); tams = Object.keys(tams).sort(function (a, b) { return +b - +a; });
+    var h = '';
+    if (P_.length) h += biCard(G_.length ? 'c6' : 'c12', 'Picolés por mês', 'Caixas produzidas em cada mês, por marca (1 caixa = ' + N(Math.round(unP / (cxP || 1))) + ' picolés).', '<div class="graf bi-evol"><canvas id="prMesP"></canvas></div>');
+    if (G_.length) h += biCard(P_.length ? 'c6' : 'c12', 'Gelatos por mês', 'Unidades produzidas em cada mês, por tamanho.', '<div class="graf bi-evol"><canvas id="prMesG"></canvas></div>');
+    h += biCard('c12', 'Produção por dia', 'Caixas produzidas em cada dia do período (gelato: 1 caixa = 1 unidade). Passe o cursor numa coluna para ver os sabores do dia.', '<div class="graf bi-evol"><canvas id="prDia"></canvas></div>');
+
+    /* ---------- sabores ---------- */
+    var agr = function (lista) {
+      var g = {};
+      lista.forEach(function (x) { var s = g[x.sabor] || (g[x.sabor] = { nome: x.sabor, cx: 0, qtd: 0, nat: 0, sel: 0, t: {}, dias: {}, ult: '' }); s.cx += x.cx; s.qtd += x.qtd; if (x.marca === 'Naturalle') s.nat += x.cx; else if (x.marca === 'Selecto') s.sel += x.cx; s.t[String(x.tam)] = (s.t[String(x.tam)] || 0) + x.cx; s.dias[x.d] = 1; if (x.d > s.ult) s.ult = x.d; });
+      return Object.keys(g).map(function (k2) { var s = g[k2]; s.nDias = Object.keys(s.dias).length; return s; }).sort(function (a, b) { return b.cx - a.cx || a.nome.localeCompare(b.nome, 'pt-BR'); });
+    };
+    var brD = function (d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : ''; };
+    var barra = function (v, max, cor) { return '<span class="pr-barra"><i style="width:' + (max ? Math.max(2, v / max * 100) : 0) + '%;background:' + cor + '"></i></span>'; };
+    var busca = function (id) { return '<input type="search" class="bi-busca" data-prbusca="' + id + '" placeholder="Buscar sabor…" value="' + esc(prF.busca[id] || '') + '">'; };
+    if (P_.length) {
+      var sp = agr(P_), maxP = sp.length ? sp[0].cx : 0;
+      h += biCard('c12', 'Sabores de picolé', 'Caixas produzidas de cada sabor, por marca, do mais produzido para o menos. Clique no título de uma coluna para ordenar.',
+        busca('sp') + '<div class="tab-wrap pr-tab"><table class="pr-ord"><thead><tr><th>Sabor</th><th class="r">Naturalle (cx)</th><th class="r">Selecto (cx)</th><th class="r">Total (cx)</th><th></th><th class="r">Picolés</th><th class="r">% das caixas</th><th class="r">Dias</th><th class="r">Última produção</th></tr></thead><tbody>' +
+        sp.map(function (s) { return '<tr><td class="nome">' + esc(s.nome) + '</td><td class="r num">' + (s.nat ? N(s.nat) : '—') + '</td><td class="r num">' + (s.sel ? N(s.sel) : '—') + '</td><td class="r num"><b>' + N(s.cx) + '</b></td><td class="pr-bcel">' + barra(s.cx, maxP, s.nat >= s.sel ? cssVar('--c-jmj') : cssVar('--c-jsm')) + '</td><td class="r num">' + N(s.qtd) + '</td><td class="r num">' + P(s.cx / (cxP || 1) * 100, 1) + '</td><td class="r num">' + N(s.nDias) + '</td><td class="r num" data-ord="' + s.ult + '">' + brD(s.ult) + '</td></tr>'; }).join('') +
+        '<tr class="forte"><td>Total</td><td class="r num">' + N(cxNat) + '</td><td class="r num">' + N(cxP - cxNat) + '</td><td class="r num">' + N(cxP) + '</td><td></td><td class="r num">' + N(unP) + '</td><td class="r num">100%</td><td class="r num">' + N(nDiasP) + '</td><td></td></tr></tbody></table></div>');
+    }
+    if (G_.length) {
+      var sg = agr(G_), maxG = sg.length ? sg[0].cx : 0;
+      h += biCard('c12', 'Sabores de gelato', 'Unidades produzidas de cada sabor, por tamanho. Clique no título de uma coluna para ordenar.',
+        busca('sg') + '<div class="tab-wrap pr-tab"><table class="pr-ord"><thead><tr><th>Sabor</th><th>Tipo</th>' + tams.map(function (t) { return '<th class="r">' + prTamNome(t) + '</th>'; }).join('') + '<th class="r">Total (un.)</th><th></th><th class="r">Litros</th><th class="r">Dias</th><th class="r">Última produção</th></tr></thead><tbody>' +
+        sg.map(function (s) { var lt = 0; tams.forEach(function (t) { if (Math.abs(+t - 0.4) > 1e-9) lt += (s.t[t] || 0) * +t; }); var cs = {}; G_.forEach(function (x) { if (x.sabor === s.nome) cs[prCat(x)] = 1; }); return '<tr><td class="nome">' + esc(s.nome) + '</td><td>' + Object.keys(cs).join(' / ') + '</td>' + tams.map(function (t) { return '<td class="r num">' + (s.t[t] ? N(s.t[t]) : '—') + '</td>'; }).join('') + '<td class="r num"><b>' + N(s.cx) + '</b></td><td class="pr-bcel">' + barra(s.cx, maxG, '#3F7D52') + '</td><td class="r num">' + (lt ? N(Math.round(lt * 10) / 10) : '—') + '</td><td class="r num">' + N(s.nDias) + '</td><td class="r num" data-ord="' + s.ult + '">' + brD(s.ult) + '</td></tr>'; }).join('') +
+        '<tr class="forte"><td>Total</td><td></td>' + tams.map(function (t) { return '<td class="r num">' + N(soma(G_, function (x) { return String(x.tam) === t ? x.cx : 0; })) + '</td>'; }).join('') + '<td class="r num">' + N(unG) + '</td><td></td><td class="r num">' + N(Math.round(litros * 10) / 10) + '</td><td class="r num">' + N(Object.keys(G_.reduce(function (o, x) { o[x.d] = 1; return o; }, {})).length) + '</td><td></td></tr></tbody></table></div>');
+    }
+    /* ---------- lançamentos ---------- */
+    var lanc = it.slice().sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : a.tipo < b.tipo ? -1 : 1; });
+    h += biCard('c12', 'Lançamentos', N(lanc.length) + ' linhas da planilha no período, da mais recente para a mais antiga.',
+      '<div class="pr-lanc-cab">' + busca('ln').replace('Buscar sabor…', 'Buscar sabor, marca ou tamanho…') + '<button type="button" class="btn sm" id="prCSV">Baixar planilha</button></div>' +
+      '<div class="tab-wrap pr-tab pr-lanc"><table class="pr-ord"><thead><tr><th>Data</th><th>Tipo</th><th>Marca</th><th>Sabor</th><th>Tamanho</th><th class="r">Caixas</th><th class="r">Quantidade</th></tr></thead><tbody>' +
+      lanc.map(function (x) { return '<tr><td class="num" data-ord="' + x.d + '">' + brD(x.d) + '</td><td>' + (x.tipo === 'P' ? 'Picolé' : prCat(x)) + '</td><td>' + esc(x.marca || '—') + '</td><td class="nome">' + esc(x.sabor) + '</td><td>' + (x.tipo === 'G' ? prTamNome(x.tam) : '—') + '</td><td class="r num">' + N(x.cx) + '</td><td class="r num">' + N(x.qtd) + '</td></tr>'; }).join('') + '</tbody></table></div>');
+    corpo.innerHTML = h;
+
+    /* ---------- gráficos ---------- */
+    var oQ = function () {
+      var o = baseChart(); o._qtd = true; o._rotVert = true;
+      o.plugins.legend = { display: true, position: 'bottom', labels: { usePointStyle: true, boxWidth: 12, font: { size: 11 } } };
+      o.scales.y.ticks.callback = function (v) { return qtdCurta(v); }; o.scales.y.beginAtZero = true;
+      o.plugins.tooltip.callbacks = { label: function (c) { return ' ' + c.dataset.label + ': ' + N(c.parsed.y) + (c.chart.canvas.id === 'prMesG' ? ' un.' : ' cx'); } };
+      return o;
+    };
+    var porYm = function (lista, f) { var o = {}; lista.forEach(function (x) { if (f(x)) o[x.ym] = (o[x.ym] || 0) + x.cx; }); return yms.map(function (ym) { return o[ym] || null; }); };
+    if (P_.length) biGraf('prMesP', { type: 'bar', data: { labels: yms.map(rotYm), datasets: [['Naturalle', '--c-jmj'], ['Selecto', '--c-jsm']].filter(function (m) { return P_.some(function (x) { return x.marca === m[0]; }); }).map(function (m) {
+      return { label: m[0], data: porYm(P_, function (x) { return x.marca === m[0]; }), backgroundColor: cssVar(m[1]), borderRadius: 3, maxBarThickness: 30, categoryPercentage: .8, barPercentage: .9 };
+    }) }, options: oQ() });
+    if (G_.length) biGraf('prMesG', { type: 'bar', data: { labels: yms.map(rotYm), datasets: tams.map(function (t, k2) {
+      return { label: prTamNome(t), data: porYm(G_, function (x) { return String(x.tam) === t; }), backgroundColor: prTamCor(t, k2), borderRadius: 3, maxBarThickness: 24, categoryPercentage: .85, barPercentage: .92 };
+    }) }, options: oQ() });
+    /* por dia: colunas empilhadas (Naturalle, Selecto, gelatos) e os sabores no balão */
+    var ds = Object.keys(dias).sort(), porDia = {};
+    it.forEach(function (x) { var o = porDia[x.d] || (porDia[x.d] = { nat: 0, sel: 0, gel: 0, sab: [] }); if (x.tipo === 'G') o.gel += x.cx; else if (x.marca === 'Naturalle') o.nat += x.cx; else o.sel += x.cx; o.sab.push((x.tipo === 'G' ? 'Gelato ' + x.sabor + ' ' + prTamNome(x.tam) : x.sabor + ' (' + (x.marca || '—') + ')') + ': ' + N(x.cx) + ' cx'); });
+    var oD = oQ(); delete oD._rotVert; oD.scales.x.stacked = true; oD.scales.y.stacked = true;
+    oD.scales.x.ticks = Object.assign({}, oD.scales.x.ticks, { autoSkip: true, maxRotation: 0, autoSkipPadding: 8 });
+    oD.plugins.tooltip.callbacks = { title: function (c) { var d = ds[c[0].dataIndex]; return brD(d) + ' (' + DIAS_SEM[new Date(d + 'T12:00').getDay()] + ')'; }, label: function (c) { return ' ' + c.dataset.label + ': ' + N(c.parsed.y) + ' cx'; },
+      footer: function (c) { var o = porDia[ds[c[0].dataIndex]]; return o ? o.sab.slice(0, 14).concat(o.sab.length > 14 ? ['… e mais ' + (o.sab.length - 14)] : []) : []; } };
+    oD.plugins.tooltip.footerFont = { size: 12, weight: '600' }; oD.plugins.tooltip.footerMarginTop = 8;
+    var dsets = [];
+    if (P_.some(function (x) { return x.marca === 'Naturalle'; })) dsets.push({ label: 'Picolés Naturalle', data: ds.map(function (d) { return porDia[d].nat || null; }), backgroundColor: cssVar('--c-jmj'), semRotulo: true });
+    if (P_.some(function (x) { return x.marca !== 'Naturalle'; })) dsets.push({ label: 'Picolés Selecto', data: ds.map(function (d) { return porDia[d].sel || null; }), backgroundColor: cssVar('--c-jsm'), semRotulo: true });
+    if (G_.length) dsets.push({ label: 'Gelatos', data: ds.map(function (d) { return porDia[d].gel || null; }), backgroundColor: '#3F7D52', semRotulo: true });
+    dsets.forEach(function (x) { x.borderRadius = 2; x.maxBarThickness = 26; });
+    biGraf('prDia', { type: 'bar', data: { labels: ds.map(function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7) + (varios ? '/' + d.slice(2, 4) : ''); }), datasets: dsets }, options: oD });
+
+    /* busca e ordenação nas tabelas */
+    biOrdenaveis(corpo, 'table.pr-ord');
+    corpo.querySelectorAll('[data-prbusca]').forEach(function (inp) {
+      inp.oninput = function () { prF.busca[inp.dataset.prbusca] = inp.value; var q = biS(inp.value), tb = inp.closest('section').querySelector('tbody'); if (!tb) return;
+        tb.querySelectorAll('tr:not(.forte)').forEach(function (tr) { tr.hidden = !!(q && biS(tr.textContent).indexOf(q) < 0); }); };
+      if (inp.value) inp.oninput();
+    });
+    $('#prCSV').onclick = function () {
+      var linhas = [['Data', 'Tipo', 'Marca', 'Sabor', 'Tamanho', 'Caixas', 'Quantidade']].concat(lanc.map(function (x) { return [brD(x.d), x.tipo === 'P' ? 'Picolé' : prCat(x), x.marca, x.sabor, x.tipo === 'G' ? prTamNome(x.tam) : '', x.cx, x.qtd]; }));
+      baixar('Producao.csv', '\ufeff' + linhas.map(function (l) { return l.map(function (c) { var t = String(c == null ? '' : c); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(';'); }).join('\r\n'));
+    };
   }
 
   iniciar();
